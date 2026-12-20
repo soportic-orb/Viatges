@@ -1,0 +1,174 @@
+/*
+ * Viatges — estil basat en soportic.es.
+ * Compilar amb: bin/tailwind.sh (CLI standalone de Tailwind v4, sense Node).
+ */
+@import "tailwindcss";
+
+@source "../views";
+@source "../../app";
+@source "../../public/assets/js";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Fonts locals (woff2, latin i latin-ext) ---------- */
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 600; font-display: swap;
+  src: url("/assets/fonts/fraunces-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 600; font-display: swap;
+  src: url("/assets/fonts/fraunces-latin-ext-600-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Fraunces"; font-style: italic; font-weight: 600; font-display: swap;
+  src: url("/assets/fonts/fraunces-latin-600-italic.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Fraunces"; font-style: italic; font-weight: 600; font-display: swap;
+  src: url("/assets/fonts/fraunces-latin-ext-600-italic.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 400; font-display: swap; src: url("/assets/fonts/plus-jakarta-sans-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 400; font-display: swap; src: url("/assets/fonts/plus-jakarta-sans-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 500; font-display: swap; src: url("/assets/fonts/plus-jakarta-sans-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 500; font-display: swap; src: url("/assets/fonts/plus-jakarta-sans-latin-ext-500-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 600; font-display: swap; src: url("/assets/fonts/plus-jakarta-sans-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 600; font-display: swap; src: url("/assets/fonts/plus-jakarta-sans-latin-ext-600-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 700; font-display: swap; src: url("/assets/fonts/plus-jakarta-sans-latin-700-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 700; font-display: swap; src: url("/assets/fonts/plus-jakarta-sans-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+/* ---------- Variables de color (clar per defecte) ---------- */
+:root {
+  --blue: #009FE3;          /* corporatiu: només icones, línies, punts i fons decoratius */
+  --accent-ink: #006D9E;    /* text en blau sobre fons clar */
+  --accent-btn: #0078AD;    /* botó primari amb text blanc */
+  --accent-btn-hover: #00669A;
+  --ink: #26292C;
+  --ink-soft: #5B6066;
+  --bg: #F7F8F9;
+  --surface: #FFFFFF;
+  --surface-alt: #EFEFEF;
+  --line: #E0E3E6;
+  --brand: #616161;         /* filtres actius i botons foscos */
+  --brand-hover: #4E4E4E;
+  --dark: #303336;
+  --on-dark: #ECEEF0;
+  --on-dark-soft: #B9C0C6;
+  --on-dark-accent: #7FCDF1;
+  color-scheme: light;
+}
+
+/* Mode fosc (valors derivats; contrast AA verificat a tests/Unit/ContrastTest.php) */
+:root.dark {
+  --blue: #33B5EA;
+  --accent-ink: #7FCDF1;
+  --accent-btn: #0078AD;
+  --accent-btn-hover: #00669A;
+  --ink: #ECEEF0;
+  --ink-soft: #B9C0C6;
+  --bg: #1B1D20;
+  --surface: #24272A;
+  --surface-alt: #303336;
+  --line: #3D4246;
+  --brand: #616161;
+  --brand-hover: #6E6E6E;
+  --dark: #121417;
+  --on-dark: #ECEEF0;
+  --on-dark-soft: #B9C0C6;
+  --on-dark-accent: #7FCDF1;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-blue: var(--blue);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-btn: var(--accent-btn);
+  --color-accent-btn-hover: var(--accent-btn-hover);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-alt: var(--surface-alt);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-dark: var(--dark);
+  --color-on-dark: var(--on-dark);
+  --color-on-dark-soft: var(--on-dark-soft);
+  --color-on-dark-accent: var(--on-dark-accent);
+
+  --radius-card: 18px;
+}
+
+/* ---------- Base ---------- */
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-bg text-ink font-sans antialiased; }
+  h1, h2 { @apply font-display font-semibold tracking-tight; }
+  h1 em, h2 em, .display em { @apply italic text-accent-ink; }
+  a { @apply text-accent-ink underline-offset-2; }
+  :focus-visible { outline: 3px solid var(--accent-btn); outline-offset: 2px; border-radius: 4px; }
+  .on-dark :focus-visible, .bg-dark :focus-visible { outline-color: var(--on-dark-accent); }
+  [x-cloak] { display: none !important; }
+}
+
+/* ---------- Components ---------- */
+/* Base dels botons com a utilitat perquè es pugui reutilitzar amb @apply. */
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold no-underline transition-colors cursor-pointer;
+}
+
+@layer components {
+  .kicker { @apply text-[12.5px] font-bold uppercase tracking-[0.1em] text-accent-ink; }
+  .on-dark .kicker { @apply text-on-dark-accent; }
+
+  .btn-primary { @apply btn bg-accent-btn text-white hover:bg-accent-btn-hover; }
+  .btn-dark { @apply btn bg-brand text-white hover:bg-brand-hover; }
+  .btn-ghost { @apply btn border border-line bg-surface text-ink hover:bg-surface-alt; }
+  .btn-on-dark { @apply btn border border-on-dark-soft/40 text-on-dark hover:bg-white/10; }
+
+  .chip { @apply inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-medium text-ink; }
+  .chip[aria-pressed="true"] { @apply border-brand bg-brand text-white; }
+
+  .tag { @apply inline-flex items-center gap-1 rounded-full bg-surface-alt px-3 py-1 text-xs font-semibold text-ink; }
+
+  .card { @apply relative overflow-hidden rounded-card border border-line bg-surface; }
+  .card::before { content: ""; @apply absolute inset-x-0 top-0 z-10 h-1 bg-blue; }
+  .card-campervan::before { background: #616161; }
+
+  .photo { @apply relative overflow-hidden bg-dark; }
+  .photo img { @apply block h-full w-full object-cover; }
+  .photo-credit { @apply absolute right-2 bottom-2 z-10 max-w-[85%] truncate rounded-md bg-black/65 px-2 py-0.5 text-[11px] leading-4 text-white; }
+  .photo-credit a { @apply text-white underline; }
+  .photo-fallback { @apply flex h-full w-full items-end bg-accent-btn p-5 font-display text-2xl text-white; }
+
+  .hero-overlay { background: linear-gradient(to top, rgba(38, 41, 44, .92), rgba(38, 41, 44, .35)); }
+
+  .field-label { @apply mb-1 block text-sm font-semibold text-ink; }
+  .field-input { @apply block min-h-11 w-full rounded-xl border border-line bg-surface px-3 text-ink placeholder:text-ink-soft; }
+  .field-help { @apply mt-1 text-sm text-ink-soft; }
+
+  .badge-estimate { @apply inline-flex items-center gap-1 rounded-full border border-dashed border-ink-soft px-2 py-0.5 text-xs font-semibold text-ink-soft; }
+}
+
+/* Mostres de color de la guia d'estil (la CSP no permet estils en línia). */
+@layer components {
+  .swatch-blue { background: var(--blue); }
+  .swatch-accent-ink { background: var(--accent-ink); }
+  .swatch-accent-btn { background: var(--accent-btn); }
+  .swatch-ink { background: var(--ink); }
+  .swatch-ink-soft { background: var(--ink-soft); }
+  .swatch-bg { background: var(--bg); }
+  .swatch-surface { background: var(--surface); }
+  .swatch-surface-alt { background: var(--surface-alt); }
+  .swatch-line { background: var(--line); }
+  .swatch-brand { background: var(--brand); }
+  .swatch-dark { background: var(--dark); }
+  .swatch-on-dark-accent { background: var(--on-dark-accent); }
+}

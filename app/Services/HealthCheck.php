@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\Config;
+use App\Core\Db;
+use App\Core\Migrator;
+use App\Core\Version;
+
+/**
+ * Comprovació de salut del sistema. La fan servir /salut, bin/health.php i l'OTA.
+ */
+final class HealthCheck
+{
+    /**
+     * @return array{ok: bool, version: string, checks: array<string, array{ok: bool, detail: string}>, warnings: list<string>}
+     */
+    public function run(): array
+    {
+        $checks = [];
+        $warnings = [];
+
+        $checks['php'] = [
+            'ok' => version_compare(PHP_VERSION, '8.2.0', '>='),
+            'detail' => PHP_VERSION,
+        ];
+
+        $missing = array_values(array_filter(
+            ['pdo_mysql', 'mbstring', 'intl', 'curl', 'gd', 'zip', 'sodium', 'openssl', 'json'],
+            fn (string $ext): bool => !extension_loaded($ext)
+        ));
+        $checks['extensions'] = [
+            'ok' => $missing === [],
+            'detail' => $missing === [] ? 'totes presents' : 'falten: ' . implode(', ', $missing),
+        ];
+
+        try {
+            Db::query('SELECT 1');
+            $checks['database'] = ['ok' => true, 'detail' => 'connexió correcta'];
+            $migrator = new Migrator(Db::connection(), Config::basePath('database/migrations'));
+            $pending = $migrator->pending();
+            $checks['migrations'] = [
+                'ok' => $pending === [],
+                'detail' => $pending === [] ? 'al dia' : count($pending) . ' pendents',
+            ];
+            foreach ($migrator->modified() as $file) {
+                $warnings[] = "La migració {$file} ha canviat després d'aplicar-se.";
+            }
+        } catch (\Throwable $e) {
+            $checks['database'] = ['ok' => false, 'detail' => 'sense connexió'];
+            $checks['migrations'] = ['ok' => false, 'detail' => 'no comprovades'];
+        }
+
+        $notWritable = array_values(array_filter(
+            ['storage', 'storage/logs', 'storage/cache', 'storage/backups', 'storage/photos', 'storage/tmp'],
+            fn (string $dir): bool => !is_dir(Config::basePath($dir)) || !is_writable(Config::basePath($dir))
+        ));
+        $checks['storage'] = [
+            'ok' => $notWritable === [],
+            'detail' => $notWritable === [] ? 'escrivible' : 'no escrivible: ' . implode(', ', $notWritable),
+        ];
+
+        $checks['assets'] = [
+            'ok' => is_file(Config::basePath('public/assets/css/app.css')) && is_file(Config::basePath('public/assets/icons/sprite.svg')),
+            'detail' => 'CSS compilat i icones',
+        ];
+
+        if (Config::get('app.key') === '') {
+            $warnings[] = 'APP_KEY no està definida.';
+        }
+        $missingKeys = $this->missingEnvKeys();
+        if ($missingKeys !== []) {
+            $warnings[] = 'Claus de .env.example que no són al .env (s\'usa el valor per defecte): ' . implode(', ', $missingKeys);
+        }
+
+        $ok = array_reduce($checks, fn (bool $carry, array $c): bool => $carry && $c['ok'], true);
+        return ['ok' => $ok, 'version' => Version::current(), 'checks' => $checks, 'warnings' => $warnings];
+    }
+
+    /** @return list<string> Claus de .env.example que no hi són al .env. */
+    public function missingEnvKeys(): array
+    {
+        $example = Config::basePath('.env.example');
+        $env = Config::basePath('.env');
+        if (!is_file($example) || !is_file($env)) {
+            return [];
+        }
+        $keys = fn (string $file): array => array_map(
+            fn (string $line): string => trim(explode('=', $line, 2)[0]),
+            array_filter(file($file, FILE_IGNORE_NEW_LINES) ?: [], fn (string $l): bool => (bool) preg_match('/^\s*[A-Z0-9_]+\s*=/', $l))
+        );
+        return array_values(array_diff($keys($example), $keys($env)));
+    }
+}

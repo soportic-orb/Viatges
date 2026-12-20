@@ -1,0 +1,11 @@
+/.env
+/vendor/
+/tools/tailwindcss*
+/storage/*
+!/storage/.gitkeep
+!/storage/*/
+/storage/*/*
+!/storage/*/.gitkeep
+/.phpunit.cache/
+/.phpunit.result.cache
+.DS_Store

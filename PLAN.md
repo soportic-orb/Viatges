@@ -1,6 +1,6 @@
 # PLAN.md — Viatges
 
-Pla d'implementació de la plataforma Viatges (viatges.soportic.es). Complementa `CLAUDE.md` (normes de treball). Estat: **esborrany per validar (F0)**. Les preguntes obertes són al §13 i cal resoldre-les abans de començar a escriure codi.
+Pla d'implementació de la plataforma Viatges (viatges.soportic.es). Complementa `CLAUDE.md` (normes de treball). Estat: **validat (20-12-2026)**. Les decisions són al §13 i el requisit d'OTA al §14.
 
 ---
 
@@ -328,14 +328,16 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - Tailwind standalone (`bin/tailwind.sh`) amb el tema de Soportic, fonts locals, Alpine local, sprite d'icones.
 - Pàgina de prova amb els components bàsics (tipografia, colors, botons, targeta amb foto i crèdit) i ruta `/salut`.
 - `.env.example`, `.gitignore`, `README.md` inicial, PHPUnit configurat amb un test de router i un de migrador.
+- `bin/install.php` (requisits, `.env`, migracions), `bin/health.php` i **OTA per línia d'ordres** (`bin/ota.php`) amb còpia i rollback (§14).
 - Desplegament de prova a viatges.soportic.es: el fa l'usuari seguint el `README.md` (des d'aquí no tinc accés al servidor).
-- **Proves**: `vendor/bin/phpunit`; obrir la pàgina de prova en mòbil i escriptori; comprovar `/salut`.
+- **Proves**: `vendor/bin/phpunit` (inclou un test d'OTA real amb un repositori git temporal: actualització correcta i rollback per migració fallida); obrir la pàgina de prova en mòbil i escriptori; comprovar `/salut`.
 
 ### F1 — Usuaris i famílies
 - Autenticació (entrar, sortir, recuperar), límit d'intents, invitacions per correu (72 h).
 - Rols, `family_user`, selector de família, middleware `ActiveFamily` i `RequireRole`.
 - `FamilyScopedRepository` + `FamilyContext` + test estàtic d'SQL.
-- Panell superadmin: famílies (crear, editar, desactivar), usuaris, invitacions. `audit_log`.
+- Panell superadmin: famílies (crear, editar, desactivar), usuaris, invitacions, i **actualitzacions OTA** (llistat de tags, llançar l'actualització com a feina, veure el log). `audit_log`.
+- Creació del primer superadmin a `bin/install.php`.
 - **Tests**: unitaris d'auth i invitacions; **suite d'aïllament** (dues famílies amb dades, accés creuat per totes les rutes → 404/403).
 
 ### F2 — Configuració de la família
@@ -366,20 +368,48 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - Guardats, vigilància de preus (diària, amb reserva de quota), històric, alertes per correu, escapades del divendres, viatges fets.
 
 ### F8 — Operació
-- OTA amb rollback, còpies de seguretat, tauler de consum, exportació i esborrat RGPD, revisió de seguretat i de rendiment.
+- Revisió final de l'OTA, còpies de seguretat programades, tauler de consum, exportació i esborrat RGPD, revisió de seguretat i de rendiment.
 
 ---
 
-## 13. Preguntes obertes (cal resposta abans d'F0-codi)
+## 13. Decisions preses
 
-1. **Captures del disseny.** No són al repositori (`docs/disseny/` no existeix). Les pots afegir (`disseny-tauler-i-escapades.png` i `disseny-pla-i-preferencies.png`)? Les necessito, com a molt tard, a F0 per al tema i a F5 per a les pantalles.
-2. **Client de Claude.** Proposo fer servir l'**SDK oficial d'Anthropic per a PHP** (`anthropic-ai/sdk`, que arrossega `guzzlehttp/guzzle`). Justificació: gestiona reintents, errors tipats, sortides estructurades i canvis de l'API, i ens evita mantenir un client propi. Alternativa: client HTTP propi amb cURL (zero dependències, però més manteniment). Quina prefereixes?
-3. **Artefactes de desplegament.** Proposo **versionar el CSS compilat** (`public/assets/css/app.css`) perquè el servidor no necessiti el binari de Tailwind, i fer **`composer install --no-dev` al servidor** durant l'OTA (cal Composer a CloudPanel; normalment hi és). Alternativa: versionar també `vendor/`. D'acord?
-4. **Mode fosc.** No tinc els valors de les variables fosques de soportic.es. Me'ls pots passar, o els derivo jo amb contrast AA verificat?
-5. **Repartiment de la quota de SerpApi.** Proposta: de 250 cerques/mes, 50 de reserva per a alertes de preu i 40/mes per família per defecte (configurable). T'encaixa? Quantes famílies preveus inicialment?
-6. **Claus d'API.** El requisit diu que es gestionen des del panell de superadmin, però també que «tots els secrets van a `.env`». Proposo: `.env` com a font per defecte i, opcionalment, sobreescriptura des del panell desada a `settings` **xifrada** amb `APP_KEY` (libsodium). O prefereixes que el panell només mostri l'estat (configurada sí/no, consum) i les claus quedin només a `.env`?
-7. **Fixar foto.** La foto és compartida entre famílies (`destination_photos`). Fixar-la ho ha de fer el superadmin (global) o qualsevol family_admin (global també), o vols que cada família pugui fixar la seva (taula per família)?
-8. **Festius.** Per a «marcar tots els caps de setmana lliures» i detectar ponts, cal un calendari de festius (Catalunya + locals?). Proposo una taula editable `holidays` amb els festius de Catalunya carregats per any i festius locals opcionals per família. D'acord?
-9. **Permisos del calendari i de les preferències.** Un `member` pot editar el calendari de disponibilitat i generar propostes, o només el `family_admin`? (He suposat: el calendari l'edita qualsevol adult; les preferències, només el family_admin.)
-10. **Repositori i OTA.** L'OTA farà `git fetch` des de GitHub (`soportic-orb/viatges`). Si el repositori és privat, caldrà una *deploy key* de només lectura al servidor. Confirmes que l'OTA treballarà amb tags (`vX.Y.Z`) de la branca principal?
-11. **Correus en català únicament?** I adreça remitent (p. ex. `viatges@soportic.es`)?
+Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):
+
+1. **Captures del disseny**: pendents d'afegir a `docs/disseny/`. Fins llavors, el tema es basa en els valors del §9 de requisits.
+2. **Client de Claude**: SDK oficial d'Anthropic per a PHP (`anthropic-ai/sdk` + `guzzlehttp/guzzle`). S'afegirà a F3, no abans.
+3. **Desplegament**: el CSS compilat, les fonts, Alpine i el sprite d'icones es **versionen**; `vendor/` no. L'OTA executa `composer install --no-dev` al servidor quan canvia `composer.lock`.
+4. **Mode fosc**: variables derivades per nosaltres amb contrast AA verificat (`resources/css/app.css`).
+5. **Quota de SerpApi**: 50 cerques/mes de reserva per a alertes; límit per defecte de 40/mes per família; tot configurable.
+6. **Claus d'API**: `.env` per defecte; sobreescriptura opcional des del panell, desada a `settings` xifrada amb `APP_KEY` (libsodium).
+7. **Fixar foto**: la fixa el family_admin **per a la seva família** (taula `family_photo_pins`); el superadmin pot fixar la foto global per defecte.
+8. **Festius**: taula editable `holidays` amb els festius de Catalunya per any i festius locals opcionals per família.
+9. **Permisos**: el calendari i la generació de propostes, qualsevol adult membre; les preferències i els membres, només el family_admin.
+10. **OTA**: per **tags `vX.Y.Z`** de la branca principal, amb *deploy key* de només lectura si el repositori és privat.
+11. **Correus**: només en català; remitent configurable a `.env` (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`).
+
+## 14. Requisit transversal: actualitzable per OTA des del primer dia
+
+Totes les fases han de mantenir el sistema actualitzable amb l'OTA. Per això:
+
+- **Res de passos manuals en una actualització.** Tot canvi d'esquema va en una migració; tot canvi de dades de referència (festius, peatges, quotes per defecte) també. Els assets compilats es versionen.
+- **Migracions només cap endavant** i idempotents en la mesura del possible (`CREATE TABLE IF NOT EXISTS`, comprovacions abans d'`ALTER`). El rollback es fa restaurant la còpia de la BD, que **esborra totes les taules** abans d'importar (així s'eliminen també les taules creades per una migració fallida).
+- **`.env`**: les claus noves sempre tenen valor per defecte al codi. `bin/health.php` avisa de les claus de `.env.example` que falten al `.env`, però no fa fallar l'actualització si tenen valor per defecte.
+- **`storage/` i `.env` mai els toca git** (ignorats), de manera que un `checkout` no els altera.
+- **L'OTA s'actualitza a si mateixa amb seguretat**: després del `checkout`, les migracions i el *health check* s'executen en **processos nous** (`php bin/migrate.php`, `php bin/health.php`) amb el codi nou; el procés OTA només coordina.
+- **Bloqueig** (`storage/ota.lock`) per evitar dues actualitzacions alhora; el worker no agafa feines mentre hi ha manteniment.
+- **OPcache**: en acabar, l'OTA deixa `storage/opcache-reset.flag`; la primera petició web en fa `opcache_reset()`.
+- El fitxer `VERSION` i el tag han de coincidir; el *health check* ho comprova.
+- **Calendari**: l'OTA per línia d'ordres (`bin/ota.php`) es lliura ja a **F0** (amb tests de l'actualització correcta i del rollback); el botó al panell de superadmin arriba a **F1**; a F8 només s'hi afegeix la revisió final.
+
+Flux d'una actualització (`php bin/ota.php --ref=vX.Y.Z`):
+
+1. comprova el bloqueig, que l'arbre de treball sigui net i que el tag existeixi (`git fetch --tags`);
+2. activa el mode manteniment;
+3. fa la còpia de la BD (`mysqldump`, credencials en un fitxer temporal `0600`, mai a la línia d'ordres);
+4. desa la referència actual i fa `git checkout` del tag;
+5. `composer install --no-dev` si ha canviat `composer.lock`;
+6. executa les migracions (procés nou);
+7. *health check* (procés nou);
+8. si qualsevol pas de 4–7 falla: `checkout` de la referència anterior, `composer install` si cal i restauració de la BD;
+9. desactiva el mode manteniment i registra el resultat a `updates_log` i a `storage/logs/ota-*.log`.
