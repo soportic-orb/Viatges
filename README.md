@@ -59,7 +59,7 @@ Node **no** és necessari: el CSS compilat es versiona.
 
 7. **Comprova** que `https://viatges.soportic.es/salut` respon `{"status":"ok", ...}` i que pots entrar a `/entrar` amb el superadmin.
 
-8. **SMTP**: omple les claus `MAIL_*` del `.env`. Sense `MAIL_HOST`, els correus (invitacions, restabliment de contrasenya) no s'envien i s'escriuen a `storage/logs/mail-*.log`.
+8. **SMTP**: es configura a **Administració → Configuració** (amb un botó per enviar un correu de prova) o amb les claus `MAIL_*` del `.env`; el que es desa al panell té prioritat. Sense `MAIL_HOST`, els correus (invitacions, restabliment de contrasenya) no s'envien i s'escriuen a `storage/logs/mail-*.log`.
 
 9. **Cron** (*Cron Jobs* del lloc). Només cal el worker cada minut:
 
@@ -69,7 +69,7 @@ Node **no** és necessari: el CSS compilat es versiona.
 
    El worker executa les feines de la cua (actualitzacions llançades des del panell, propostes…) i també encua les tasques periòdiques (còpia de seguretat de la BD a les 2:40, neteja de la memòria cau a les 3:15, preus del carburant a les 6:30, vigilància de preus a les 7:10 i escapades del divendres a les 8:05). Per això una actualització mai demana crons nous. Per llançar-ne una a mà: `php bin/schedule.php fuel-prices`.
 
-10. **Proveïdors externs** (opcional; per defecte tot funciona en mode simulat, `PROVIDER_X=mock`). Per activar-ne un, posa la clau al `.env` i canvia el seu `PROVIDER_X` a `real`:
+10. **Proveïdors externs** (opcional; per defecte tot funciona en mode simulat, `PROVIDER_X=mock`). Per activar-ne un, posa la clau i el mode «Real» a **Administració → Configuració** (on també pots provar la clau), o bé posa la clau al `.env` i canvia el seu `PROVIDER_X` a `real`:
 
    | Àmbit | `.env` | On s'obté la clau |
    |---|---|---|
@@ -176,7 +176,7 @@ Inclou tests unitaris, d'integració amb MySQL (BD de tests) i una prova real de
 
 ## Claus d'API
 
-Totes van al `.env` (mai al repositori). S'aniran necessitant a partir de F3:
+Mai van al repositori. Es poden posar al `.env` o desar a **Administració → Configuració**, on es xifren amb `APP_KEY`, tenen prioritat sobre el `.env` i no es tornen a mostrar mai. Si canvies `APP_KEY`, les claus desades al panell s'han de tornar a introduir (mentrestant es fa servir el `.env`).
 
 | Clau | On s'obté |
 |---|---|

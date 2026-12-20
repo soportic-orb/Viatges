@@ -19,6 +19,8 @@ if (!is_file($basePath . '/vendor/autoload.php')) {
 require $basePath . '/vendor/autoload.php';
 
 \App\Core\App::boot($basePath);
+// Claus i SMTP desats al panell, per sobre del .env (si la taula encara no existeix, no fa res).
+\App\Services\Settings\SettingsStore::apply();
 
 /** @return array<string, string|bool> Opcions --clau=valor i --senyal. */
 function cli_options(array $argv): array

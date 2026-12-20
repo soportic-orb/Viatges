@@ -20,4 +20,6 @@ if (is_file($opcacheFlag) && @unlink($opcacheFlag) && function_exists('opcache_r
 require $basePath . '/vendor/autoload.php';
 
 App::boot($basePath);
+// Claus i SMTP desats al panell, per sobre del .env.
+\App\Services\Settings\SettingsStore::apply();
 App::handle(Request::fromGlobals())->send();

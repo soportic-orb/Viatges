@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\HolidaysController;
 use App\Http\Controllers\Admin\InvitationsController;
 use App\Http\Controllers\Admin\BackupsController;
 use App\Http\Controllers\Admin\QuotasController;
+use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UpdatesController;
 use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\AuthController;
@@ -190,6 +191,11 @@ return static function (Router $router): void {
                 $r->get('/consum', [QuotasController::class, 'index'], 'admin.quotas');
                 $r->post('/consum/peatges', [QuotasController::class, 'updateToll']);
                 $r->post('/consum/{provider:[a-z_]+}', [QuotasController::class, 'update']);
+
+                $r->get('/configuracio', [SettingsController::class, 'index'], 'admin.settings');
+                $r->post('/configuracio', [SettingsController::class, 'update']);
+                $r->post('/configuracio/prova-correu', [SettingsController::class, 'testMail']);
+                $r->post('/configuracio/prova/{service:[a-z]+}', [SettingsController::class, 'testKey']);
 
                 $r->get('/actualitzacions', [UpdatesController::class, 'index'], 'admin.updates');
                 $r->post('/actualitzacions', [UpdatesController::class, 'store']);

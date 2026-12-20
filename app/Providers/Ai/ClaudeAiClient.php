@@ -30,9 +30,9 @@ final class ClaudeAiClient implements AiClient
     private function client(): Client
     {
         if ($this->client === null) {
-            $key = (string) Config::env('ANTHROPIC_API_KEY', '');
+            $key = (string) Config::get('providers.ai.key', '');
             if ($key === '') {
-                throw new ProviderException('Falta ANTHROPIC_API_KEY');
+                throw new ProviderException('Falta la clau de Claude (panell o ANTHROPIC_API_KEY)');
             }
             $this->client = new Client(
                 apiKey: $key,
