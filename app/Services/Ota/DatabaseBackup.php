@@ -24,6 +24,19 @@ final class DatabaseBackup
     ) {
     }
 
+    /** Instància amb les credencials de la BD de l'aplicació (config/database.php i config/ota.php). */
+    public static function fromConfig(): self
+    {
+        return new self(\App\Core\Db::connection(), [
+            'host' => (string) \App\Core\Config::get('database.host'),
+            'port' => (int) \App\Core\Config::get('database.port'),
+            'database' => (string) \App\Core\Config::get('database.database'),
+            'username' => (string) \App\Core\Config::get('database.username'),
+            'password' => (string) \App\Core\Config::get('database.password'),
+        ], \App\Core\Config::basePath('storage/tmp'), (string) \App\Core\Config::get('ota.mysqldump', 'mysqldump'),
+            (string) \App\Core\Config::get('ota.mysql', 'mysql'));
+    }
+
     /** Crea una còpia comprimida (.sql.gz). */
     public function dump(string $file): void
     {

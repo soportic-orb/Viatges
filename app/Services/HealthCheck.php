@@ -67,6 +67,12 @@ final class HealthCheck
             'detail' => 'CSS compilat i icones',
         ];
 
+        $hours = (new \App\Services\Backup\BackupService())->hoursSinceLast();
+        if ($hours === null || $hours > (int) Config::get('backup.max_age_hours', 36)) {
+            $warnings[] = $hours === null
+                ? 'Encara no hi ha cap còpia de seguretat diària (es fa cada nit a les 2:40 si el worker funciona).'
+                : "L'última còpia de seguretat és de fa {$hours} hores: comprova el cron del worker.";
+        }
         if (Config::get('app.key') === '') {
             $warnings[] = 'APP_KEY no està definida.';
         }

@@ -26,13 +26,7 @@ final class OtaUpdateJob implements Job
         /** @var array{remote: string, backups_keep: int, git: string, composer: string, mysqldump: string, mysql: string, php: string} $config */
         $config = Config::get('ota');
         $config['php'] = self::cliPhp($config['php']);
-        $backup = new DatabaseBackup(Db::connection(), [
-            'host' => (string) Config::get('database.host'),
-            'port' => (int) Config::get('database.port'),
-            'database' => (string) Config::get('database.database'),
-            'username' => (string) Config::get('database.username'),
-            'password' => (string) Config::get('database.password'),
-        ], $basePath . '/storage/tmp', $config['mysqldump'], $config['mysql']);
+        $backup = DatabaseBackup::fromConfig();
 
         $steps = 0;
         $updater = new Updater($basePath, $config, Db::connection(), $backup, function (string $line) use ($jobId, &$steps): void {

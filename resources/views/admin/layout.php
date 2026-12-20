@@ -11,6 +11,7 @@ $items = [
     ['/admin/festius', t('Festius'), 'calendar'],
     ['/admin/consum', t('Consum i quotes'), 'coin-euro'],
     ['/admin/actualitzacions', t('Actualitzacions'), 'refresh'],
+    ['/admin/copies', t('Còpies de seguretat'), 'database'],
     ['/admin/registre', t('Registre'), 'clock'],
 ];
 ?>

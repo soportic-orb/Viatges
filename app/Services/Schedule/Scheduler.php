@@ -16,6 +16,7 @@ final class Scheduler
 {
     /** nom => [tipus de feina, hora, minut, dia de la setmana ISO o null] */
     public const TASKS = [
+        'db-backup' => ['backup.db', 2, 40, null],
         'cache-cleanup' => ['cache.cleanup', 3, 15, null],
         'fuel-prices' => ['fuel.refresh', 6, 30, null],
         'price-watch' => ['prices.watch', 7, 10, null],

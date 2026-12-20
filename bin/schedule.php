@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Encua manualment una tasca periòdica (normalment ho fa el worker tot sol).
  *
- * Ús: php bin/schedule.php <tasca>     (tasques: cache-cleanup, fuel-prices)
+ * Ús: php bin/schedule.php <tasca>     (vegeu --list)
  *     php bin/schedule.php --list
  */
 

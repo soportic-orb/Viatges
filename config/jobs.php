@@ -14,4 +14,5 @@ return [
     'prices.watch' => App\Jobs\PriceWatchJob::class,
     'getaways.weekly' => App\Jobs\WeeklyGetawaysJob::class,
     'mail.send' => App\Jobs\SendMailJob::class,
+    'backup.db' => App\Jobs\BackupJob::class,
 ];

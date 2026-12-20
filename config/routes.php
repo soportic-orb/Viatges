@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\FamiliesController;
 use App\Http\Controllers\Admin\HolidaysController;
 use App\Http\Controllers\Admin\InvitationsController;
+use App\Http\Controllers\Admin\BackupsController;
 use App\Http\Controllers\Admin\QuotasController;
 use App\Http\Controllers\Admin\UpdatesController;
 use App\Http\Controllers\Admin\UsersController;
@@ -186,6 +187,9 @@ return static function (Router $router): void {
 
                 $r->get('/actualitzacions', [UpdatesController::class, 'index'], 'admin.updates');
                 $r->post('/actualitzacions', [UpdatesController::class, 'store']);
+
+                $r->get('/copies', [BackupsController::class, 'index'], 'admin.backups');
+                $r->post('/copies', [BackupsController::class, 'store']);
             });
         });
     });
