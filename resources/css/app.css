@@ -136,6 +136,8 @@
   .btn-dark { @apply btn bg-brand text-white hover:bg-brand-hover; }
   .btn-ghost { @apply btn border border-line bg-surface text-ink hover:bg-surface-alt; }
   .btn-on-dark { @apply btn border border-on-dark-soft/40 text-on-dark hover:bg-white/10; }
+  /* Accions destructives (esborrar la família): mateix vermell en clar i fosc, text blanc AA. */
+  .btn-danger { @apply btn bg-[#B42318] text-white hover:bg-[#912018]; }
 
   .chip { @apply inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-medium text-ink; }
   .chip[aria-pressed="true"], .chip[aria-current="page"] { @apply border-brand bg-brand text-white; }

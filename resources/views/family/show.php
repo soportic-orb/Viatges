@@ -158,3 +158,11 @@ $months = array_map(static fn (string $m): string => t($m), ['gener', 'febrer', 
     </form>
   <?php endif; ?>
 </section>
+
+<?php if ($isAdmin): ?>
+  <section class="mt-12" aria-labelledby="dades">
+    <h2 id="dades" class="section-title"><?= e(t('Dades de la família')) ?></h2>
+    <p class="mt-2 max-w-2xl text-ink-soft"><?= e(t('Descarrega una còpia de totes les dades de la família o esborra-les definitivament.')) ?></p>
+    <a href="/familia/dades" class="btn-ghost mt-4"><?= icon('database', 'size-4') ?><?= e(t('Exporta o esborra les dades')) ?></a>
+  </section>
+<?php endif; ?>

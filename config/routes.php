@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\UpdatesController;
 use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Family\CalendarController;
+use App\Http\Controllers\Family\DataController;
 use App\Http\Controllers\Family\MembersController;
 use App\Http\Controllers\Family\PreferencesController;
 use App\Http\Controllers\Family\TransportController;
@@ -152,6 +153,11 @@ return static function (Router $router): void {
                     $r->post('/membres/{user:\d+}/rol', [MembersController::class, 'role']);
                     $r->post('/membres/{user:\d+}/baixa', [MembersController::class, 'remove']);
                     $r->post('/invitacions/{id:\d+}/revoca', [MembersController::class, 'revokeInvitation']);
+
+                    // Dades de la família (RGPD): exportació i esborrat.
+                    $r->get('/dades', [DataController::class, 'show'], 'family.data');
+                    $r->post('/dades/exporta', [DataController::class, 'export']);
+                    $r->post('/dades/esborra', [DataController::class, 'destroy']);
                 });
             });
 

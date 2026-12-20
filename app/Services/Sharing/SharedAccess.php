@@ -363,4 +363,14 @@ final class SharedAccess
             'photo' => $r['photo_id'] !== null ? (new \App\Repositories\DestinationPhotoRepository())->find((int) $r['photo_id']) : null,
         ];
     }
+
+    /**
+     * Esborrat RGPD d'una família (F8): les propostes que altres famílies han clonat d'ella es queden
+     * (són seves), però perden l'enllaç amb l'origen. És l'única escriptura sobre dades d'altres famílies
+     * i només toca aquestes dues columnes.
+     */
+    public static function detachFamily(int $familyId): int
+    {
+        return Db::query('UPDATE proposals SET origin_family_id = NULL, source_proposal_id = NULL WHERE origin_family_id = ?', [$familyId])->rowCount();
+    }
 }

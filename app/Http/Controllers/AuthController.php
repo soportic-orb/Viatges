@@ -18,7 +18,7 @@ final class AuthController extends Controller
 {
     public function showLogin(Request $request): Response
     {
-        return $this->view('auth.login', ['title' => t('Entrar')]);
+        return $this->view('auth.login', ['title' => t('Entrar'), 'accountDeleted' => $request->query('compte') === 'esborrat']);
     }
 
     public function login(Request $request): Response
