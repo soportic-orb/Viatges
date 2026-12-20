@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Router;
-use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\FamiliesController;
 use App\Http\Controllers\Admin\HolidaysController;
 use App\Http\Controllers\Admin\InvitationsController;
@@ -18,10 +18,11 @@ use App\Http\Controllers\Family\TransportController;
 use App\Http\Controllers\Family\TravelersController;
 use App\Http\Controllers\FamilyController;
 use App\Http\Controllers\HealthController;
-use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\Media\PhotoController;
 use App\Http\Controllers\PasswordController;
+use App\Http\Controllers\Planner\ActivitiesController;
+use App\Http\Controllers\Planner\DashboardController;
 use App\Http\Controllers\Planner\ProposalsController;
 use App\Http\Controllers\StyleGuideController;
 use App\Http\Middleware\Authenticate;
@@ -71,7 +72,8 @@ return static function (Router $router): void {
 
             // Amb família activa.
             $r->group('', [RequireFamily::class], static function (Router $r): void {
-                $r->get('/', [HomeController::class, 'index'], 'home');
+                $r->get('/', [DashboardController::class, 'index'], 'home');
+                $r->get('/escapades', [DashboardController::class, 'getaways'], 'getaways');
                 $r->get('/familia', [FamilyController::class, 'show'], 'family.show');
                 $r->get('/guia-estil', [StyleGuideController::class, 'show'], 'styleguide');
 
@@ -93,6 +95,16 @@ return static function (Router $router): void {
                 $r->get('/propostes/{id:\d+}', [ProposalsController::class, 'show'], 'proposals.show');
                 $r->get('/propostes/{id:\d+}/estat', [ProposalsController::class, 'composeState']);
                 $r->post('/propostes/{id:\d+}/composa', [ProposalsController::class, 'compose']);
+                $r->post('/propostes/{id:\d+}/guarda', [ProposalsController::class, 'save'], 'proposals.save');
+                $r->post('/propostes/{id:\d+}/descarta', [ProposalsController::class, 'discard'], 'proposals.discard');
+                $r->post('/propostes/{id:\d+}/restaura', [ProposalsController::class, 'restore'], 'proposals.restore');
+                // Activitats: catàleg per zones amb preferides, amagades i pròpies de la família.
+                $r->get('/activitats', [ActivitiesController::class, 'index'], 'activities');
+                $r->post('/activitats', [ActivitiesController::class, 'store'], 'activities.store');
+                $r->post('/activitats/{id:\d+}/preferida', [ActivitiesController::class, 'favorite']);
+                $r->post('/activitats/{id:\d+}/amaga', [ActivitiesController::class, 'hide']);
+                $r->post('/activitats/{id:\d+}/mostra', [ActivitiesController::class, 'show']);
+                $r->post('/activitats/propies/{id:\d+}/esborra', [ActivitiesController::class, 'destroy']);
 
                 // Configuració de la família: només family_admin.
                 $r->group('/familia', [RequireFamilyAdmin::class], static function (Router $r): void {
@@ -120,8 +132,8 @@ return static function (Router $router): void {
 
             // Panell de superadmin.
             $r->group('/admin', [RequireSuperadmin::class], static function (Router $r): void {
-                $r->get('/', [DashboardController::class, 'index'], 'admin');
-                $r->get('/registre', [DashboardController::class, 'audit'], 'admin.audit');
+                $r->get('/', [AdminDashboardController::class, 'index'], 'admin');
+                $r->get('/registre', [AdminDashboardController::class, 'audit'], 'admin.audit');
 
                 $r->get('/families', [FamiliesController::class, 'index'], 'admin.families');
                 $r->get('/families/nova', [FamiliesController::class, 'create'], 'admin.families.create');

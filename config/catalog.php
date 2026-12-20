@@ -76,6 +76,24 @@ return [
         'trip' => 'Viatge',
         'getaway' => 'Escapada',
     ],
+    'activity_kinds' => [
+        'cultural' => 'Cultural',
+        'sport' => 'Aire lliure i esport',
+    ],
+    'activity_subtypes' => [
+        'museum' => 'Museu',
+        'zoo' => 'Zoo',
+        'aquarium' => 'Aquàrium',
+        'theme_park' => 'Parc temàtic',
+        'attraction' => 'Lloc d\'interès',
+        'viewpoint' => 'Mirador',
+        'playground' => 'Parc infantil',
+        'park' => 'Parc',
+        'water_park' => 'Parc aquàtic',
+        'nature_reserve' => 'Espai natural',
+        'castle' => 'Castell',
+        'beach' => 'Platja',
+    ],
     // Valors per defecte de les preferències d'una família nova.
     'preference_defaults' => [
         'origin_airports' => ['BCN', 'GRO', 'REU'],

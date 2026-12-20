@@ -130,7 +130,9 @@ final class EngineTest extends HttpTestCase
         $body = $this->get("/propostes/execucions/{$runId}")->body;
         $this->assertStringContainsString(e($proposals[0]['destination_name']), $body);
         $this->assertStringContainsString('/propostes/' . $proposals[0]['id'], $body);
-        $this->assertStringContainsString('/propostes/' . $proposals[0]['id'], $this->get('/propostes')->body);
+        $this->assertRedirect($this->get('/propostes'), '/');
+        $this->assertStringContainsString('/propostes/' . $proposals[0]['id'], $this->get('/')->body);
+        $this->assertStringContainsString('/propostes/' . $proposals[0]['id'], $this->get('/escapades')->body);
     }
 
     public function testComposicioEnObrirElDetall(): void

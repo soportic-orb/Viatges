@@ -63,6 +63,9 @@ final class ProposalPresenter
             'is_estimate' => (bool) $p['total_is_estimate'],
             'delta_cents' => (int) ($p['price_delta_cents'] ?? 0),
             'campervan' => $mode === 'campervan',
+            'kind' => (string) $p['kind'],
+            'status' => (string) $p['status'],
+            'reason' => (string) ($p['reason'] ?? ''),
             'photo' => $p['photo_id'] !== null ? (new DestinationPhotoRepository())->find((int) $p['photo_id']) : null,
         ];
     }

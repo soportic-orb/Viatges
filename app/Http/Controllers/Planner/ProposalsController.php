@@ -31,14 +31,50 @@ final class ProposalsController extends Controller
     ) {
     }
 
-    /** GET /propostes */
+    /** GET /propostes: el llistat és el tauler (F5). */
     public function index(Request $request): Response
     {
-        $cards = [];
-        foreach ($this->proposals->upcoming(60) as $p) {
-            $cards[] = ProposalPresenter::card($p, $this->items->forProposal((int) $p['id']));
+        return Response::redirect('/');
+    }
+
+    /** POST /propostes/{id}/guarda: alterna entre guardada i nova. */
+    public function save(Request $request): Response
+    {
+        return $this->setStatus($request, null, 'S\'ha guardat la proposta.', 'S\'ha tret de les guardades.');
+    }
+
+    /** POST /propostes/{id}/descarta */
+    public function discard(Request $request): Response
+    {
+        return $this->setStatus($request, 'discarded', 'S\'ha descartat: no la tornarem a proposar.');
+    }
+
+    /** POST /propostes/{id}/restaura */
+    public function restore(Request $request): Response
+    {
+        return $this->setStatus($request, 'new', 'S\'ha recuperat la proposta.');
+    }
+
+    private function setStatus(Request $request, ?string $status, string $message, ?string $toggleOff = null): Response
+    {
+        $id = $this->intParam($request->param('id'));
+        $p = $this->proposals->find($id);
+        if ($p === null) {
+            $this->notFound();
         }
-        return $this->view('proposals.index', ['title' => 'Propostes', 'cards' => $cards]);
+        if ($status === null) { // guardar és un commutador
+            $status = $p['status'] === 'saved' ? 'new' : 'saved';
+            $message = $status === 'saved' ? $message : (string) $toggleOff;
+        }
+        $this->proposals->update($id, ['status' => $status]);
+        return $this->redirect(self::back($request, '/propostes/' . $id), $message);
+    }
+
+    /** Camí de tornada enviat pel formulari: només camins locals (res d'URL externs). */
+    public static function back(Request $request, string $default): string
+    {
+        $back = (string) $request->input('back', '');
+        return preg_match('#^/(?![/\\\\])[A-Za-z0-9/_\-?=&%.]*$#', $back) ? $back : $default;
     }
 
     /** POST /calendari/{id}/propostes */

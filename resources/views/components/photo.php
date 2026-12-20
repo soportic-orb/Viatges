@@ -6,8 +6,10 @@
  * @var array<string, mixed>|null $photo
  * @var string $name  Nom de la destinació (per al bloc de reserva)
  * @var string $class Classes del contenidor (mida/ràtio)
+ * @var bool $fallbackLabel Si el bloc de reserva mostra el nom (no cal quan el títol ja hi va a sobre)
  */
 $class ??= 'aspect-[16/10]';
+$fallbackLabel ??= true;
 $src = $photo !== null ? ($photo['display_url'] ?? \App\Services\Photos\PhotoService::displayUrl($photo)) : null;
 $provider = (string) ($photo['provider'] ?? '');
 $utm = 'utm_source=' . rawurlencode((string) \App\Core\Config::get('providers.unsplash.app_name', 'viatges_soportic')) . '&utm_medium=referral';
@@ -40,6 +42,10 @@ $sourceName = match ($provider) {
       <?php endif; ?>
     </p>
   <?php else: ?>
-    <div class="photo-fallback" role="img" aria-label="<?= e($name) ?>"><span><?= e($name) ?></span></div>
+    <?php if ($fallbackLabel): ?>
+      <div class="photo-fallback" role="img" aria-label="<?= e($name) ?>"><span><?= e($name) ?></span></div>
+    <?php else: ?>
+      <div class="photo-fallback" aria-hidden="true"></div>
+    <?php endif; ?>
   <?php endif; ?>
 </div>

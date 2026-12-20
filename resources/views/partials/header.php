@@ -6,9 +6,12 @@ use App\Repositories\FamilyRepository;
 $user = Auth::user();
 $ctx = FamilyContext::current();
 $families = $user !== null ? (new FamilyRepository())->familiesOf((int) $user['id']) : [];
+$path = \App\Core\App::currentPath();
+$isCurrent = static fn (string $href): bool => $href === '/' ? $path === '/' : ($path === $href || str_starts_with($path, $href . '/'));
 $nav = $ctx !== null ? [
     ['/', 'Inici', 'home'],
-    ['/propostes', 'Propostes', 'map-2'],
+    ['/escapades', 'Escapades', 'map-2'],
+    ['/activitats', 'Activitats', 'ticket'],
     ['/calendari', 'Calendari', 'calendar'],
     ['/familia', 'Família', 'users'],
 ] : [];
@@ -21,7 +24,7 @@ $nav = $ctx !== null ? [
     </a>
     <nav aria-label="Navegació principal" class="hidden items-center gap-1 md:flex">
       <?php foreach ($nav as [$href, $label]): ?>
-        <a href="<?= e($href) ?>" class="btn text-ink hover:bg-surface-alt"><?= e($label) ?></a>
+        <a href="<?= e($href) ?>" class="btn text-ink hover:bg-surface-alt aria-[current=page]:bg-surface-alt aria-[current=page]:text-accent-ink"<?= $isCurrent($href) ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>
       <?php endforeach; ?>
       <?php if (Auth::isSuperadmin()): ?>
         <a href="/admin" class="btn text-ink hover:bg-surface-alt">Administració</a>
@@ -64,7 +67,7 @@ $nav = $ctx !== null ? [
       <nav aria-label="Navegació principal (mòbil)" class="mx-auto max-w-7xl px-4 py-2">
         <ul class="flex flex-col">
           <?php foreach ($nav as [$href, $label, $ic]): ?>
-            <li><a href="<?= e($href) ?>" class="flex min-h-11 items-center gap-3 text-ink no-underline"><?= icon($ic) ?><?= e($label) ?></a></li>
+            <li><a href="<?= e($href) ?>" class="flex min-h-11 items-center gap-3 text-ink no-underline aria-[current=page]:font-bold aria-[current=page]:text-accent-ink"<?= $isCurrent($href) ? ' aria-current="page"' : '' ?>><?= icon($ic) ?><?= e($label) ?></a></li>
           <?php endforeach; ?>
           <?php if (Auth::isSuperadmin()): ?>
             <li><a href="/admin" class="flex min-h-11 items-center gap-3 text-ink no-underline"><?= icon('settings') ?>Administració</a></li>

@@ -1,0 +1,33 @@
+<?php
+/**
+ * Targeta compacta d'escapada (foto petita al costat; apilada en mòbil).
+ *
+ * @var \App\Core\View $view
+ * @var array<string, mixed> $p Dades de ProposalPresenter::card
+ * @var string|null $back
+ */
+$back ??= null;
+?>
+<article class="card card-getaway grid sm:grid-cols-[10rem_minmax(0,1fr)]">
+  <?= $view->partial('components.photo', ['photo' => $p['photo'] ?? null, 'name' => $p['name'], 'class' => 'aspect-[16/9] sm:aspect-auto sm:h-full sm:min-h-40']) ?>
+  <div class="flex min-w-0 flex-col gap-2 p-4">
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <p class="kicker"><?= e($p['kicker']) ?><?php if (($p['status'] ?? '') === 'saved'): ?> · Guardada<?php endif; ?></p>
+        <h3 class="mt-1 font-display text-lg font-semibold"><a href="<?= e($p['url']) ?>" class="text-ink"><?= e($p['name']) ?></a></h3>
+      </div>
+      <p class="shrink-0 rounded-full bg-surface-alt px-3 py-1 text-sm font-bold"><span class="sr-only">Encaix: </span><?= e($p['fit']) ?>%</p>
+    </div>
+    <ul class="flex flex-wrap gap-2" aria-label="Resum">
+      <li class="tag"><?= icon($p['transport_icon'], 'size-4') ?><?= e($p['transport']) ?></li>
+      <li class="tag"><?= icon('ticket', 'size-4') ?><?= e($p['activities']) ?> activitats</li>
+    </ul>
+    <div class="mt-auto flex items-end justify-between gap-3">
+      <div>
+        <p class="font-display text-2xl font-semibold"><?= e(format_eur($p['total_cents'])) ?></p>
+        <?php if ($p['is_estimate']): ?><span class="badge-estimate">Preu estimat</span><?php endif; ?>
+      </div>
+      <?php if ($back !== null): ?><?= $view->partial('components.proposal-actions', ['p' => $p, 'back' => $back]) ?><?php endif; ?>
+    </div>
+  </div>
+</article>

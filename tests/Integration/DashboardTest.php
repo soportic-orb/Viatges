@@ -1,0 +1,212 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Core\Config;
+use App\Core\Db;
+use App\Core\FamilyContext;
+use App\Providers\Ai\MockAiClient;
+use App\Providers\Mock;
+use App\Repositories\Family\ActivityCustomRepository;
+use App\Services\Ai\AiService;
+use App\Services\Engine\ActivityCatalog;
+use App\Services\Providers\CallContext;
+use App\Services\Providers\Providers;
+use App\Services\Queue\Queue;
+use Tests\HttpTestCase;
+
+/**
+ * Interfície principal (F5): tauler, escapades amb filtre de preu, guardar/descartar/recuperar
+ * propostes i activitats (preferides, amagades i pròpies).
+ */
+final class DashboardTest extends HttpTestCase
+{
+    private int $family;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        MockAiClient::reset();
+        AiService::fake(null);
+        Providers::reset();
+        Mock::resetCounters();
+
+        $this->family = $this->createFamily('Família Zebrina');
+        $this->addMember($this->family, $this->createUser('anna@example.com', 'Anna'), 'family_admin');
+        $this->loginAs('anna@example.com');
+        $this->post('/familia/viatgers', ['kind' => 'adult', 'display_name' => 'Pare']);
+        $this->post('/familia/viatgers', ['kind' => 'child', 'display_name' => 'Nena', 'birth_month' => '4', 'birth_year' => (string) ((int) date('Y') - 6)]);
+        $this->post('/familia/preferencies', [
+            'origin_place' => 'Girona', 'budget_per_night' => '150', 'getaway_max' => '400',
+            'trip_max_travel_hours' => '8', 'getaway_max_travel_hours' => '3', 'transport_modes' => ['train'],
+            'trip_types' => ['beach'], 'child_effort_level' => 'medium', 'child_effort_max_minutes' => '90',
+        ]);
+    }
+
+    protected function tearDown(): void
+    {
+        MockAiClient::reset();
+        Providers::reset();
+        parent::tearDown();
+    }
+
+    /** Crea una finestra d'escapada, genera propostes i processa la cua. @return list<array<string, mixed>> */
+    private function proposals(): array
+    {
+        $start = (new \DateTimeImmutable('+30 days'))->format('Y-m-d');
+        $this->post('/calendari', ['starts_on' => $start, 'ends_on' => (new \DateTimeImmutable('+32 days'))->format('Y-m-d'), 'kind' => 'getaway']);
+        $window = (int) Db::first('SELECT id FROM availability_windows')['id'];
+        $this->post("/calendari/{$window}/propostes");
+        $handlers = Config::get('jobs', []);
+        while (($job = Queue::reserve('test')) !== null) {
+            Queue::complete((int) $job['id'], (new $handlers[$job['type']]())->handle((int) $job['id'], $job['payload']));
+        }
+        $rows = Db::all('SELECT * FROM proposals ORDER BY total_cents');
+        self::assertNotEmpty($rows);
+        return $rows;
+    }
+
+    public function testTaulerSenseDatesConvidaAAfegirNe(): void
+    {
+        $body = $this->get('/')->body;
+        $this->assertStringContainsString('Hola, <em>Anna</em>', $body);
+        $this->assertStringContainsString('/calendari', $body);
+        $this->assertSame(200, $this->get('/escapades')->status);
+    }
+
+    public function testTaulerIEscapadesAmbFiltreDePreu(): void
+    {
+        $rows = $this->proposals();
+        $home = $this->get('/')->body;
+        $this->assertStringContainsString('/propostes/' . $rows[0]['id'], $home);
+
+        // El filtre de preu només deixa les propostes per sota del límit.
+        $cheap = array_values(array_filter($rows, static fn (array $r): bool => (int) $r['total_cents'] <= 50000));
+        $dear = array_values(array_filter($rows, static fn (array $r): bool => (int) $r['total_cents'] > 15000));
+        $body = $this->get('/escapades', ['preu' => '15000'])->body;
+        $this->assertStringContainsString('aria-current="page"', $body);
+        foreach ($dear as $r) {
+            $this->assertStringNotContainsString('/propostes/' . $r['id'] . '"', $body);
+        }
+        if ($cheap !== []) {
+            $this->assertStringContainsString('/propostes/' . $cheap[0]['id'], $this->get('/escapades', ['preu' => '50000'])->body);
+        }
+        // Un valor de filtre fora de la llista s'ignora.
+        $this->assertStringContainsString('/propostes/' . $rows[0]['id'], $this->get('/escapades', ['preu' => '7'])->body);
+    }
+
+    public function testGuardaDescartaIRecupera(): void
+    {
+        $id = (int) $this->proposals()[0]['id'];
+
+        $this->assertRedirect($this->post("/propostes/{$id}/guarda", ['back' => '/escapades?preu=50000']), '/escapades?preu=50000');
+        $this->assertSame('saved', Db::first('SELECT status FROM proposals WHERE id = ?', [$id])['status']);
+        $home = $this->get('/')->body;
+        $this->assertStringContainsString('id="guardades"', $home);
+        $this->assertStringContainsString('aria-pressed="true"', $home);
+
+        // Guardar és un commutador.
+        $this->post("/propostes/{$id}/guarda", ['back' => '/']);
+        $this->assertSame('new', Db::first('SELECT status FROM proposals WHERE id = ?', [$id])['status']);
+
+        $this->assertRedirect($this->post("/propostes/{$id}/descarta", ['back' => '/']), '/');
+        $this->assertSame('discarded', Db::first('SELECT status FROM proposals WHERE id = ?', [$id])['status']);
+        $this->assertStringNotContainsString('/propostes/' . $id . '"', $this->get('/')->body);
+        $this->assertStringContainsString("/propostes/{$id}/restaura", $this->get('/escapades', ['descartades' => '1'])->body);
+        $this->assertStringContainsString('Heu descartat aquesta proposta', $this->get("/propostes/{$id}")->body);
+
+        $this->post("/propostes/{$id}/restaura", ['back' => '/escapades']);
+        $this->assertSame('new', Db::first('SELECT status FROM proposals WHERE id = ?', [$id])['status']);
+    }
+
+    public function testLaTornadaNomesAcceptaCaminsLocals(): void
+    {
+        $id = (int) $this->proposals()[0]['id'];
+        foreach (['//evil.example', '/\\evil.example', 'https://evil.example/', 'javascript:alert(1)'] as $back) {
+            $res = $this->post("/propostes/{$id}/guarda", ['back' => $back]);
+            $this->assertRedirect($res, "/propostes/{$id}");
+        }
+        $res = $this->post('/activitats', ['back' => '//evil.example', 'zone' => 'origen', 'name' => 'Lloc', 'kind' => 'sport']);
+        $this->assertRedirect($res, '/activitats');
+    }
+
+    public function testDetallAmbAllotjamentRecomanatIAccions(): void
+    {
+        $id = (int) $this->proposals()[0]['id'];
+        $body = $this->get("/propostes/{$id}")->body;
+        $this->assertStringContainsString('On dormir', $body);
+        $this->assertStringContainsString("/propostes/{$id}/guarda", $body);
+        $this->assertStringContainsString('Desglossament del preu', $body);
+        // Amb el pla compost, l'allotjament triat queda marcat com a recomanat.
+        $handlers = Config::get('jobs', []);
+        while (($job = Queue::reserve('test')) !== null) {
+            Queue::complete((int) $job['id'], (new $handlers[$job['type']]())->handle((int) $job['id'], $job['payload']));
+        }
+        $this->assertStringContainsString('Recomanat', $this->get("/propostes/{$id}")->body);
+    }
+
+    public function testActivitatsPreferidesIAmagades(): void
+    {
+        $page = $this->get('/activitats');
+        $this->assertSame(200, $page->status);
+        $this->assertStringContainsString('Prop de casa (Girona)', $page->body);
+        $this->assertStringContainsString('OpenStreetMap', $page->body);
+        $activity = Db::first('SELECT * FROM activities ORDER BY id LIMIT 1');
+        $this->assertNotNull($activity, 'la primera visita alimenta el catàleg global');
+        $id = (int) $activity['id'];
+
+        $this->assertRedirect($this->post("/activitats/{$id}/preferida", ['back' => '/activitats?zona=origen']), '/activitats?zona=origen');
+        $this->assertStringContainsString(e($activity['name']), $this->get('/activitats', ['preferides' => '1'])->body);
+
+        $this->post("/activitats/{$id}/amaga");
+        $this->assertStringNotContainsString("/activitats/{$id}/", $this->get('/activitats')->body);
+        $this->assertStringContainsString("/activitats/{$id}/mostra", $this->get('/activitats', ['amagades' => '1'])->body);
+
+        // El motor no fa servir les activitats amagades.
+        $around = FamilyContext::runAs($this->family, static fn (): array => (new ActivityCatalog())->around(
+            (float) $activity['lat'], (float) $activity['lon'], [6], 'high', [], new CallContext(null),
+            (new ActivityCustomRepository())->flags()
+        ));
+        $this->assertNotContains($id, array_map('intval', array_column($around['items'], 'id')));
+
+        $this->post("/activitats/{$id}/mostra");
+        $this->assertStringContainsString("/activitats/{$id}/amaga", $this->get('/activitats')->body);
+        $this->assertSame(404, $this->post('/activitats/999999/amaga')->status);
+    }
+
+    public function testFiltresDEdatITipus(): void
+    {
+        $this->get('/activitats');
+        $museum = Db::first("SELECT * FROM activities WHERE min_age >= 4 ORDER BY id LIMIT 1");
+        $this->assertNotNull($museum);
+        $this->assertStringNotContainsString("/activitats/{$museum['id']}/amaga", $this->get('/activitats', ['edat' => '1'])->body);
+        $other = $museum['kind'] === 'cultural' ? 'sport' : 'cultural';
+        $this->assertStringNotContainsString("/activitats/{$museum['id']}/amaga", $this->get('/activitats', ['tipus' => $other])->body);
+        $this->assertStringContainsString("/activitats/{$museum['id']}/amaga", $this->get('/activitats', ['tipus' => $museum['kind'], 'edat' => '6'])->body);
+    }
+
+    public function testActivitatsPropies(): void
+    {
+        $res = $this->post('/activitats', ['zone' => 'origen', 'name' => 'Granja dels avis', 'kind' => 'sport', 'min_age' => '2',
+            'max_age' => '10', 'url' => 'https://granja.example/', 'note' => 'Millor al matí']);
+        $this->assertRedirect($res, '/activitats');
+        $own = Db::first('SELECT * FROM activities_custom WHERE activity_id IS NULL');
+        $this->assertSame($this->family, (int) $own['family_id']);
+        $this->assertSame('Prop de casa (Girona)', $own['zone_label']);
+        $body = $this->get('/activitats')->body;
+        $this->assertStringContainsString('Granja dels avis', $body);
+        $this->assertStringContainsString('Millor al matí', $body);
+
+        // Validació: enllaç no web i edats al revés.
+        $this->post('/activitats', ['zone' => 'origen', 'name' => 'X', 'kind' => 'sport', 'url' => 'javascript:alert(1)', 'min_age' => '9', 'max_age' => '3']);
+        $this->assertSame(1, (int) Db::first('SELECT COUNT(*) n FROM activities_custom')['n']);
+        $this->post('/activitats', ['zone' => 'zona-inventada', 'name' => 'X', 'kind' => 'sport']);
+        $this->assertSame(1, (int) Db::first('SELECT COUNT(*) n FROM activities_custom')['n']);
+
+        $this->assertRedirect($this->post("/activitats/propies/{$own['id']}/esborra"), '/activitats');
+        $this->assertSame(0, (int) Db::first('SELECT COUNT(*) n FROM activities_custom')['n']);
+        $this->assertSame(404, $this->post("/activitats/propies/{$own['id']}/esborra")->status);
+    }
+}

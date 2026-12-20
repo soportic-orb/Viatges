@@ -397,6 +397,13 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 ### F5 — Interfície principal
 - Tauler, detall del pla, escapades i activitats segons `docs/disseny/`.
 - **Proves**: revisió visual a mòbil i escriptori (captures amb Playwright), comprovació de contrast i navegació amb teclat.
+- **Notes d'implementació (20-12-2026)** (sense captures, decisió Q1):
+  - **Tauler** (`/`): capçalera fosca amb salutació i propera sortida, «En preparació» (execucions en curs), «Les vostres guardades», propostes de viatge i les quatre properes finestres d'escapada. `/propostes` redirigeix a `/`.
+  - **Escapades** (`/escapades`): finestres d'escapada amb targetes compactes, filtre de preu (150, 300 i 500 €) i llista de descartades amb «Recupera».
+  - **Accions**: guardar (commutador), descartar i recuperar (`POST /propostes/{id}/guarda|descarta|restaura`). El camp `back` només accepta camins locals.
+  - **Detall** (`/propostes/{id}`): capçalera amb foto, franja de dades clau i accions; pla dia a dia; «On dormir» amb l'allotjament recomanat per Claude (`composition.lodging.item_id`) i les alternatives; activitats; desglossament del preu (trajecte i allotjament inclòs) i encaix.
+  - **Activitats** (`/activitats`): zones (prop de casa i destins de les propostes vigents), filtres d'edat, tipus, només preferides i amagades. Cada família pot marcar preferides, amagar-ne i afegir-ne de pròpies (migració `006_activities_custom`). El motor descarta les amagades i posa les preferides al davant. La primera visita a una zona sense dades alimenta el catàleg global (Overpass, memòria cau de 30 dies).
+  - Navegació principal: Inici, Escapades, Activitats, Calendari, Família (amb `aria-current`).
 
 ### F6 — Compartir entre famílies
 - Modal de compartir, safata «Compartits amb nosaltres», veure, clonar i recalcular, comentaris, revocar.
@@ -414,7 +421,7 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 
 Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):
 
-1. **Captures del disseny**: pendents d'afegir a `docs/disseny/`. Fins llavors, el tema es basa en els valors del §9 de requisits.
+1. **Captures del disseny**: pendents d'afegir a `docs/disseny/`. Fins llavors, el tema es basa en els valors del §9 de requisits. A F5 (20-12-2026) l'usuari decideix continuar sense captures: la interfície principal segueix l'estil de soportic.es ja definit (guia d'estil) i les descripcions del prompt, i s'ajustarà quan arribin les captures.
 2. **Client de Claude**: SDK oficial d'Anthropic per a PHP (`anthropic-ai/sdk` + `guzzlehttp/guzzle`). S'afegirà a F3, no abans.
 3. **Desplegament**: el CSS compilat, les fonts, Alpine i el sprite d'icones es **versionen**; `vendor/` no. L'OTA executa `composer install --no-dev` al servidor quan canvia `composer.lock`.
 4. **Mode fosc**: variables derivades per nosaltres amb contrast AA verificat (`resources/css/app.css`).

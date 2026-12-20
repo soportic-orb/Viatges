@@ -77,8 +77,8 @@ final class EngineProfile
         $history = (new ProposalRepository())->history();
         $nights = max(1, (int) $start->diff($end)->days);
 
-        $lat = $prefs['origin_lat'] !== null ? (float) $prefs['origin_lat'] : null;
-        $lon = $prefs['origin_lon'] !== null ? (float) $prefs['origin_lon'] : null;
+        $lat = isset($prefs['origin_lat']) ? (float) $prefs['origin_lat'] : null;
+        $lon = isset($prefs['origin_lon']) ? (float) $prefs['origin_lon'] : null;
 
         $ai = [
             'kind' => $kind,

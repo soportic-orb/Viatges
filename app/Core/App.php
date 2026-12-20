@@ -13,6 +13,7 @@ use App\Http\Middleware\SecurityHeaders;
 final class App
 {
     private static ?Router $router = null;
+    private static string $currentPath = '/';
 
     /** Middleware global, en ordre d'execució. */
     private const GLOBAL_MIDDLEWARE = [
@@ -52,8 +53,15 @@ final class App
         self::$router = $router;
     }
 
+    /** Camí de la petició en curs (per marcar l'element actiu de la navegació). */
+    public static function currentPath(): string
+    {
+        return self::$currentPath;
+    }
+
     public static function handle(Request $request): Response
     {
+        self::$currentPath = $request->path;
         $core = function (Request $request): Response {
             $match = self::router()->match($request->method, $request->path);
             if ($match === null) {

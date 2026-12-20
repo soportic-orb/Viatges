@@ -430,9 +430,11 @@ final class Engine
             ? $ai['getaway_max_cents']
             : ($ai['budget_per_night_cents'] !== null ? (int) round($ai['budget_per_night_cents'] * $ai['nights'] * 1.5) : null);
 
+        // Les activitats amagades per la família no compten; les preferides passen al davant.
+        $flags = (new \App\Repositories\Family\ActivityCustomRepository())->flags();
         foreach ($state['candidates'] as $i => $c) {
             $acts = $this->activities->around($c['lat'], $c['lon'], (array) $ai['travellers']['children_ages'],
-                $ai['child_effort_level'], (array) $ai['child_interests'], $ctx);
+                $ai['child_effort_level'], (array) $ai['child_interests'], $ctx, $flags);
             $scored = Scorer::score([
                 'total_cents' => (int) $c['total_cents'],
                 'budget_cents' => $budget,

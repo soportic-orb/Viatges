@@ -14,6 +14,19 @@ foreach ($items as $it) {
     $byKind[$it['kind']][] = $it;
     $byId[(int) $it['id']] = $it;
 }
+$recommendedId = (int) ($composition['lodging']['item_id'] ?? 0);
+if ($recommendedId === 0) {
+    foreach ($byKind['lodging'] as $l) {
+        if (!empty($l['data']['included_in_total'])) {
+            $recommendedId = (int) $l['id'];
+            break;
+        }
+    }
+}
+$lodgingTypes = (array) \App\Core\Config::get('catalog.lodging_types', []) + ['vacation_rental' => 'Apartament turístic'];
+$included = array_values(array_filter(array_merge($byKind['transport'], $byKind['lodging']),
+    static fn (array $it): bool => $it['kind'] === 'transport' || !empty($it['data']['included_in_total'])));
+$self = '/propostes/' . (int) $p['id'];
 $priceLine = static function (array $it): string {
     if ($it['price_cents'] === null) {
         return '';
@@ -21,17 +34,59 @@ $priceLine = static function (array $it): string {
     return format_eur((int) $it['price_cents']);
 };
 ?>
-<p class="kicker"><?= e($card['kicker']) ?></p>
-<h1 class="mt-2 text-4xl"><em><?= e($p['destination_name']) ?></em></h1>
-<p class="mt-2 text-ink-soft"><?= e($card['dates']) ?></p>
-
-<div class="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-  <div class="min-w-0">
-    <div class="card overflow-hidden">
-      <?= $view->partial('components.photo', ['photo' => $card['photo'], 'name' => (string) $p['destination_name'], 'class' => 'aspect-[16/9]']) ?>
+<section class="card on-dark bg-dark" aria-labelledby="titol-proposta">
+  <div class="relative">
+    <?= $view->partial('components.photo', ['photo' => $card['photo'], 'name' => (string) $p['destination_name'], 'class' => 'aspect-[4/3] sm:aspect-[21/9]', 'fallbackLabel' => false]) ?>
+    <div class="hero-overlay pointer-events-none absolute inset-0"></div>
+    <div class="pointer-events-none absolute inset-x-0 bottom-0 p-5 pb-10 sm:p-8 sm:pb-12">
+      <p class="kicker"><?= e($card['kicker']) ?><?= $p['status'] === 'saved' ? ' · Guardada' : '' ?></p>
+      <h1 id="titol-proposta" class="mt-1 text-4xl text-on-dark sm:text-5xl"><em><?= e($p['destination_name']) ?></em></h1>
+      <p class="mt-2 text-on-dark-soft"><?= e($card['dates']) ?></p>
     </div>
+  </div>
+  <div class="flex flex-wrap items-center justify-between gap-4 p-5 sm:px-8">
+    <dl class="grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:flex sm:flex-wrap">
+      <div><dt class="text-on-dark-soft">Trajecte</dt><dd class="flex items-center gap-1 font-semibold text-on-dark"><?= icon($card['transport_icon'], 'size-4') ?><?= e($card['transport']) ?></dd></div>
+      <div><dt class="text-on-dark-soft">Allotjament</dt><dd class="font-semibold text-on-dark"><?= e($card['lodging']) ?></dd></div>
+      <div><dt class="text-on-dark-soft">Activitats</dt><dd class="font-semibold text-on-dark"><?= e($card['activities']) ?></dd></div>
+      <div><dt class="text-on-dark-soft">Encaix</dt><dd class="font-semibold text-on-dark"><?= e($card['fit']) ?>%</dd></div>
+      <div><dt class="text-on-dark-soft">Total<?= $p['total_is_estimate'] ? ' estimat' : '' ?></dt><dd class="font-display text-2xl font-semibold text-on-dark"><?= e(format_eur((int) $p['total_cents'])) ?></dd></div>
+    </dl>
+    <?php if ($p['status'] !== 'discarded'): ?>
+      <div class="flex items-center gap-2">
+        <form method="post" action="<?= e($self) ?>/guarda">
+          <?= csrf_field() ?>
+          <input type="hidden" name="back" value="<?= e($self) ?>">
+          <button type="submit" class="<?= $p['status'] === 'saved' ? 'btn-on-dark' : 'btn-primary' ?>" aria-pressed="<?= $p['status'] === 'saved' ? 'true' : 'false' ?>">
+            <?= icon($p['status'] === 'saved' ? 'bookmark-filled' : 'bookmark', 'size-4') ?><?= $p['status'] === 'saved' ? 'Guardada' : 'Guarda' ?>
+          </button>
+        </form>
+        <?php if ($p['status'] !== 'saved'): ?>
+          <form method="post" action="<?= e($self) ?>/descarta">
+            <?= csrf_field() ?>
+            <input type="hidden" name="back" value="/">
+            <button type="submit" class="btn-on-dark"><?= icon('x', 'size-4') ?>Descarta</button>
+          </form>
+        <?php endif; ?>
+      </div>
+    <?php endif; ?>
+  </div>
+</section>
 
-    <section class="mt-8" aria-labelledby="pla">
+<?php if ($p['status'] === 'discarded'): ?>
+  <div class="panel mt-6 flex flex-wrap items-center justify-between gap-3" role="status">
+    <p>Heu descartat aquesta proposta.</p>
+    <form method="post" action="<?= e($self) ?>/restaura">
+      <?= csrf_field() ?>
+      <input type="hidden" name="back" value="<?= e($self) ?>">
+      <button type="submit" class="btn-ghost"><?= icon('refresh', 'size-4') ?>Recupera-la</button>
+    </form>
+  </div>
+<?php endif; ?>
+
+<div class="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+  <div class="min-w-0">
+    <section aria-labelledby="pla">
       <h2 id="pla" class="section-title">Per què us el proposo</h2>
       <?php if ($p['compose_status'] === 'done' && is_array($composition)): ?>
         <p class="mt-3 max-w-3xl"><?= e($composition['why'] ?? '') ?></p>
@@ -73,6 +128,40 @@ $priceLine = static function (array $it): string {
       <?php endif; ?>
     </section>
 
+    <section class="mt-10" aria-labelledby="allotjament">
+      <h2 id="allotjament" class="section-title">On dormir</h2>
+      <?php if ($byKind['lodging'] === []): ?>
+        <p class="mt-3 text-ink-soft">No s'han trobat allotjaments per a aquestes dates.</p>
+      <?php else: ?>
+        <ul class="mt-3 grid gap-3">
+          <?php foreach ($byKind['lodging'] as $l): ?>
+            <?php $isRec = (int) $l['id'] === $recommendedId; $d = $l['data']; ?>
+            <li class="panel<?= $isRec ? ' border-accent-btn' : '' ?>">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="kicker"><?= e($lodgingTypes[$d['kind'] ?? ''] ?? 'Allotjament') ?><?= $isRec ? ' · Recomanat' : '' ?></p>
+                  <h3 class="mt-1 text-lg font-semibold"><?= e($l['title']) ?></h3>
+                  <ul class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">
+                    <?php if (!empty($d['rating'])): ?><li class="flex items-center gap-1"><?= icon('star', 'size-4') ?><?= e(number_format((float) $d['rating'], 1, ',', '')) ?><?= !empty($d['reviews']) ? ' (' . e($d['reviews']) . ' opinions)' : '' ?></li><?php endif; ?>
+                    <?php if (!empty($d['price_per_night_cents'])): ?><li><?= e(format_eur((int) $d['price_per_night_cents'])) ?> / nit</li><?php endif; ?>
+                    <?php if (!empty($d['free_cancellation'])): ?><li class="flex items-center gap-1"><?= icon('check', 'size-4') ?>Cancel·lació gratuïta</li><?php endif; ?>
+                  </ul>
+                  <?php if ($isRec && !empty($composition['lodging']['reason'])): ?><p class="mt-2 text-sm"><?= e($composition['lodging']['reason']) ?></p><?php endif; ?>
+                </div>
+                <div class="text-right">
+                  <p class="font-display text-2xl font-semibold"><?= e($priceLine($l)) ?></p>
+                  <p class="text-xs text-ink-soft"><?= $l['price_kind'] === 'consulted' ? 'Consultat el ' . e(format_datetime($l['consulted_at'])) : 'Preu estimat' ?></p>
+                </div>
+              </div>
+              <?php if ($l['booking_url']): ?>
+                <a href="<?= e($l['booking_url']) ?>" rel="noopener noreferrer" target="_blank" class="btn-ghost mt-3 text-sm"><?= icon('external-link', 'size-4') ?>Mira-ho al proveïdor<span class="sr-only"> (<?= e($l['title']) ?>, s'obre en una pestanya nova)</span></a>
+              <?php endif; ?>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      <?php endif; ?>
+    </section>
+
     <section class="mt-10" aria-labelledby="activitats">
       <h2 id="activitats" class="section-title">Activitats per a la seva edat</h2>
       <?php if ($byKind['activity'] === []): ?>
@@ -98,17 +187,15 @@ $priceLine = static function (array $it): string {
     <section class="panel" aria-labelledby="preu">
       <h2 id="preu" class="text-xl">Desglossament del preu</h2>
       <dl class="mt-3 grid gap-3 text-sm">
-        <?php foreach (array_merge($byKind['transport'], $byKind['lodging']) as $it): ?>
-          <?php $included = $it['kind'] === 'transport' || !empty($it['data']['included_in_total']); ?>
-          <div class="flex items-start justify-between gap-3 <?= $included ? '' : 'text-ink-soft' ?>">
+        <?php foreach ($included as $it): ?>
+          <div class="flex items-start justify-between gap-3">
             <dt class="min-w-0">
               <span class="flex items-center gap-1 font-semibold"><?= icon($it['kind'] === 'transport' ? (ProposalPresenter::MODE_ICONS[$it['data']['mode'] ?? ''] ?? 'route-2') : 'bed', 'size-4 shrink-0') ?><?= e($it['title']) ?></span>
               <span class="block">
                 <?php if ($it['price_kind'] === 'consulted'): ?>Consultat el <?= e(format_datetime($it['consulted_at'])) ?>
                 <?php else: ?>Estimat<?= !empty($it['data']['method']) ? ': ' . e($it['data']['method']) : '' ?><?php endif; ?>
-                <?php if (!$included): ?> · alternativa<?php endif; ?>
               </span>
-              <?php if ($it['booking_url']): ?><a href="<?= e($it['booking_url']) ?>" rel="noopener" target="_blank" class="inline-flex min-h-11 items-center gap-1">Mira-ho al proveïdor<?= icon('external-link', 'size-4') ?></a><?php endif; ?>
+              <?php if ($it['kind'] === 'transport' && $it['booking_url']): ?><a href="<?= e($it['booking_url']) ?>" rel="noopener noreferrer" target="_blank" class="inline-flex min-h-11 items-center gap-1">Mira-ho al proveïdor<?= icon('external-link', 'size-4') ?></a><?php endif; ?>
             </dt>
             <dd class="shrink-0 font-semibold"><?= e($priceLine($it)) ?></dd>
           </div>
@@ -118,7 +205,7 @@ $priceLine = static function (array $it): string {
         <p class="text-sm text-ink-soft">Total<?= $p['total_is_estimate'] ? ' estimat' : '' ?></p>
         <p class="font-display text-3xl font-semibold"><?= e(format_eur((int) $p['total_cents'])) ?></p>
       </div>
-      <p class="mt-2 text-xs text-ink-soft">Àpats no inclosos. No reservem ni cobrem res: els enllaços porten a la web del proveïdor.</p>
+      <p class="mt-2 text-xs text-ink-soft">Inclou el trajecte i l'allotjament recomanat; les alternatives tenen el preu a «On dormir». Àpats no inclosos. No reservem ni cobrem res: els enllaços porten a la web del proveïdor.</p>
     </section>
 
     <?php if ($breakdown !== []): ?>

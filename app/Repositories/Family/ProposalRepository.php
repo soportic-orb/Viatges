@@ -73,4 +73,53 @@ final class ProposalRepository extends FamilyScopedRepository
             [$this->familyId(), $windowId, $exceptRunId]
         )->rowCount();
     }
+
+    /**
+     * Propostes no descartades de les finestres futures, agrupades per dates («inici|fi»).
+     *
+     * @return array<string, list<array<string, mixed>>>
+     */
+    public function activeByDates(string $from): array
+    {
+        $rows = Db::all(
+            "SELECT * FROM proposals WHERE family_id = ? AND status <> 'discarded' AND ends_on >= ?
+             ORDER BY starts_on, status = 'saved' DESC, score DESC, id",
+            [$this->familyId(), $from]
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[$r['starts_on'] . '|' . $r['ends_on']][] = $r;
+        }
+        return $out;
+    }
+
+    /** @return list<array<string, mixed>> Propostes guardades vigents */
+    public function saved(string $from): array
+    {
+        return Db::all(
+            "SELECT * FROM proposals WHERE family_id = ? AND status = 'saved' AND ends_on >= ? ORDER BY starts_on, score DESC",
+            [$this->familyId(), $from]
+        );
+    }
+
+    /** @return list<array<string, mixed>> Propostes descartades (per poder-les recuperar) */
+    public function discarded(int $limit = 30): array
+    {
+        return Db::all(
+            "SELECT * FROM proposals WHERE family_id = ? AND status = 'discarded' AND ends_on >= CURDATE()
+             ORDER BY updated_at DESC LIMIT " . max(1, min(200, $limit)),
+            [$this->familyId()]
+        );
+    }
+
+    /** @return list<array{destination_key: string, destination_name: string, lat: float, lon: float}> Destinacions vigents (per a la vista d'activitats) */
+    public function destinations(): array
+    {
+        return Db::all(
+            "SELECT destination_key, MAX(destination_name) AS destination_name, AVG(lat) AS lat, AVG(lon) AS lon
+             FROM proposals WHERE family_id = ? AND status <> 'discarded' AND ends_on >= CURDATE() AND lat IS NOT NULL
+             GROUP BY destination_key ORDER BY MIN(starts_on)",
+            [$this->familyId()]
+        );
+    }
 }

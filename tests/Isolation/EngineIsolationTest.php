@@ -69,13 +69,16 @@ final class EngineIsolationTest extends HttpTestCase
         ] as $path) {
             $this->assertSame(404, $this->get($path)->status, $path);
         }
-        foreach (["/calendari/{$this->window}/propostes", "/propostes/{$this->proposal}/composa"] as $path) {
+        foreach (["/calendari/{$this->window}/propostes", "/propostes/{$this->proposal}/composa", "/propostes/{$this->proposal}/guarda",
+            "/propostes/{$this->proposal}/descarta", "/propostes/{$this->proposal}/restaura"] as $path) {
             $this->assertSame(404, $this->post($path)->status, $path);
         }
         $this->assertSame($before, $this->snapshot());
-        $body = $this->get('/propostes')->body;
-        $this->assertStringNotContainsString('/propostes/' . $this->proposal, $body);
-        $this->assertStringContainsString('Encara no hi ha propostes', $body);
+        foreach ([['/', []], ['/escapades', []], ['/escapades', ['descartades' => '1']], ['/activitats', []]] as [$path, $query]) {
+            $body = $this->get($path, $query)->body;
+            $this->assertStringNotContainsString('/propostes/' . $this->proposal, $body, $path);
+            $this->assertStringNotContainsString('Vidal', $body, $path);
+        }
         $this->assertStringNotContainsString("/propostes/execucions/{$this->run}", $this->get('/calendari')->body);
     }
 
