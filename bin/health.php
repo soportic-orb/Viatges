@@ -20,7 +20,7 @@ if (isset($options['json'])) {
 } else {
     echo 'Viatges ' . $result['version'] . PHP_EOL;
     foreach ($result['checks'] as $name => $check) {
-        printf("%s %-11s %s\n", $check['ok'] ? '[ok]   ' : '[ERROR]', $name, $check['detail']);
+        printf("%s %-12s %s\n", $check['ok'] ? '[ok]   ' : '[ERROR]', $name, $check['detail']);
     }
     foreach ($result['warnings'] as $warning) {
         echo '[avís]  ' . $warning . PHP_EOL;

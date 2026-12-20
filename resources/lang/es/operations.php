@@ -79,4 +79,7 @@ return [
     'Migracions' => 'Migraciones',
     'Emmagatzematge' => 'Almacenamiento',
     'Recursos' => 'Recursos',
+    'totes instal·lades' => 'todas instaladas',
+    'falten a vendor/ (executa composer install --no-dev): :list' => 'faltan en vendor/ (ejecuta composer install --no-dev): :list',
+    'Dependències' => 'Dependencias',
 ];

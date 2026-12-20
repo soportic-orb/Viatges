@@ -16,7 +16,7 @@ $cards = [['families', t('Famílies actives'), '/admin/families'], ['users', t('
 </ul>
 <section class="mt-10" aria-labelledby="salut">
   <?php $checkNames = ['php' => 'PHP', 'extensions' => t('Extensions'), 'database' => t('Base de dades'), 'migrations' => t('Migracions'),
-      'storage' => t('Emmagatzematge'), 'assets' => t('Recursos')]; ?>
+      'storage' => t('Emmagatzematge'), 'assets' => t('Recursos'), 'dependencies' => t('Dependències')]; ?>
   <h2 id="salut" class="text-2xl"><?= e(t('Estat · versió :version', ['version' => $health['version']])) ?></h2>
   <ul class="mt-4 grid gap-2 sm:grid-cols-2">
     <?php foreach ($health['checks'] as $name => $check): ?>
