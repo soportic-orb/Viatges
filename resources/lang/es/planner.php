@@ -258,4 +258,13 @@ return [
     'Nota' => 'Nota',
     'S\'ha desat el viatge. Ho tindrem en compte a les properes propostes.' => 'Se ha guardado el viaje. Lo tendremos en cuenta en las próximas propuestas.',
     'S\'ha tret dels viatges fets.' => 'Se ha quitado de los viajes hechos.',
+    'El vostre :em' => 'Vuestro :em',
+    'Toqueu un període per veure\'n les propostes.' => 'Tocad un periodo para ver sus propuestas.',
+    'Viatge amb propostes' => 'Viaje con propuestas',
+    'Escapada amb propostes' => 'Escapada con propuestas',
+    'Sense propostes encara' => 'Sin propuestas todavía',
+    ':n proposta' => ':n propuesta',
+    ':n propostes' => ':n propuestas',
+    'No teniu cap període marcat en aquests mesos. :link per rebre propostes.' => 'No tenéis ningún periodo marcado en estos meses. :link para recibir propuestas.',
+    'Marqueu-ne un al calendari' => 'Marcad uno en el calendario',
 ];

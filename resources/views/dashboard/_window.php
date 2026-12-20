@@ -7,12 +7,14 @@
  * @var string $back
  * @var bool $compact Targetes d'escapada (compactes)
  * @var int|null $limit Màxim de targetes
+ * @var string|null $idPrefix Prefix de l'id del títol (per si la finestra surt dues vegades a la pàgina)
  */
 $w = $g['window'];
 $limit ??= null;
+$idPrefix ??= 'finestra-';
 $cards = $limit !== null ? array_slice($g['cards'], 0, $limit) : $g['cards'];
 $nights = (int) (new DateTimeImmutable((string) $w['starts_on']))->diff(new DateTimeImmutable((string) $w['ends_on']))->days;
-$headingId = 'finestra-' . (int) $w['id'];
+$headingId = $idPrefix . (int) $w['id'];
 ?>
 <section class="mt-8" aria-labelledby="<?= e($headingId) ?>">
   <div class="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
