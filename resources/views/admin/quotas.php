@@ -89,6 +89,74 @@ $usd = fn (int $micro): string => number_format($micro / 1_000_000, 4, ',', '.')
   </table>
 </div>
 
+<div class="mt-10 grid grid-cols-[minmax(0,1fr)] gap-8 2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+  <section aria-labelledby="per-familia" class="min-w-0">
+    <h2 id="per-familia" class="section-title"><?= e(t('Claude per família aquest mes')) ?></h2>
+    <div class="table-wrap mt-3">
+      <table class="table">
+        <thead><tr><th scope="col"><?= e(t('Família')) ?></th><th scope="col"><?= e(t('Crides')) ?></th><th scope="col"><?= e(t('Cost estimat')) ?></th></tr></thead>
+        <tbody>
+          <?php foreach ($byFamily as $row): ?>
+            <tr>
+              <th scope="row" class="font-semibold"><?= e($row['family_id'] === null ? t('Sistema o famílies esborrades') : ($row['name'] ?? '—')) ?></th>
+              <td><?= e($row['calls']) ?></td>
+              <td class="whitespace-nowrap"><?= e($usd((int) $row['cost_micro_usd'])) ?></td>
+            </tr>
+          <?php endforeach; ?>
+          <?php if ($byFamily === []): ?><tr><td colspan="3" class="text-ink-soft"><?= e(t('Encara no hi ha consum aquest mes.')) ?></td></tr><?php endif; ?>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="memoria-cau" class="min-w-0">
+    <h2 id="memoria-cau" class="section-title"><?= e(t('Proveïdors aquest mes')) ?></h2>
+    <div class="table-wrap mt-3">
+      <table class="table">
+        <thead><tr><th scope="col"><?= e(t('Proveïdor')) ?></th><th scope="col"><?= e(t('Peticions')) ?></th><th scope="col"><?= e(t('De la memòria cau')) ?></th><th scope="col"><?= e(t('Estimats')) ?></th><th scope="col"><?= e(t('Errors')) ?></th></tr></thead>
+        <tbody>
+          <?php foreach ($providers as $row): $calls = max(1, (int) $row['calls']); ?>
+            <tr>
+              <th scope="row" class="font-semibold"><?= e($row['provider']) ?></th>
+              <td><?= e($row['calls']) ?></td>
+              <td class="whitespace-nowrap"><?= e(t(':n (:pct %)', ['n' => (int) $row['cache_hits'], 'pct' => (int) round(100 * (int) $row['cache_hits'] / $calls)])) ?></td>
+              <td><?= e((int) $row['estimates'] + (int) $row['quota_hits']) ?></td>
+              <td><?= e($row['errors']) ?></td>
+            </tr>
+          <?php endforeach; ?>
+          <?php if ($providers === []): ?><tr><td colspan="5" class="text-ink-soft"><?= e(t('Encara no hi ha consum aquest mes.')) ?></td></tr><?php endif; ?>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section aria-labelledby="evolucio" class="mt-10">
+  <h2 id="evolucio" class="section-title"><?= e(t('Últims 6 mesos')) ?></h2>
+  <?php $max = max(1, ...array_map(static fn (array $m): int => (int) $m['cost_micro_usd'], $months ?: [['cost_micro_usd' => 1]])); ?>
+  <div class="table-wrap mt-3">
+    <table class="table">
+      <thead><tr><th scope="col"><?= e(t('Mes')) ?></th><th scope="col"><?= e(t('Cost de Claude')) ?></th><th scope="col"><?= e(t('Crides externes')) ?></th><th scope="col"><?= e(t('Respostes de la memòria cau')) ?></th></tr></thead>
+      <tbody>
+        <?php foreach ($months as $m): ?>
+          <tr>
+            <th scope="row" class="whitespace-nowrap font-semibold"><?= e($m['ym']) ?></th>
+            <td>
+              <div class="flex items-center gap-3">
+                <span class="w-24 shrink-0 whitespace-nowrap"><?= e($usd((int) $m['cost_micro_usd'])) ?></span>
+                <progress class="progress-bar hidden h-2 flex-1 sm:block" max="100" value="<?= e((string) round(100 * (int) $m['cost_micro_usd'] / $max)) ?>" aria-hidden="true"></progress>
+              </div>
+            </td>
+            <td><?= e($m['external_calls']) ?></td>
+            <td><?= e($m['cache_hits']) ?></td>
+          </tr>
+        <?php endforeach; ?>
+        <?php if ($months === []): ?><tr><td colspan="4" class="text-ink-soft"><?= e(t('Encara no hi ha consum.')) ?></td></tr><?php endif; ?>
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <div class="mt-10 grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-2">
   <section aria-labelledby="carburant" class="min-w-0">
     <h2 id="carburant" class="section-title"><?= e(t('Preu del carburant')) ?></h2>

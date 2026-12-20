@@ -49,6 +49,29 @@ final class ProvidersAdminTest extends HttpTestCase
         self::assertNull(Db::first("SELECT country FROM toll_rates WHERE vehicle_class NOT IN ('car', 'campervan')"));
     }
 
+    public function testDashboardBreaksDownByFamilyProviderAndMonth(): void
+    {
+        $this->createUser('root@example.com', 'Root', true);
+        $soler = $this->createFamily('Família Soler');
+        $this->loginAs('root@example.com');
+        Db::query("INSERT INTO api_usage (provider, endpoint, family_id, model, cost_micro_usd, status, cache_hit, created_at) VALUES
+            ('claude', 'compose', ?, 'claude-sonnet-5-5', 120000, 'ok', 0, UTC_TIMESTAMP()),
+            ('claude', 'photo_pick', NULL, 'claude-haiku-5-5', 3000, 'ok', 0, UTC_TIMESTAMP()),
+            ('serpapi', 'flights', ?, NULL, 0, 'ok', 1, UTC_TIMESTAMP()),
+            ('serpapi', 'flights', ?, NULL, 0, 'estimate', 0, UTC_TIMESTAMP()),
+            ('serpapi', 'flights', ?, NULL, 0, 'ok', 0, UTC_TIMESTAMP() - INTERVAL 2 MONTH)", [$soler, $soler, $soler, $soler]);
+        $page = $this->get('/admin/consum');
+        self::assertSame(200, $page->status);
+        self::assertStringContainsString('Claude per família aquest mes', $page->body);
+        self::assertStringContainsString('Família Soler', $page->body);
+        self::assertStringContainsString('Sistema o famílies esborrades', $page->body);
+        self::assertStringContainsString('Proveïdors aquest mes', $page->body);
+        self::assertStringContainsString('Últims 6 mesos', $page->body);
+        self::assertStringContainsString(gmdate('Y-m', strtotime('first day of -2 month')), $page->body);
+        // La CSP no permet estils en línia: les barres són <progress>.
+        self::assertStringNotContainsString('style=', $page->body);
+    }
+
     public function testFamilyAdminCannotSeeQuotas(): void
     {
         $f = $this->createFamily('Soler');

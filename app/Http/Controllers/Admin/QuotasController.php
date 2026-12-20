@@ -38,6 +38,27 @@ final class QuotasController extends Controller
                  FROM api_usage WHERE provider = 'claude' AND created_at >= ? GROUP BY model ORDER BY model",
                 [$since]
             ),
+            // Cost de Claude per família aquest mes (les crides sense família són del sistema o de famílies esborrades).
+            'byFamily' => Db::all(
+                "SELECT a.family_id, f.name, COUNT(*) AS calls, SUM(a.cost_micro_usd) AS cost_micro_usd
+                 FROM api_usage a LEFT JOIN families f ON f.id = a.family_id
+                 WHERE a.provider = 'claude' AND a.created_at >= ? GROUP BY a.family_id, f.name ORDER BY cost_micro_usd DESC LIMIT 20",
+                [$since]
+            ),
+            // Proveïdors aquest mes: crides reals, respostes de la memòria cau, estimacions i quota esgotada.
+            'providers' => Db::all(
+                "SELECT provider, COUNT(*) AS calls, SUM(cache_hit) AS cache_hits, SUM(status = 'estimate') AS estimates,
+                    SUM(status = 'quota') AS quota_hits, SUM(status = 'error') AS errors
+                 FROM api_usage WHERE created_at >= ? GROUP BY provider ORDER BY provider",
+                [$since]
+            ),
+            // Evolució dels últims 6 mesos.
+            'months' => Db::all(
+                "SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, SUM(CASE WHEN provider = 'claude' THEN cost_micro_usd ELSE 0 END) AS cost_micro_usd,
+                    SUM(provider <> 'claude' AND cache_hit = 0 AND status = 'ok') AS external_calls, SUM(cache_hit) AS cache_hits
+                 FROM api_usage WHERE created_at >= ? GROUP BY ym ORDER BY ym",
+                [gmdate('Y-m-01 00:00:00', strtotime('first day of -5 months'))]
+            ),
             'fuel' => Db::all(
                 'SELECT f.country, f.fuel_type, f.price_milli, f.date, f.source FROM fuel_prices f
                  JOIN (SELECT country, fuel_type, MAX(date) AS d FROM fuel_prices GROUP BY country, fuel_type) l
