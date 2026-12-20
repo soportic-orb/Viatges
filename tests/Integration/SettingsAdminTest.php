@@ -169,6 +169,14 @@ final class SettingsAdminTest extends HttpTestCase
         self::assertSame(['claude', 'serpapi'], $called);
         self::assertSame(2, (int) Db::first("SELECT COUNT(*) AS n FROM api_usage WHERE endpoint = 'key_check'")['n']);
 
+        // Clau bona però model inexistent: el missatge ho diu i no culpa la clau.
+        KeyChecker::fake(static function (string $service): ?string {
+            throw new \App\Services\Settings\ModelUnavailable('claude-inexistent-1', 'CLAUDE_MODEL_FAST');
+        });
+        $this->post('/admin/configuracio/prova/claude');
+        self::assertStringContainsString('La clau és vàlida, però el model claude-inexistent-1 no existeix',
+            html_entity_decode($this->get('/admin/configuracio')->body, ENT_QUOTES | ENT_HTML5));
+
         self::assertSame(404, $this->post('/admin/configuracio/prova/inexistent')->status);
     }
 }
