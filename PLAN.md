@@ -465,6 +465,17 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
   - **Revisió de rendiment**: les targetes del tauler, de les escapades, de les execucions i de **Guardats** carreguen les línies, les fotos, les vigilàncies i l'historial de preus de totes les propostes alhora (abans, una consulta per targeta); la safata de comparticions mostra les 100 més recents; índexs nous a `login_attempts(attempted_at)` i `jobs(type, status)`.
   - **OTA**: la migració 010 és idempotent; les claus noves de `.env` (`BACKUP_KEEP_DAYS`, `BACKUP_MAX_AGE_HOURS`) tenen valor per defecte; la tasca de còpia nocturna l'encua el worker, de manera que no cal cap cron nou.
 
+### Després de F8 — Configuració de claus i SMTP des del panell
+- Demanat per l'usuari el 20-12-2026; opcions validades: el mode simulat/real de cada servei també es tria al panell; proves de correu i de claus; desar demana la contrasenya del superadmin; si una clau no es pot desxifrar, s'avisa i es fa servir el `.env`.
+- Implementació (decisió 6):
+  - **Administració → Configuració** (`/admin/configuracio`, només superadmin): mode i claus de Claude, SerpApi, LiteAPI, OpenRouteService, Unsplash i Openverse; mode dels serveis sense clau (carburants, llocs, Wikipedia); servidor SMTP (servidor, port, xifratge, usuari, contrasenya i remitent).
+  - Es desa a la taula `settings` amb claus `config.<camp>` (`SettingsStore`). Els secrets es xifren amb libsodium (`SecretBox`, `crypto_secretbox`, clau derivada d'`APP_KEY`) i **mai es tornen a mostrar**: la pàgina només diu d'on surt cada valor (panell, `.env`, sense configurar o il·legible). Un camp de secret buit manté el valor; una casella l'esborra i es torna al `.env`. Els camps no secrets iguals al `.env` o buits s'esborren del panell.
+  - `SettingsStore::apply()` s'executa a cada petició (`public/index.php`) i a les ordres de `bin/` (worker inclòs), just després de carregar la configuració; si la taula no existeix encara, no fa res. Si `APP_KEY` canvia, les claus desades queden il·legibles: es fa servir el `.env` i el panell demana tornar-les a introduir.
+  - Desar demana la contrasenya del superadmin i escriu `settings.updated` a `audit_log` només amb els noms dels camps. Si canvien les credencials d'Openverse, s'esborra el token desat.
+  - **Proves**: «Envia un correu de prova» (al superadmin, amb la configuració desada; mostra l'error SMTP si n'hi ha) i «Prova la clau desada» per a cada servei (`KeyChecker`), amb la crida més barata, respectant les quotes i registrada a `api_usage` (`key_check`). Els missatges d'error només contenen el servei i el codi HTTP.
+  - Documentació consultada el 20-12-2026: SerpApi Account API (https://serpapi.com/account-api, `account.json`, no compta com a cerca); LiteAPI (https://docs.nuitee.com/reference/get_data-countries, `GET /v3.0/data/countries` amb `X-API-Key`); Unsplash (https://unsplash.com/documentation, `Authorization: Client-ID`, la cerca compta a les 50/hora del mode demo); Anthropic Models API (`GET /v1/models/{id}`, sense tokens). OpenRouteService i Openverse fan servir els mateixos endpoints que els connectors (vegeu F3).
+  - **OTA**: sense migració nova (la taula `settings` ja existia); sense claus noves de `.env`; el `.env` continua sent el valor per defecte.
+
 ---
 
 ## 13. Decisions preses
@@ -476,7 +487,7 @@ Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):
 3. **Desplegament**: el CSS compilat, les fonts, Alpine i el sprite d'icones es **versionen**; `vendor/` no. L'OTA executa `composer install --no-dev` al servidor quan canvia `composer.lock`.
 4. **Mode fosc**: variables derivades per nosaltres amb contrast AA verificat (`resources/css/app.css`).
 5. **Quota de SerpApi**: 50 cerques/mes de reserva per a alertes; límit per defecte de 40/mes per família; tot configurable.
-6. **Claus d'API**: `.env` per defecte; sobreescriptura opcional des del panell, desada a `settings` xifrada amb `APP_KEY` (libsodium).
+6. **Claus d'API**: `.env` per defecte; sobreescriptura opcional des del panell, desada a `settings` xifrada amb `APP_KEY` (libsodium). Implementada després de F8 (**Administració → Configuració**), juntament amb el mode simulat/real de cada servei i el servidor SMTP; desar demana la contrasenya del superadmin i els secrets mai es tornen a mostrar.
 7. **Fixar foto**: la fixa el family_admin **per a la seva família** (taula `family_photo_pins`); el superadmin pot fixar la foto global per defecte.
 8. **Festius**: taula editable `holidays` amb els festius de Catalunya per any i festius locals opcionals per família.
 9. **Permisos**: el calendari i la generació de propostes, qualsevol adult membre; les preferències i els membres, només el family_admin.

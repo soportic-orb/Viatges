@@ -120,7 +120,7 @@ return [
     'Tornem en un parell de minuts. Pots recarregar la pàgina d\'aquí a una estona.' => 'Volvemos en un par de minutos. Puedes recargar la página dentro de un rato.',
 
     // Peu de pàgina
-    'Viatges no reserva ni cobra res: sempre enllacem a la web del proveïdor.' => 'Viatges no reserva ni cobra nada: siempre enlazamos a la web del proveedor.',
+    'Desenvolupat per :soportic' => 'Desarrollado por :soportic',
     'Versió :version' => 'Versión :version',
 
     // Validació de formularis

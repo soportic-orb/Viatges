@@ -100,6 +100,7 @@ return [
     ],
 
     'ai' => [
+        'key' => (string) Config::env('ANTHROPIC_API_KEY', ''),
         'models' => [
             'fast' => (string) Config::env('CLAUDE_MODEL_FAST', 'claude-haiku-5-5'),
             'main' => (string) Config::env('CLAUDE_MODEL_MAIN', 'claude-sonnet-5-5'),

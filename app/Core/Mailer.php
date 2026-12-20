@@ -14,6 +14,13 @@ final class Mailer
 {
     /** @var list<array{to: string, subject: string, html: string, text: string}>|null */
     private static ?array $fake = null;
+    private static ?string $lastError = null;
+
+    /** Error de l'últim enviament SMTP fallit (per a la prova del panell). Mai conté la contrasenya. */
+    public static function lastError(): ?string
+    {
+        return self::$lastError;
+    }
 
     public static function fake(): void
     {
@@ -57,6 +64,7 @@ final class Mailer
             return true;
         }
 
+        self::$lastError = null;
         $mail = new PHPMailer(true);
         try {
             $mail->isSMTP();
@@ -77,7 +85,8 @@ final class Mailer
             $mail->send();
             return true;
         } catch (\Throwable $e) {
-            Logger::error('Error en enviar un correu', ['to' => $to, 'error' => $mail->ErrorInfo ?: $e->getMessage()]);
+            self::$lastError = (string) ($mail->ErrorInfo ?: $e->getMessage());
+            Logger::error('Error en enviar un correu', ['to' => $to, 'error' => self::$lastError]);
             return false;
         }
     }
