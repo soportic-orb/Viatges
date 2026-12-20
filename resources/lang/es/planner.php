@@ -114,6 +114,7 @@ return [
     'Ara mateix no es poden generar propostes. Torneu-ho a provar d\'aquí a una estona.' => 'Ahora mismo no se pueden generar propuestas. Volved a intentarlo dentro de un rato.',
     'No s\'ha trobat cap destinació nova per a aquestes dates.' => 'No se ha encontrado ningún destino nuevo para estas fechas.',
     'La finestra del calendari ja no existeix.' => 'La ventana del calendario ya no existe.',
+    'No s\'ha pogut localitzar la població de sortida: els trajectes es calculen des de Barcelona. Reviseu-ne el nom a les preferències.' => 'No se ha podido localizar la población de salida: los trayectos se calculan desde Barcelona. Revisad el nombre en las preferencias.',
     'No teniu població de sortida a les preferències: els trajectes es calculen des de Barcelona.' => 'No tenéis población de salida en las preferencias: los trayectos se calculan desde Barcelona.',
     'No hi ha cap transport permès per a aquestes dates (reviseu els transports i els vehicles).' => 'No hay ningún transporte permitido para estas fechas (revisad los transportes y los vehículos).',
     'Aquesta destinació no encaixa amb el vostre temps màxim de trajecte ni amb els transports que teniu permesos per a aquestes dates.' => 'Este destino no encaja con vuestro tiempo máximo de trayecto ni con los transportes que tenéis permitidos para estas fechas.',

@@ -67,7 +67,7 @@ final class ProvidersAdminTest extends HttpTestCase
         self::assertStringContainsString('Sistema o famílies esborrades', $page->body);
         self::assertStringContainsString('Proveïdors aquest mes', $page->body);
         self::assertStringContainsString('Últims 6 mesos', $page->body);
-        self::assertStringContainsString(gmdate('Y-m', strtotime('first day of -2 month')), $page->body);
+        self::assertStringContainsString((new \DateTimeImmutable('first day of -2 month', new \DateTimeZone('UTC')))->format('Y-m'), $page->body);
         // La CSP no permet estils en línia: les barres són <progress>.
         self::assertStringNotContainsString('style=', $page->body);
     }

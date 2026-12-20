@@ -12,10 +12,12 @@ use App\Providers\Hotels\HotelQuery;
 use App\Providers\Routes\RouteQuery;
 use App\Repositories\DestinationRepository;
 use App\Repositories\Family\AvailabilityWindowRepository;
+use App\Repositories\Family\PreferencesRepository;
 use App\Repositories\Family\ProposalItemRepository;
 use App\Repositories\Family\ProposalRepository;
 use App\Repositories\Family\ProposalRunRepository;
 use App\Services\Ai\AiService;
+use App\Services\Family\OriginLocator;
 use App\Services\Photos\PhotoService;
 use App\Services\Pricing\DrivingCost;
 use App\Services\Providers\CallContext;
@@ -230,18 +232,44 @@ final class Engine
         if ($window === null) {
             return [null, null, 'La finestra del calendari ja no existeix.'];
         }
+        $place = $this->locateOrigin(FamilyContext::require()->familyId);
         $profile = EngineProfile::build($window);
         $notice = null;
         if ($profile['trip']['origin_lat'] === null) {
             [$profile['trip']['origin_lat'], $profile['trip']['origin_lon']] = self::DEFAULT_ORIGIN;
             $profile['ai']['origin']['approx_lat'] = round(self::DEFAULT_ORIGIN[0], 1);
             $profile['ai']['origin']['approx_lon'] = round(self::DEFAULT_ORIGIN[1], 1);
-            $notice = 'No teniu població de sortida a les preferències: els trajectes es calculen des de Barcelona.';
+            $notice = $place === null
+                ? 'No teniu població de sortida a les preferències: els trajectes es calculen des de Barcelona.'
+                : 'No s\'ha pogut localitzar la població de sortida: els trajectes es calculen des de Barcelona. Reviseu-ne el nom a les preferències.';
         }
         if ($profile['ai']['transport_modes'] === []) {
             return [null, null, 'No hi ha cap transport permès per a aquestes dates (reviseu els transports i els vehicles).'];
         }
         return [$profile, $notice, null];
+    }
+
+    /**
+     * Si la família té població de sortida però no coordenades (p. ex. es va desar quan el
+     * geocodificador no estava configurat o no responia), la localitza ara i la desa.
+     *
+     * @return ?string La població de sortida, o null si no n'hi ha.
+     */
+    private function locateOrigin(int $familyId): ?string
+    {
+        $repo = new PreferencesRepository();
+        $prefs = $repo->current();
+        $place = trim((string) ($prefs['origin_place'] ?? ''));
+        if ($place === '') {
+            return null;
+        }
+        if (($prefs['origin_lat'] ?? null) === null || ($prefs['origin_lon'] ?? null) === null) {
+            $found = (new OriginLocator($this->travel))->locate($place, new CallContext($familyId, CallContext::PURPOSE_PROPOSAL));
+            if ($found['lat'] !== null && empty($prefs['is_default'])) {
+                $repo->save(['origin_lat' => $found['lat'], 'origin_lon' => $found['lon']]);
+            }
+        }
+        return $place;
     }
 
     /** Clonar: el candidat ja és conegut; només cal el perfil de la família que clona. */

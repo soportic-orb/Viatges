@@ -11,7 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Core\FamilyContext;
 use App\Repositories\Family\PreferencesRepository;
 use App\Services\Providers\CallContext;
-use App\Services\Travel\TravelData;
+use App\Services\Family\OriginLocator;
 
 /**
  * Preferències de la família (només family_admin): origen, pressupost, tipus de viatge,
@@ -76,11 +76,10 @@ final class PreferencesController extends Controller
             [$lat, $lon] = [null, null];
         } elseif ($place !== ($existing['origin_place'] ?? null) || $lat === null) {
             // Geocodificació un sol cop (memòria cau compartida): només el text de la població, cap altra dada.
-            $result = (new TravelData())->geocode((string) $place, new CallContext(FamilyContext::require()->familyId, 'config'));
-            $first = $result->data['results'][0] ?? null;
-            [$lat, $lon] = is_array($first) ? [$first['lat'], $first['lon']] : [null, null];
-            if ($first === null) {
-                $notice = $result->isEstimate
+            $found = (new OriginLocator())->locate((string) $place, new CallContext(FamilyContext::require()->familyId, 'config'));
+            [$lat, $lon] = [$found['lat'], $found['lon']];
+            if ($lat === null) {
+                $notice = $found['estimate']
                     ? ' ' . t('Ara no s\'ha pogut localitzar la població; es tornarà a provar en desar de nou.')
                     : ' ' . t('No s\'ha trobat la població: reviseu-ne el nom.');
             }

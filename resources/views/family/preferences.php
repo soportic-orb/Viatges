@@ -22,6 +22,9 @@ $weekly = (string) old('getaway_weekly_email', $prefs['getaway_weekly_email'] ? 
       <?= $view->partial('components.field', ['name' => 'origin_station', 'label' => t('Estació de tren'), 'value' => old('origin_station', (string) $prefs['origin_station'])]) ?>
       <?= $view->partial('components.field', ['name' => 'origin_place', 'label' => t('Població de sortida (en cotxe)'), 'value' => old('origin_place', (string) $prefs['origin_place']), 'help' => t('Només la població o el barri; no cal l\'adreça exacta.')]) ?>
     </div>
+    <?php if (trim((string) $prefs['origin_place']) !== '' && ($prefs['origin_lat'] ?? null) === null): ?>
+      <p class="field-error" role="status"><?= e(t('Encara no s\'ha pogut localitzar la població de sortida. Reviseu-ne el nom i deseu les preferències; mentrestant, els trajectes es calculen des de Barcelona.')) ?></p>
+    <?php endif; ?>
   </section>
 
   <section class="panel grid gap-5" aria-labelledby="pref-pressupost">

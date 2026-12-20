@@ -96,7 +96,7 @@ final class AiService
                 return new AiResult(false, null, 'provider_error', $model);
             }
             $ms = (int) ((hrtime(true) - $started) / 1_000_000);
-            $errors = $response->refused() ? [] : ($response->data === null ? ['$: JSON no vàlid'] : $this->validator->validate($response->data, $request->schema));
+            $errors = $response->refused() ? [] : ($response->data === null ? ['$: JSON no vàlid (stop_reason: ' . ($response->stopReason ?? '?') . ')'] : $this->validator->validate($response->data, $request->schema));
             $status = $response->refused() ? 'error' : ($errors === [] ? 'ok' : 'error');
             $error = $response->refused() ? 'refusal:' . ($response->refusalCategory ?? '') : ($errors[0] ?? null);
             UsageRecorder::record('claude', $task, $ctx->familyId, $ctx->purpose, false, $status, $ms, $error, [
@@ -113,7 +113,8 @@ final class AiService
             if ($errors === []) {
                 return new AiResult(true, $response->data, null, $response->model);
             }
-            Logger::log('warning', 'Sortida de Claude no vàlida', ['task' => $task, 'errors' => array_slice($errors, 0, 5)], 'providers');
+            Logger::log('warning', 'Sortida de Claude no vàlida', ['task' => $task, 'model' => $response->model, 'stop_reason' => $response->stopReason,
+                'output_tokens' => $response->outputTokens, 'errors' => array_slice($errors, 0, 5)], 'providers');
         }
         return new AiResult(false, null, $lastReason, $model);
     }
