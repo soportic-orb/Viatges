@@ -18,7 +18,8 @@ Per a cada candidata indica:
 - `station`: l'estació de tren més útil, o `null`;
 - `landmark`: element emblemàtic per buscar-ne una foto (paisatge o monument, mai persones);
 - `trip_types`: tipus de viatge que hi encaixen, només de l'enumeració;
-- `reason`: una frase en català sobre per què és bona opció per a aquesta família.
+- `reason`: una frase en català sobre per què és bona opció per a aquesta família;
+- `reason_es`: la mateixa frase en castellà.
 
 No inventis preus, horaris ni establiments: el sistema els consultarà després. Respon només amb
 l'objecte JSON de l'esquema.

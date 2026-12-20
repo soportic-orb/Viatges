@@ -17,28 +17,32 @@ use App\Services\AuditLog;
 final class FamiliesController extends Controller
 {
     private const RULES = ['name' => 'required|max:120', 'share_display_name' => 'max:120', 'is_active' => 'bool'];
-    private const LABELS = ['name' => 'Nom', 'share_display_name' => 'Nom visible en compartir'];
+    /** @return array<string, string> */
+    private static function labels(): array
+    {
+        return ['name' => t('Nom'), 'share_display_name' => t('Nom visible en compartir')];
+    }
 
     public function index(Request $request): Response
     {
-        return $this->view('admin.families.index', ['title' => 'Famílies', 'families' => (new FamilyRepository())->allWithCounts()]);
+        return $this->view('admin.families.index', ['title' => t('Famílies'), 'families' => (new FamilyRepository())->allWithCounts()]);
     }
 
     public function create(Request $request): Response
     {
-        return $this->view('admin.families.form', ['title' => 'Nova família', 'family' => null]);
+        return $this->view('admin.families.form', ['title' => t('Nova família'), 'family' => null]);
     }
 
     public function store(Request $request): Response
     {
-        $v = Validator::make($request->all(), self::RULES, self::LABELS);
+        $v = Validator::make($request->all(), self::RULES, self::labels());
         if ($v->fails()) {
             return $this->invalid('/admin/families/nova', $v->errors(), $request->all());
         }
         $data = $v->validated();
         $id = (new FamilyRepository())->create((string) $data['name'], $data['share_display_name']);
         AuditLog::record('family.created', 'family', $id, ['name' => $data['name']], $id);
-        return $this->redirect('/admin/families/' . $id, 'Família creada. Ara pots convidar-ne l\'administrador/a.');
+        return $this->redirect('/admin/families/' . $id, t('Família creada. Ara pots convidar-ne l\'administrador/a.'));
     }
 
     public function show(Request $request): Response
@@ -61,7 +65,7 @@ final class FamiliesController extends Controller
         if ($family === null) {
             $this->notFound();
         }
-        return $this->view('admin.families.form', ['title' => 'Edita ' . $family['name'], 'family' => $family]);
+        return $this->view('admin.families.form', ['title' => t('Edita :name', ['name' => $family['name']]), 'family' => $family]);
     }
 
     public function update(Request $request): Response
@@ -72,7 +76,7 @@ final class FamiliesController extends Controller
         if ($family === null) {
             $this->notFound();
         }
-        $v = Validator::make($request->all(), self::RULES, self::LABELS);
+        $v = Validator::make($request->all(), self::RULES, self::labels());
         if ($v->fails()) {
             return $this->invalid("/admin/families/{$id}/edita", $v->errors(), $request->all());
         }
@@ -82,7 +86,7 @@ final class FamiliesController extends Controller
             AuditLog::record($data['is_active'] ? 'family.activated' : 'family.deactivated', 'family', $id, [], $id);
         }
         AuditLog::record('family.updated', 'family', $id, ['name' => $data['name']], $id);
-        return $this->redirect('/admin/families/' . $id, 'Canvis desats.');
+        return $this->redirect('/admin/families/' . $id, t('Canvis desats.'));
     }
 
     /** Canvia el rol d'un membre o el treu de la família. */
@@ -100,12 +104,12 @@ final class FamiliesController extends Controller
         if ($action === 'remove') {
             $repo->removeMember($familyId, $userId);
             AuditLog::record('membership.removed', 'user', $userId, [], $familyId);
-            return $this->redirect($back, 'Membre tret de la família.');
+            return $this->redirect($back, t('Membre tret de la família.'));
         }
         if (in_array($action, ['family_admin', 'member'], true)) {
             $repo->addMember($familyId, $userId, $action);
             AuditLog::record('membership.role_changed', 'user', $userId, ['from' => $current, 'to' => $action], $familyId);
-            return $this->redirect($back, 'Rol actualitzat.');
+            return $this->redirect($back, t('Rol actualitzat.'));
         }
         return $this->redirect($back);
     }

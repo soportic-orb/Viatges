@@ -57,6 +57,7 @@ final class MockResponses
                 'reason' => 'Bona opció per a aquestes dates: ' . mb_strtolower(implode(' i ', array_map(
                     static fn (string $t): string => (string) (\App\Core\Config::get('catalog.trip_types', [])[$t] ?? $t), array_slice($d[7], 0, 2)
                 ))) . ', amb activitats per a totes les edats.',
+                'reason_es' => 'Buena opción para estas fechas, con actividades para todas las edades.',
             ];
         }
         return ['candidates' => $out];
@@ -90,8 +91,11 @@ final class MockResponses
             $plan[] = [
                 'day_number' => $d,
                 'title' => $first ? 'Arribada i primer tomb' : ($last ? 'Últim matí i tornada' : 'Dia ' . $d . ' a ' . ($in['destination']['name'] ?? 'la destinació')),
+                'title_es' => $first ? 'Llegada y primer paseo' : ($last ? 'Última mañana y vuelta' : 'Día ' . $d . ' en ' . ($in['destination']['name'] ?? 'el destino')),
                 'summary' => $first ? 'Viatge, instal·lació a l\'allotjament i passeig tranquil per situar-vos.'
                     : ($last ? 'Matí lleuger abans de tornar, sense presses.' : 'Activitat principal al matí, dinar sense pressa i tarda tranquil·la.'),
+                'summary_es' => $first ? 'Viaje, instalación en el alojamiento y paseo tranquilo para situaros.'
+                    : ($last ? 'Mañana ligera antes de volver, sin prisas.' : 'Actividad principal por la mañana, comida sin prisa y tarde tranquila.'),
                 'activity_ids' => array_values($chosen),
                 'pace' => ($first || $last) ? 'calm' : 'balanced',
             ];
@@ -99,9 +103,12 @@ final class MockResponses
         $lodging = $in['lodgings'][0]['id'] ?? null;
         return [
             'why' => 'Encaixa amb el que busqueu: ' . ($in['destination']['name'] ?? 'la destinació') . ' té activitats adequades per a les edats dels infants i un trajecte assumible.',
+            'why_es' => 'Encaja con lo que buscáis: ' . ($in['destination']['name'] ?? 'el destino') . ' tiene actividades adecuadas para la edad de los niños y un trayecto asumible.',
             'days' => $plan,
-            'lodging' => ['lodging_id' => $lodging, 'reason' => $lodging !== null ? 'Bona relació entre preu i valoració per a famílies.' : 'No hi ha opcions consultades.'],
+            'lodging' => ['lodging_id' => $lodging, 'reason' => $lodging !== null ? 'Bona relació entre preu i valoració per a famílies.' : 'No hi ha opcions consultades.',
+                'reason_es' => $lodging !== null ? 'Buena relación entre precio y valoración para familias.' : 'No hay opciones consultadas.'],
             'tips' => ['Reserveu les activitats amb places limitades amb antelació.'],
+            'tips_es' => ['Reservad con antelación las actividades con plazas limitadas.'],
         ];
     }
 }

@@ -15,7 +15,7 @@ $back = $_SERVER['REQUEST_URI'] ?? '/';
   <div class="flex rounded-full border border-line p-0.5" role="group" aria-label="<?= e(t('Idioma')) ?>">
     <?php foreach (Lang::NAMES as $code => $name): ?>
       <button type="submit" name="locale" value="<?= e($code) ?>" lang="<?= e($code) ?>"
-        class="min-h-10 min-w-11 rounded-full px-2 text-sm font-semibold <?= $code === $current ? 'bg-accent-btn text-white' : 'text-ink hover:bg-surface-alt' ?>"
+        class="min-h-11 min-w-11 rounded-full px-2 text-sm font-semibold <?= $code === $current ? 'bg-accent-btn text-white' : 'text-ink hover:bg-surface-alt' ?>"
         aria-pressed="<?= $code === $current ? 'true' : 'false' ?>" aria-label="<?= e($name) ?>"><?= e(strtoupper($code)) ?></button>
     <?php endforeach; ?>
   </div>

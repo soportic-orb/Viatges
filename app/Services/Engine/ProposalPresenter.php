@@ -25,7 +25,7 @@ final class ProposalPresenter
         $end = (string) $p['ends_on'];
         $nights = (int) (new \DateTimeImmutable($start))->diff(new \DateTimeImmutable($end))->days;
         return format_date($start, false) . ($start !== $end ? ' – ' . format_date($end, false) : '')
-            . ' · ' . $nights . ($nights === 1 ? ' nit' : ' nits');
+            . ' · ' . tn(':n nit', ':n nits', $nights);
     }
 
     public static function minutes(?int $minutes): string
@@ -35,7 +35,61 @@ final class ProposalPresenter
         }
         $h = intdiv($minutes, 60);
         $m = $minutes % 60;
-        return $h > 0 ? sprintf('%d h %02d min', $h, $m) : $m . ' min';
+        return $h > 0 ? t(':h h :m min', ['h' => $h, 'm' => sprintf('%02d', $m)]) : t(':m min', ['m' => $m]);
+    }
+
+    /**
+     * Títol d'una línia (proposal_items) en l'idioma actiu. Les línies noves de transport i
+     * d'allotjament estimat porten title_key + title_params (el paràmetre «mode» és el codi del mitjà
+     * de transport); les antigues només tenen el títol desat en català, que es passa per t().
+     *
+     * @param array<string, mixed> $item Fila de proposal_items amb `data` descodificat
+     */
+    public static function itemTitle(array $item): string
+    {
+        $data = is_array($item['data'] ?? null) ? $item['data'] : [];
+        if (!empty($data['title_key']) && is_string($data['title_key'])) {
+            return t($data['title_key'], self::params((array) ($data['title_params'] ?? [])));
+        }
+        return t((string) $item['title']);
+    }
+
+    /**
+     * Com s'ha estimat el preu d'una línia (o null), en l'idioma actiu. Mateix criteri que itemTitle().
+     *
+     * @param array<string, mixed> $item
+     */
+    public static function itemMethod(array $item): ?string
+    {
+        $data = is_array($item['data'] ?? null) ? $item['data'] : [];
+        if (!empty($data['method_key']) && is_string($data['method_key'])) {
+            return t($data['method_key'], self::params((array) ($data['method_params'] ?? [])));
+        }
+        return !empty($data['method']) ? t((string) $data['method']) : null;
+    }
+
+    /**
+     * Avís o error d'una execució (proposal_runs.notice / error): text font en català, una frase per
+     * línia; cada línia es tradueix per separat. Les files antigues (frases unides amb un espai) es
+     * tradueixen senceres i, si no hi ha traducció, surten en català.
+     */
+    public static function runText(?string $stored): string
+    {
+        $lines = array_filter(array_map('trim', explode("\n", (string) $stored)), static fn (string $l): bool => $l !== '');
+        return implode(' ', array_map(static fn (string $l): string => t($l), $lines));
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     * @return array<string, scalar|null>
+     */
+    private static function params(array $params): array
+    {
+        $out = [];
+        foreach ($params as $k => $v) {
+            $out[(string) $k] = $k === 'mode' ? self::modeLabel((string) $v) : (is_scalar($v) ? $v : null);
+        }
+        return $out;
     }
 
     /**
@@ -52,12 +106,12 @@ final class ProposalPresenter
             'id' => (int) $p['id'],
             'url' => '/propostes/' . (int) $p['id'],
             'name' => (string) $p['destination_name'],
-            'kicker' => ($p['kind'] === 'trip' ? 'Viatge' : 'Escapada') . ' · ' . strtoupper((string) $p['country']),
+            'kicker' => t($p['kind'] === 'trip' ? 'Viatge · :country' : 'Escapada · :country', ['country' => strtoupper((string) $p['country'])]),
             'dates' => self::dates($p),
             'fit' => (int) $p['score'],
             'transport' => self::modeLabel($mode) . ($p['travel_minutes'] !== null ? ' · ' . self::minutes((int) $p['travel_minutes']) : ''),
             'transport_icon' => self::MODE_ICONS[$mode] ?? 'route-2',
-            'lodging' => $lodging !== [] ? (string) $lodging[0]['title'] : 'Allotjament',
+            'lodging' => $lodging !== [] ? self::itemTitle($lodging[0]) : t('Allotjament'),
             'activities' => $activities,
             'total_cents' => (int) $p['total_cents'],
             'is_estimate' => (bool) $p['total_is_estimate'],
@@ -65,7 +119,7 @@ final class ProposalPresenter
             'campervan' => $mode === 'campervan',
             'kind' => (string) $p['kind'],
             'status' => (string) $p['status'],
-            'reason' => (string) ($p['reason'] ?? ''),
+            'reason' => (string) localized($p, 'reason'),
             'photo' => $p['photo_id'] !== null ? (new DestinationPhotoRepository())->find((int) $p['photo_id']) : null,
         ];
     }

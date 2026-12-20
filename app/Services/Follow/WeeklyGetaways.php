@@ -93,6 +93,7 @@ final class WeeklyGetaways
             'total_cents' => (int) $p['total_cents'],
             'is_estimate' => (bool) $p['total_is_estimate'],
             'reason' => (string) ($p['reason'] ?? ''),
+            'reason_es' => (string) ($p['reason_es'] ?? ''),
             'url' => $base . '/propostes/' . (int) $p['id'],
         ], $top);
         $first = $top[0];

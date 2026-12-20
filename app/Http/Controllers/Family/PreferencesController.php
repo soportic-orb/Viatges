@@ -26,7 +26,7 @@ final class PreferencesController extends Controller
     public function edit(Request $request): Response
     {
         return $this->view('family.preferences', [
-            'title' => 'Preferències',
+            'title' => t('Preferències'),
             'prefs' => $this->preferences->current(),
             'catalog' => [
                 'airports' => $this->catalog('airports'),
@@ -53,16 +53,16 @@ final class PreferencesController extends Controller
             'child_effort_max_minutes' => 'required|int|min_value:15|max_value:600',
             'getaway_weekly_email' => 'bool',
         ], [
-            'origin_station' => 'Estació de sortida', 'origin_place' => 'Població o adreça de sortida',
-            'budget_per_night' => 'Pressupost per nit', 'getaway_max' => 'Màxim per escapada',
-            'trip_max_travel_hours' => 'Trajecte màxim en viatges', 'getaway_max_travel_hours' => 'Trajecte màxim en escapades',
-            'child_effort_level' => 'Esforç màxim', 'child_effort_max_minutes' => 'Durada màxima de les activitats',
+            'origin_station' => t('Estació de sortida'), 'origin_place' => t('Població o adreça de sortida'),
+            'budget_per_night' => t('Pressupost per nit'), 'getaway_max' => t('Màxim per escapada'),
+            'trip_max_travel_hours' => t('Trajecte màxim en viatges'), 'getaway_max_travel_hours' => t('Trajecte màxim en escapades'),
+            'child_effort_level' => t('Esforç màxim'), 'child_effort_max_minutes' => t('Durada màxima de les activitats'),
         ]);
         $errors = $v->errors();
         $airports = $this->pickList($request->input('origin_airports'), $this->catalog('airports'));
         $modes = $this->pickList($request->input('transport_modes'), $this->catalog('transport_modes'));
         if ($modes === []) {
-            $errors['transport_modes'] = 'Tria com a mínim un mitjà de transport.';
+            $errors['transport_modes'] = t('Tria com a mínim un mitjà de transport.');
         }
         if ($errors !== []) {
             return $this->invalid('/familia/preferencies', $errors, $request->all());
@@ -81,8 +81,8 @@ final class PreferencesController extends Controller
             [$lat, $lon] = is_array($first) ? [$first['lat'], $first['lon']] : [null, null];
             if ($first === null) {
                 $notice = $result->isEstimate
-                    ? ' Ara no s\'ha pogut localitzar la població; es tornarà a provar en desar de nou.'
-                    : ' No s\'ha trobat la població: reviseu-ne el nom.';
+                    ? ' ' . t('Ara no s\'ha pogut localitzar la població; es tornarà a provar en desar de nou.')
+                    : ' ' . t('No s\'ha trobat la població: reviseu-ne el nom.');
             }
         }
         $this->preferences->save([
@@ -104,6 +104,6 @@ final class PreferencesController extends Controller
             'getaway_scope' => $this->pickList($request->input('getaway_scope'), $this->catalog('getaway_scope')),
             'getaway_weekly_email' => (bool) $c['getaway_weekly_email'],
         ]);
-        return $this->redirect('/familia/preferencies', 'S\'han desat les preferències.' . ($notice ?? ''));
+        return $this->redirect('/familia/preferencies', t('S\'han desat les preferències.') . ($notice ?? ''));
     }
 }

@@ -25,9 +25,9 @@ $sourceName = match ($provider) {
     <img src="<?= e($src) ?>" alt="<?= e($photo['alt'] ?? $name) ?>" loading="lazy" decoding="async"
       <?php if (!empty($photo['width']) && !empty($photo['height'])): ?>width="<?= (int) $photo['width'] ?>" height="<?= (int) $photo['height'] ?>"<?php endif; ?>>
     <p class="photo-credit">
-      Foto:
+      <?= e(t('Foto:')) ?>
       <?php if ($provider === 'unsplash'): ?>
-        <a href="<?= e($photo['author_url'] ?? ('https://unsplash.com/?' . $utm)) ?>" rel="noopener" target="_blank"><?= e($photo['author'] ?? 'Autor') ?></a>
+        <a href="<?= e($photo['author_url'] ?? ('https://unsplash.com/?' . $utm)) ?>" rel="noopener" target="_blank"><?= e($photo['author'] ?? t('Autor')) ?></a>
         / <a href="<?= e('https://unsplash.com/?' . $utm) ?>" rel="noopener" target="_blank">Unsplash</a>
       <?php else: ?>
         <?php if (!empty($photo['author'])): ?>
@@ -35,7 +35,7 @@ $sourceName = match ($provider) {
             <a href="<?= e($photo['author_url']) ?>" rel="noopener" target="_blank"><?= e($photo['author']) ?></a>
           <?php else: ?><?= e($photo['author']) ?><?php endif; ?> /
         <?php endif; ?>
-        <a href="<?= e($photo['source_url'] ?? '#') ?>" rel="noopener" target="_blank"><?= e($sourceName !== '' ? $sourceName : 'Font') ?></a>
+        <a href="<?= e($photo['source_url'] ?? '#') ?>" rel="noopener" target="_blank"><?= e($sourceName !== '' ? $sourceName : t('Font')) ?></a>
         <?php if (!empty($photo['license'])): ?>
           · <?php if (!empty($photo['license_url'])): ?><a href="<?= e($photo['license_url']) ?>" rel="noopener license" target="_blank"><?= e($photo['license']) ?></a><?php else: ?><?= e($photo['license']) ?><?php endif; ?>
         <?php endif; ?>

@@ -201,8 +201,13 @@ final class PriceWatchService
     /** @param array<string, mixed> $w */
     private function send(array $w, string $subject, string $template, array $data): bool
     {
+        $locale = (string) ($w['locale'] ?? 'ca');
+        if (isset($data['lodging'])) {
+            // El títol desat és en català: l'allotjament estimat («Allotjament familiar (estimació)») es tradueix.
+            $data['lodging'] = \App\Core\Lang::get((string) $data['lodging'], [], $locale);
+        }
         $ok = Mailer::send((string) $w['email'], $subject, $template, $data + ['name' => $w['user_name']],
-            (string) ($w['locale'] ?? 'ca'), ['destination' => (string) $data['destination']]);
+            $locale, ['destination' => (string) $data['destination']]);
         if ($ok) {
             Logger::info('Avís de preu enviat', ['proposal_id' => (int) $w['proposal_id'], 'kind' => $template, 'user_id' => (int) $w['user_id']]);
         }

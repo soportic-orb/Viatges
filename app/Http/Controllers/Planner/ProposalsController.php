@@ -44,19 +44,19 @@ final class ProposalsController extends Controller
     /** POST /propostes/{id}/guarda: alterna entre guardada i nova. */
     public function save(Request $request): Response
     {
-        return $this->setStatus($request, null, 'S\'ha guardat la proposta.', 'S\'ha tret de les guardades.');
+        return $this->setStatus($request, null, t('S\'ha guardat la proposta.'), t('S\'ha tret de les guardades.'));
     }
 
     /** POST /propostes/{id}/descarta */
     public function discard(Request $request): Response
     {
-        return $this->setStatus($request, 'discarded', 'S\'ha descartat: no la tornarem a proposar.');
+        return $this->setStatus($request, 'discarded', t('S\'ha descartat: no la tornarem a proposar.'));
     }
 
     /** POST /propostes/{id}/restaura */
     public function restore(Request $request): Response
     {
-        return $this->setStatus($request, 'new', 'S\'ha recuperat la proposta.');
+        return $this->setStatus($request, 'new', t('S\'ha recuperat la proposta.'));
     }
 
     private function setStatus(Request $request, ?string $status, string $message, ?string $toggleOff = null): Response
@@ -90,7 +90,7 @@ final class ProposalsController extends Controller
             $this->notFound();
         }
         if ((string) $window['ends_on'] < date('Y-m-d')) {
-            return $this->redirect('/calendari', 'Aquesta finestra ja ha passat.');
+            return $this->redirect('/calendari', t('Aquesta finestra ja ha passat.'));
         }
         $runId = (new Engine())->start($windowId, Auth::id());
         return $this->redirect('/propostes/execucions/' . $runId);
@@ -110,7 +110,7 @@ final class ProposalsController extends Controller
             }
         }
         return $this->view('proposals.run', [
-            'title' => 'Propostes en preparació',
+            'title' => t('Propostes en preparació'),
             'run' => $run,
             'status' => self::runStatus($run),
             'window' => $this->windows->find((int) $run['availability_window_id']),
@@ -131,11 +131,12 @@ final class ProposalsController extends Controller
     /** @return array{status: string, progress: int, label: string, finished: bool} */
     private static function runStatus(array $run): array
     {
+        // L'error es desa en català (text font) i es tradueix aquí, com les etiquetes de les fases.
         $label = match ($run['status']) {
-            'pending' => 'En cua: començarà en menys d\'un minut',
-            'running' => Engine::PHASES[$run['phase']][1] ?? 'Treballant',
-            'done' => 'Propostes preparades',
-            default => (string) ($run['error'] ?? 'No s\'ha pogut completar'),
+            'pending' => t('En cua: començarà en menys d\'un minut'),
+            'running' => t(Engine::PHASES[$run['phase']][1] ?? 'Treballant'),
+            'done' => t('Propostes preparades'),
+            default => ($run['error'] ?? '') !== '' ? ProposalPresenter::runText((string) $run['error']) : t('No s\'ha pogut completar'),
         };
         return [
             'status' => (string) $run['status'],
@@ -207,7 +208,7 @@ final class ProposalsController extends Controller
         return Response::json([
             'status' => $status,
             'progress' => $status === 'done' ? 100 : 50,
-            'label' => $status === 'done' ? 'Pla preparat' : ($status === 'failed' ? 'No s\'ha pogut preparar el pla' : 'Preparant el pla dia a dia'),
+            'label' => $status === 'done' ? t('Pla preparat') : ($status === 'failed' ? t('No s\'ha pogut preparar el pla') : t('Preparant el pla dia a dia')),
             'finished' => in_array($status, ['done', 'failed'], true),
         ])->withHeader('Cache-Control', 'no-store');
     }

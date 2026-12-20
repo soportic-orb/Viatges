@@ -32,7 +32,7 @@ use App\Services\Travel\TravelData;
  */
 final class Engine
 {
-    /** fase => [percentatge en començar-la, etiqueta per a la interfície] */
+    /** fase => [percentatge en començar-la, etiqueta per a la interfície (text font català; es tradueix en mostrar-la)] */
     public const PHASES = [
         'discover' => [5, 'Buscant destinacions per a les vostres dates'],
         'clone' => [5, 'Preparant la vostra versió de la proposta'],
@@ -143,8 +143,12 @@ final class Engine
         }
 
         // Els avisos de les fases s'acumulen (p. ex. «sense població de sortida» + «límit de consultes»).
-        $notices = array_values(array_unique(array_filter([$run['notice'] ?? null, $next === 'failed' ? null : $notice])));
-        $this->runs->update($runId, ['state' => json_encode($state, JSON_UNESCAPED_UNICODE), 'notice' => $notices !== [] ? mb_substr(implode(' ', $notices), 0, 255) : null]);
+        // Es desen en català (text font), un per línia, i es tradueixen en mostrar-los (ProposalPresenter::runText).
+        $notices = array_values(array_unique(array_filter(array_merge(
+            explode("\n", (string) ($run['notice'] ?? '')),
+            [$next === 'failed' ? null : $notice]
+        ))));
+        $this->runs->update($runId, ['state' => json_encode($state, JSON_UNESCAPED_UNICODE), 'notice' => $notices !== [] ? mb_substr(implode("\n", $notices), 0, 255) : null]);
         if ($next === 'failed') {
             $this->fail($runId, $notice ?? 'No s\'ha pogut completar.');
             return null;
@@ -205,6 +209,7 @@ final class Engine
                 'landmark' => mb_substr(trim((string) $c['landmark']), 0, 120),
                 'trip_types' => array_values(array_unique((array) $c['trip_types'])),
                 'reason' => mb_substr(trim((string) $c['reason']), 0, 300),
+                'reason_es' => mb_substr(trim((string) ($c['reason_es'] ?? '')), 0, 300),
             ];
             $this->destinations->upsert($key, $candidate);
             $candidates[$key] = $candidate;
@@ -368,11 +373,18 @@ final class Engine
             $lodging = self::lodgingOptions($hotels->data['hotels'] ?? [], $budgetNight, $nights);
             $consultedAt = $hotels->fetchedAt?->format('Y-m-d H:i:s');
             if ($lodging === []) {
+                // Els textos es desen en català (per a files antigues i comparticions) i també com a clau
+                // (title_key, method_key) perquè la interfície els mostri en l'idioma de qui mira.
+                $method = $budgetNight !== null ? 'pressupost per nit de la família' : 'preu mitjà per nit';
                 $lodging = [[
                     'name' => 'Allotjament familiar (estimació)',
+                    'title_key' => 'Allotjament familiar (estimació)',
+                    'title_params' => [],
                     'total_cents' => TravelEstimator::lodgingCents($nights, $budgetNight),
                     'price_kind' => 'estimated',
-                    'method' => $budgetNight !== null ? 'pressupost per nit de la família' : 'preu mitjà per nit',
+                    'method' => $method,
+                    'method_key' => $method,
+                    'method_params' => [],
                     'link' => $hotels->data['search_url'] ?? (new HotelQuery($c['name'], $ai['starts_on'], $ai['ends_on'], $adults, $ages))->searchUrl(),
                 ]];
             } else {
@@ -380,6 +392,10 @@ final class Engine
                     $l['price_kind'] = $hotels->isEstimate ? 'estimated' : 'consulted';
                     $l['consulted_at'] = $hotels->isEstimate ? null : $consultedAt;
                     $l['method'] = $hotels->isEstimate ? 'última consulta coneguda' : null;
+                    if ($hotels->isEstimate) {
+                        $l['method_key'] = 'última consulta coneguda';
+                        $l['method_params'] = [];
+                    }
                 }
                 unset($l);
             }
@@ -440,14 +456,24 @@ final class Engine
         $labels = catalog('transport_modes');
         $base = ['mode' => $mode, 'minutes' => $opt['minutes'], 'distance_m' => $opt['distance_m'], 'stages' => $opt['stages'] ?? 1];
 
+        // Els títols i els mètodes es desen en català i també com a clau + paràmetres (title_key, method_key):
+        // la interfície els tradueix en mostrar-los i hi posa el nom del mode (paràmetre «mode») en l'idioma actiu.
         if ($mode === 'car' || $mode === 'campervan') {
             $cost = $this->driving->estimate($opt['distance_m'] * 2, $trip['vehicles'][$mode], $trip['origin_country']);
+            $km = number_format($opt['distance_m'] * 2 / 1000, 0, ',', '.');
+            $methodKey = $cost['fuel_is_estimate']
+                ? ':km km × consum del vehicle × preu del carburant (de referència) + peatges estimats'
+                : ':km km × consum del vehicle × preu del carburant (:date) + peatges estimats';
+            $methodParams = $cost['fuel_is_estimate'] ? ['km' => $km] : ['km' => $km, 'date' => (string) $cost['fuel_date']];
             return $base + [
                 'title' => ($labels[$mode] ?? $mode) . ' (anada i tornada)',
+                'title_key' => ':mode (anada i tornada)',
+                'title_params' => ['mode' => $mode],
                 'price_cents' => $cost['total_cents'],
                 'price_kind' => 'estimated',
-                'method' => sprintf('%s km × consum del vehicle × preu del carburant%s + peatges estimats',
-                    number_format($opt['distance_m'] * 2 / 1000, 0, ',', '.'), $cost['fuel_is_estimate'] ? ' (de referència)' : ' (' . $cost['fuel_date'] . ')'),
+                'method' => \App\Core\Lang::get($methodKey, $methodParams, 'ca'),
+                'method_key' => $methodKey,
+                'method_params' => $methodParams,
                 'detail' => $cost,
                 'link' => null,
             ];
@@ -460,23 +486,35 @@ final class Engine
             if ($offer !== null) {
                 return $base + [
                     'title' => 'Vols ' . implode('/', $trip['origin_airports']) . ' – ' . $c['airport_iata'],
+                    'title_key' => 'Vols :origins – :airport',
+                    'title_params' => ['origins' => implode('/', $trip['origin_airports']), 'airport' => (string) $c['airport_iata']],
                     'price_cents' => (int) $offer['price_cents'],
                     'price_kind' => $flights->isEstimate ? 'estimated' : 'consulted',
                     'consulted_at' => $flights->isEstimate ? null : $flights->fetchedAt?->format('Y-m-d H:i:s'),
                     'method' => $flights->isEstimate ? 'última consulta coneguda' : null,
+                    'method_key' => $flights->isEstimate ? 'última consulta coneguda' : null,
+                    'method_params' => [],
                     'detail' => ['airline' => $offer['airline'] ?? null, 'stops' => $offer['stops'] ?? null, 'duration_min' => $offer['duration_min'] ?? null,
                         'legs' => $offer['legs'] ?? []],
                     'link' => $flights->data['search_url'] ?? $query->searchUrl(),
                 ];
             }
-            return $base + ['title' => 'Vols fins a ' . $c['airport_iata'], 'price_cents' => $opt['est_cents'], 'price_kind' => 'estimated',
-                'method' => 'estimació per distància', 'link' => $query->searchUrl()];
+            return $base + ['title' => 'Vols fins a ' . $c['airport_iata'],
+                'title_key' => 'Vols fins a :airport', 'title_params' => ['airport' => (string) $c['airport_iata']],
+                'price_cents' => $opt['est_cents'], 'price_kind' => 'estimated',
+                'method' => 'estimació per distància', 'method_key' => 'estimació per distància', 'method_params' => [],
+                'link' => $query->searchUrl()];
         }
+        $toStation = $c['station'] && $mode === 'train';
         return $base + [
-            'title' => ($labels[$mode] ?? $mode) . ($c['station'] && $mode === 'train' ? ' fins a ' . $c['station'] : '') . ' (anada i tornada)',
+            'title' => ($labels[$mode] ?? $mode) . ($toStation ? ' fins a ' . $c['station'] : '') . ' (anada i tornada)',
+            'title_key' => $toStation ? ':mode fins a :station (anada i tornada)' : ':mode (anada i tornada)',
+            'title_params' => $toStation ? ['mode' => $mode, 'station' => (string) $c['station']] : ['mode' => $mode],
             'price_cents' => $opt['est_cents'],
             'price_kind' => 'estimated',
             'method' => 'estimació per distància i edats',
+            'method_key' => 'estimació per distància i edats',
+            'method_params' => [],
             'link' => null,
         ];
     }
@@ -556,6 +594,7 @@ final class Engine
                     'transport_mode' => $c['mode'],
                     'travel_minutes' => min(65535, (int) $c['transport']['minutes']),
                     'reason' => $c['reason'],
+                    'reason_es' => ($c['reason_es'] ?? '') !== '' ? $c['reason_es'] : null,
                     'score' => $c['score'],
                     'score_breakdown' => $c['score_breakdown'],
                     'total_cents' => $c['total_cents'],

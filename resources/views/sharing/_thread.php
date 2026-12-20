@@ -10,7 +10,7 @@
  */
 ?>
 <?php if ($thread === []): ?>
-  <p class="mt-3 text-sm text-ink-soft">Encara no hi ha comentaris.</p>
+  <p class="mt-3 text-sm text-ink-soft"><?= e(t('Encara no hi ha comentaris.')) ?></p>
 <?php else: ?>
   <ol class="mt-3 grid gap-3">
     <?php foreach ($thread as $c): ?>
@@ -21,10 +21,10 @@
         </div>
         <p class="mt-1 whitespace-pre-line"><?= e($c['body']) ?></p>
         <?php if ($c['mine']): ?>
-          <form method="post" action="/comentaris/<?= e($c['id']) ?>/esborra" class="mt-2" x-data="confirmSubmit" data-message="Vols esborrar aquest comentari?" @submit="confirm">
+          <form method="post" action="/comentaris/<?= e($c['id']) ?>/esborra" class="mt-2" x-data="confirmSubmit" data-message="<?= e(t('Vols esborrar aquest comentari?')) ?>" @submit="confirm">
             <?= csrf_field() ?>
             <input type="hidden" name="back" value="<?= e($back) ?>">
-            <button type="submit" class="btn-ghost text-sm"><?= icon('trash', 'size-4') ?>Esborra el comentari</button>
+            <button type="submit" class="btn-ghost text-sm"><?= icon('trash', 'size-4') ?><?= e(t('Esborra el comentari')) ?></button>
           </form>
         <?php endif; ?>
       </li>
@@ -35,10 +35,10 @@
   <form method="post" action="/comparticions/<?= e($shareId) ?>/comentaris" class="mt-4">
     <?= csrf_field() ?>
     <?php $id = 'comentari-' . $shareId; $err = field_error('body'); ?>
-    <label for="<?= e($id) ?>" class="field-label">Afegeix un comentari</label>
+    <label for="<?= e($id) ?>" class="field-label"><?= e(t('Afegeix un comentari')) ?></label>
     <textarea id="<?= e($id) ?>" name="body" rows="3" maxlength="2000" required class="field-input py-2"
       <?php if ($err): ?>aria-invalid="true" aria-describedby="<?= e($id) ?>-error"<?php endif; ?>><?= e(old('body')) ?></textarea>
     <?php if ($err): ?><p class="field-error" id="<?= e($id) ?>-error"><?= e($err) ?></p><?php endif; ?>
-    <button type="submit" class="btn-primary mt-3"><?= icon('mail', 'size-4') ?>Publica</button>
+    <button type="submit" class="btn-primary mt-3"><?= icon('mail', 'size-4') ?><?= e(t('Publica')) ?></button>
   </form>
 <?php endif; ?>

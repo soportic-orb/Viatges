@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Core;
 
 /**
- * Validació senzilla de formularis amb missatges en català.
+ * Validació senzilla de formularis. Els missatges surten en l'idioma actiu (t()); les etiquetes
+ * dels camps les tradueix qui crida.
  *
  * Regles: required, email, min:n, max:n (longitud), in:a,b, confirmed, int, bool.
  */
@@ -68,14 +69,14 @@ final class Validator
             }
             if (!$present) {
                 if (in_array('required', $rules, true)) {
-                    $this->errors[$field] = "Cal omplir el camp «{$label}».";
+                    $this->errors[$field] = t('Cal omplir el camp «:label».', ['label' => $label]);
                 } else {
                     $this->clean[$field] = null;
                 }
                 continue;
             }
             if (!is_string($value) && !is_int($value)) {
-                $this->errors[$field] = "El camp «{$label}» no és vàlid.";
+                $this->errors[$field] = t('El camp «:label» no és vàlid.', ['label' => $label]);
                 continue;
             }
             $value = (string) $value;
@@ -86,16 +87,16 @@ final class Validator
             foreach ($rules as $rule) {
                 [$name, $arg] = array_pad(explode(':', $rule, 2), 2, null);
                 $error = match ($name) {
-                    'email' => filter_var($value, FILTER_VALIDATE_EMAIL) === false ? "«{$label}» ha de ser una adreça de correu vàlida." : null,
-                    'min' => mb_strlen($value) < (int) $arg ? "«{$label}» ha de tenir com a mínim {$arg} caràcters." : null,
-                    'max' => mb_strlen($value) > (int) $arg ? "«{$label}» pot tenir com a màxim {$arg} caràcters." : null,
-                    'in' => !in_array($value, explode(',', (string) $arg), true) ? "El valor de «{$label}» no és vàlid." : null,
-                    'int' => filter_var($value, FILTER_VALIDATE_INT) === false ? "«{$label}» ha de ser un número enter." : null,
-                    'numeric' => !is_numeric($value) ? "«{$label}» ha de ser un número." : null,
-                    'min_value' => is_numeric($value) && (float) $value < (float) $arg ? "«{$label}» ha de ser com a mínim {$arg}." : null,
-                    'max_value' => is_numeric($value) && (float) $value > (float) $arg ? "«{$label}» pot ser com a màxim {$arg}." : null,
-                    'date' => !self::isDate($value) ? "«{$label}» ha de ser una data vàlida." : null,
-                    'confirmed' => $value !== (string) ($this->data[$field . '_confirmation'] ?? '') ? "La confirmació de «{$label}» no coincideix." : null,
+                    'email' => filter_var($value, FILTER_VALIDATE_EMAIL) === false ? t('«:label» ha de ser una adreça de correu vàlida.', ['label' => $label]) : null,
+                    'min' => mb_strlen($value) < (int) $arg ? t('«:label» ha de tenir com a mínim :min caràcters.', ['label' => $label, 'min' => $arg]) : null,
+                    'max' => mb_strlen($value) > (int) $arg ? t('«:label» pot tenir com a màxim :max caràcters.', ['label' => $label, 'max' => $arg]) : null,
+                    'in' => !in_array($value, explode(',', (string) $arg), true) ? t('El valor de «:label» no és vàlid.', ['label' => $label]) : null,
+                    'int' => filter_var($value, FILTER_VALIDATE_INT) === false ? t('«:label» ha de ser un número enter.', ['label' => $label]) : null,
+                    'numeric' => !is_numeric($value) ? t('«:label» ha de ser un número.', ['label' => $label]) : null,
+                    'min_value' => is_numeric($value) && (float) $value < (float) $arg ? t('«:label» ha de ser com a mínim :min.', ['label' => $label, 'min' => $arg]) : null,
+                    'max_value' => is_numeric($value) && (float) $value > (float) $arg ? t('«:label» pot ser com a màxim :max.', ['label' => $label, 'max' => $arg]) : null,
+                    'date' => !self::isDate($value) ? t('«:label» ha de ser una data vàlida.', ['label' => $label]) : null,
+                    'confirmed' => $value !== (string) ($this->data[$field . '_confirmation'] ?? '') ? t('La confirmació de «:label» no coincideix.', ['label' => $label]) : null,
                     default => null,
                 };
                 if ($error !== null) {

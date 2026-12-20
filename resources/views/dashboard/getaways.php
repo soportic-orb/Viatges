@@ -4,15 +4,15 @@
 /** @var int|null $max */
 /** @var array<int, string> $prices */
 /** @var list<array<string, mixed>>|null $discarded */
-$view->extends('layouts.app', ['title' => 'Escapades']);
+$view->extends('layouts.app', ['title' => t('Escapades')]);
 $back = '/escapades' . ($max !== null ? '?preu=' . $max : '');
 ?>
-<p class="kicker">Escapades</p>
-<h1 class="mt-2 text-4xl">Escapades <em>low cost</em></h1>
-<p class="mt-2 max-w-2xl text-ink-soft">Propostes per als caps de setmana i ponts que teniu lliures, a prop i a preu ajustat.</p>
+<p class="kicker"><?= e(t('Escapades')) ?></p>
+<h1 class="mt-2 text-4xl"><?= th('Escapades :em', ['em' => '<em>low cost</em>']) ?></h1>
+<p class="mt-2 max-w-2xl text-ink-soft"><?= e(t('Propostes per als caps de setmana i ponts que teniu lliures, a prop i a preu ajustat.')) ?></p>
 
-<nav class="mt-6 flex flex-wrap gap-2" aria-label="Filtra per preu">
-  <a href="/escapades" class="chip no-underline" <?= $max === null ? 'aria-current="page"' : '' ?>>Totes</a>
+<nav class="mt-6 flex flex-wrap gap-2" aria-label="<?= e(t('Filtra per preu')) ?>">
+  <a href="/escapades" class="chip no-underline" <?= $max === null ? 'aria-current="page"' : '' ?>><?= e(t('Totes')) ?></a>
   <?php foreach ($prices as $cents => $label): ?>
     <a href="/escapades?preu=<?= e($cents) ?>" class="chip no-underline" <?= $max === $cents ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
   <?php endforeach; ?>
@@ -20,8 +20,8 @@ $back = '/escapades' . ($max !== null ? '?preu=' . $max : '');
 
 <?php if ($groups === []): ?>
   <div class="panel mt-8">
-    <p>No teniu caps de setmana ni ponts marcats al calendari.</p>
-    <a href="/calendari#caps-de-setmana" class="btn-primary mt-4"><?= icon('calendar-plus', 'size-4') ?>Marca els caps de setmana lliures</a>
+    <p><?= e(t('No teniu caps de setmana ni ponts marcats al calendari.')) ?></p>
+    <a href="/calendari#caps-de-setmana" class="btn-primary mt-4"><?= icon('calendar-plus', 'size-4') ?><?= e(t('Marca els caps de setmana lliures')) ?></a>
   </div>
 <?php endif; ?>
 <?php foreach ($groups as $g): ?>
@@ -29,11 +29,11 @@ $back = '/escapades' . ($max !== null ? '?preu=' . $max : '');
 <?php endforeach; ?>
 
 <section class="mt-12" aria-labelledby="descartades">
-  <h2 id="descartades" class="text-xl">Descartades</h2>
+  <h2 id="descartades" class="text-xl"><?= e(t('Descartades')) ?></h2>
   <?php if ($discarded === null): ?>
-    <p class="mt-2"><a href="/escapades?descartades=1#descartades">Mostra les propostes descartades</a></p>
+    <p class="mt-2"><a href="/escapades?descartades=1#descartades"><?= e(t('Mostra les propostes descartades')) ?></a></p>
   <?php elseif ($discarded === []): ?>
-    <p class="mt-2 text-ink-soft">No n'heu descartat cap.</p>
+    <p class="mt-2 text-ink-soft"><?= e(t('No n\'heu descartat cap.')) ?></p>
   <?php else: ?>
     <ul class="mt-3 grid gap-2">
       <?php foreach ($discarded as $d): ?>
@@ -42,7 +42,7 @@ $back = '/escapades' . ($max !== null ? '?preu=' . $max : '');
           <form method="post" action="/propostes/<?= e($d['id']) ?>/restaura">
             <?= csrf_field() ?>
             <input type="hidden" name="back" value="/escapades?descartades=1">
-            <button type="submit" class="btn-ghost text-sm">Recupera<span class="sr-only"> <?= e($d['name']) ?></span></button>
+            <button type="submit" class="btn-ghost text-sm"><?= e(t('Recupera')) ?><span class="sr-only"> <?= e($d['name']) ?></span></button>
           </form>
         </li>
       <?php endforeach; ?>

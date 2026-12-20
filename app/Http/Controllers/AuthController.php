@@ -18,24 +18,24 @@ final class AuthController extends Controller
 {
     public function showLogin(Request $request): Response
     {
-        return $this->view('auth.login', ['title' => 'Entrar']);
+        return $this->view('auth.login', ['title' => t('Entrar')]);
     }
 
     public function login(Request $request): Response
     {
-        $v = Validator::make($request->all(), ['email' => 'required|email|max:190', 'password' => 'required|max:200'], ['email' => 'Correu', 'password' => 'Contrasenya']);
+        $v = Validator::make($request->all(), ['email' => 'required|email|max:190', 'password' => 'required|max:200'], ['email' => t('Correu'), 'password' => t('Contrasenya')]);
         if ($v->fails()) {
             return $this->invalid('/entrar', $v->errors(), $request->all());
         }
         $email = (string) $v->validated()['email'];
         $limiter = new RateLimiter();
         if ($limiter->tooManyAttempts('login', $email, $request->ip())) {
-            return $this->invalid('/entrar', ['email' => 'Massa intents. Espera ' . RateLimiter::WINDOW_MINUTES . ' minuts i torna-ho a provar.'], ['email' => $email]);
+            return $this->invalid('/entrar', ['email' => t('Massa intents. Espera :minutes minuts i torna-ho a provar.', ['minutes' => RateLimiter::WINDOW_MINUTES])], ['email' => $email]);
         }
         $user = Auth::verify($email, (string) $request->input('password'));
         $limiter->hit('login', $email, $request->ip(), $user !== null);
         if ($user === null) {
-            return $this->invalid('/entrar', ['email' => 'El correu o la contrasenya no són correctes.'], ['email' => $email]);
+            return $this->invalid('/entrar', ['email' => t('El correu o la contrasenya no són correctes.')], ['email' => $email]);
         }
 
         Auth::login($user);
@@ -56,6 +56,6 @@ final class AuthController extends Controller
 
     public function noFamily(Request $request): Response
     {
-        return $this->view('auth.no-family', ['title' => 'Sense família']);
+        return $this->view('auth.no-family', ['title' => t('Sense família')]);
     }
 }

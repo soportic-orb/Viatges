@@ -40,7 +40,7 @@ final class SharingController extends Controller
         $targets = (new FamilyRepository())->shareTargets(FamilyContext::require()->familyId);
         $target = (string) $request->input('target', '');
         if ($target !== 'totes' && !isset($targets[(int) $target])) {
-            return $this->invalid("/propostes/{$id}#compartir", ['target' => 'Tria a quina família la vols compartir.'], $request->all());
+            return $this->invalid("/propostes/{$id}#compartir", ['target' => t('Tria a quina família la vols compartir.')], $request->all());
         }
         $targetId = $target === 'totes' ? null : (int) $target;
         $perms = ['can_clone' => $request->input('can_clone') === '1', 'can_comment' => $request->input('can_comment') === '1'];
@@ -59,10 +59,10 @@ final class SharingController extends Controller
         }
         AuditLog::record($existing !== null ? 'share.updated' : 'share.created', 'share', $shareId,
             ['proposal_id' => $id, 'target_family_id' => $targetId] + $perms);
-        $name = $targetId === null ? 'totes les famílies' : $targets[$targetId];
+        $name = $targetId === null ? t('totes les famílies') : $targets[$targetId];
         return $this->redirect("/propostes/{$id}#compartir", $existing !== null
-            ? "S'han actualitzat els permisos de la compartició amb {$name}."
-            : "S'ha compartit la proposta amb {$name}.");
+            ? t('S\'han actualitzat els permisos de la compartició amb :name.', ['name' => $name])
+            : t('S\'ha compartit la proposta amb :name.', ['name' => $name]));
     }
 
     /** POST /comparticions/{id}/revoca (family_admin de la família propietària) */
@@ -75,14 +75,14 @@ final class SharingController extends Controller
         $this->shares->revoke((int) $share['id'], Auth::id());
         AuditLog::record('share.revoked', 'share', (int) $share['id'], ['proposal_id' => (int) $share['proposal_id'],
             'target_family_id' => $share['target_family_id'] !== null ? (int) $share['target_family_id'] : null]);
-        return $this->redirect(ProposalsController::back($request, '/compartits'), "S'ha deixat de compartir. L'altra família ja no hi té accés.");
+        return $this->redirect(ProposalsController::back($request, '/compartits'), t('S\'ha deixat de compartir. L\'altra família ja no hi té accés.'));
     }
 
     /** GET /compartits */
     public function index(Request $request): Response
     {
         return $this->view('sharing.index', [
-            'title' => 'Compartits',
+            'title' => t('Compartits'),
             'incoming' => $this->access->inbox(),
             'outgoing' => $this->shares->outgoing(),
             'isAdmin' => FamilyContext::require()->isAdmin(),
@@ -114,14 +114,14 @@ final class SharingController extends Controller
         if ($owned === null && !$share['can_comment']) {
             $this->notFound();
         }
-        $v = Validator::make($request->all(), ['body' => 'required|max:2000'], ['body' => 'Comentari']);
+        $v = Validator::make($request->all(), ['body' => 'required|max:2000'], ['body' => t('Comentari')]);
         if ($v->fails()) {
             return $this->invalid($back, $v->errors(), $request->all());
         }
         $body = (string) $v->validated()['body'];
         $this->access->comment($share, $body, Auth::id());
         $this->access->notifyComment($share, $body, Auth::id());
-        return $this->redirect($back, "S'ha publicat el comentari.");
+        return $this->redirect($back, t('S\'ha publicat el comentari.'));
     }
 
     /** POST /comentaris/{id}/esborra (només l'autor) */
@@ -130,7 +130,7 @@ final class SharingController extends Controller
         if (!$this->access->deleteOwnComment($this->intParam($request->param('id')), Auth::id())) {
             $this->notFound();
         }
-        return $this->redirect(ProposalsController::back($request, '/compartits'), "S'ha esborrat el comentari.");
+        return $this->redirect(ProposalsController::back($request, '/compartits'), t('S\'ha esborrat el comentari.'));
     }
 
     /** POST /compartits/{id}/clona */
@@ -142,11 +142,11 @@ final class SharingController extends Controller
         }
         $window = (new AvailabilityWindowRepository())->find((int) $request->input('window_id', 0));
         if ($window === null || (string) $window['ends_on'] < date('Y-m-d')) {
-            return $this->invalid("/compartits/{$share['id']}#clonar", ['window_id' => 'Tria una de les vostres dates.'], $request->all());
+            return $this->invalid("/compartits/{$share['id']}#clonar", ['window_id' => t('Tria una de les vostres dates.')], $request->all());
         }
         $runId = (new CloneService())->start($share, $this->access->projection($share), (int) $window['id'], Auth::id());
         AuditLog::record('share.cloned', 'share', (int) $share['id'], ['window_id' => (int) $window['id'], 'run_id' => $runId]);
-        return $this->redirect("/propostes/execucions/{$runId}", 'Estem recalculant la proposta amb les vostres dades.');
+        return $this->redirect("/propostes/execucions/{$runId}", t('Estem recalculant la proposta amb les vostres dades.'));
     }
 
     /**
@@ -160,7 +160,7 @@ final class SharingController extends Controller
         foreach ((new AvailabilityWindowRepository())->between(date('Y-m-d'), '9999-12-31') as $w) {
             $n = (int) (new \DateTimeImmutable((string) $w['starts_on']))->diff(new \DateTimeImmutable((string) $w['ends_on']))->days;
             $label = format_date((string) $w['starts_on'], false) . ' – ' . format_date((string) $w['ends_on'], false)
-                . ' · ' . $n . ($n === 1 ? ' nit' : ' nits') . ' · ' . ($w['kind'] === 'trip' ? 'viatge' : 'escapada');
+                . ' · ' . tn(':n nit', ':n nits', $n) . ' · ' . ($w['kind'] === 'trip' ? t('viatge') : t('escapada'));
             $out[] = ['id' => (int) $w['id'], 'label' => $label, 'similar' => abs($n - $nights) <= 1];
         }
         usort($out, static fn (array $a, array $b): int => (int) $b['similar'] <=> (int) $a['similar']);

@@ -39,7 +39,7 @@ final class TravelersController extends Controller
         }
         $id = $this->travelers->insert($data);
         AuditLog::record('traveler.created', 'traveler', $id, ['kind' => $data['kind']]);
-        return $this->redirect('/familia', 'S\'ha afegit el viatger.');
+        return $this->redirect('/familia', t('S\'ha afegit el viatger.'));
     }
 
     public function edit(Request $request): Response
@@ -56,7 +56,7 @@ final class TravelersController extends Controller
             return $this->invalid("/familia/viatgers/{$id}/edita", $errors, $request->all());
         }
         $this->travelers->update($id, $data);
-        return $this->redirect('/familia', 'S\'han desat els canvis.');
+        return $this->redirect('/familia', t('S\'han desat els canvis.'));
     }
 
     public function destroy(Request $request): Response
@@ -64,7 +64,7 @@ final class TravelersController extends Controller
         $traveler = $this->findOr404($request);
         $this->travelers->delete((int) $traveler['id']);
         AuditLog::record('traveler.deleted', 'traveler', (int) $traveler['id'], ['kind' => $traveler['kind']]);
-        return $this->redirect('/familia', 'S\'ha esborrat el viatger.');
+        return $this->redirect('/familia', t('S\'ha esborrat el viatger.'));
     }
 
     /** @return array<string, mixed> */
@@ -78,7 +78,7 @@ final class TravelersController extends Controller
     {
         $year = (int) date('Y');
         return $this->view('family.traveler-form', [
-            'title' => $traveler ? 'Edita el viatger' : 'Nou viatger',
+            'title' => $traveler ? t('Edita el viatger') : t('Nou viatger'),
             'traveler' => $traveler,
             'members' => $this->linkableMembers($traveler ? (int) $traveler['id'] : null),
             'years' => array_combine(range($year, $year - self::MAX_CHILD_AGE), range($year, $year - self::MAX_CHILD_AGE)),
@@ -121,8 +121,8 @@ final class TravelersController extends Controller
             $rules += ['user_id' => 'int'];
         }
         $v = Validator::make($request->all(), $rules, [
-            'kind' => 'Tipus', 'display_name' => 'Nom o àlies', 'birth_month' => 'Mes de naixement',
-            'birth_year' => 'Any de naixement', 'user_id' => 'Compte vinculat',
+            'kind' => t('Tipus'), 'display_name' => t('Nom o àlies'), 'birth_month' => t('Mes de naixement'),
+            'birth_year' => t('Any de naixement'), 'user_id' => t('Compte vinculat'),
         ]);
         $errors = $v->errors();
         $clean = $v->validated();
@@ -136,16 +136,16 @@ final class TravelersController extends Controller
             $year = (int) $clean['birth_year'];
             $today = new DateTimeImmutable('today');
             if (!Age::isBorn($month, $year, $today)) {
-                $errors['birth_year'] = 'La data de naixement no pot ser futura.';
+                $errors['birth_year'] = t('La data de naixement no pot ser futura.');
             } elseif (Age::at($month, $year, $today) > self::MAX_CHILD_AGE) {
-                $errors['birth_year'] = 'Té 18 anys o més: afegeix-lo com a adult.';
+                $errors['birth_year'] = t('Té 18 anys o més: afegeix-lo com a adult.');
             }
             $data['birth_month'] = $month;
             $data['birth_year'] = $year;
         } elseif ($clean['user_id'] !== null) {
             $userId = (int) $clean['user_id'];
             if (!array_key_exists($userId, $this->linkableMembers($travelerId))) {
-                $errors['user_id'] = 'Aquest compte no es pot vincular.';
+                $errors['user_id'] = t('Aquest compte no es pot vincular.');
             }
             $data['user_id'] = $userId;
         }

@@ -24,12 +24,12 @@ $nav = $ctx !== null ? [
       <span class="size-2.5 rounded-full bg-blue" aria-hidden="true"></span>
       Viatges
     </a>
-    <nav aria-label="<?= e(t('Navegació principal')) ?>" class="hidden items-center gap-1 lg:flex">
+    <nav aria-label="<?= e(t('Navegació principal')) ?>" class="hidden items-center gap-0.5 xl:flex">
       <?php foreach ($nav as [$href, $label]): ?>
-        <a href="<?= e($href) ?>" class="btn text-ink hover:bg-surface-alt aria-[current=page]:bg-surface-alt aria-[current=page]:text-accent-ink"<?= $isCurrent($href) ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>
+        <a href="<?= e($href) ?>" class="btn px-3 text-ink hover:bg-surface-alt aria-[current=page]:bg-surface-alt aria-[current=page]:text-accent-ink"<?= $isCurrent($href) ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>
       <?php endforeach; ?>
       <?php if (Auth::isSuperadmin()): ?>
-        <a href="/admin" class="btn text-ink hover:bg-surface-alt"><?= e(t('Administració')) ?></a>
+        <a href="/admin" class="btn px-3 text-ink hover:bg-surface-alt"><?= e(t('Administració')) ?></a>
       <?php endif; ?>
     </nav>
     <div class="flex items-center gap-2">
@@ -37,17 +37,17 @@ $nav = $ctx !== null ? [
         <form method="post" action="/familia/activa" class="hidden items-center gap-2 xl:flex">
           <?= csrf_field() ?>
           <label for="familia-activa" class="sr-only"><?= e(t('Família activa')) ?></label>
-          <select id="familia-activa" name="family_id" class="field-select min-w-40">
+          <select id="familia-activa" name="family_id" class="field-select w-auto max-w-44">
             <?php foreach ($families as $f): ?>
               <option value="<?= e($f['id']) ?>"<?= $f['id'] === $ctx->familyId ? ' selected' : '' ?>><?= e($f['name']) ?></option>
             <?php endforeach; ?>
           </select>
-          <button type="submit" class="btn-ghost"><?= e(t('Canvia')) ?></button>
+          <button type="submit" class="btn-ghost w-11 px-0" aria-label="<?= e(t('Canvia de família')) ?>"><?= icon('refresh') ?></button>
         </form>
       <?php elseif ($ctx !== null): ?>
         <span class="hidden text-sm font-semibold text-ink-soft xl:inline"><?= e($ctx->familyName) ?></span>
       <?php endif; ?>
-      <?= $view->partial('partials.language', ['class' => 'flex lg:hidden xl:flex']) ?>
+      <?= $view->partial('partials.language') ?>
       <div x-data="themeToggle" data-label-dark="<?= e(t('Activa el mode clar')) ?>" data-label-light="<?= e(t('Activa el mode fosc')) ?>">
         <button type="button" class="btn-ghost w-11 px-0" x-on:click="toggle" x-bind:aria-label="label" x-bind:aria-pressed="dark" aria-label="<?= e(t('Canvia el tema')) ?>">
           <span x-show="dark"><?= icon('sun') ?></span>
@@ -55,7 +55,7 @@ $nav = $ctx !== null ? [
         </button>
       </div>
       <?php if ($user !== null): ?>
-        <form method="post" action="/sortir" class="hidden lg:block">
+        <form method="post" action="/sortir" class="hidden xl:block">
           <?= csrf_field() ?>
           <button type="submit" class="btn-ghost w-11 px-0" aria-label="<?= e(t('Tanca la sessió (:name)', ['name' => $user['name']])) ?>"><?= icon('logout') ?></button>
         </form>
@@ -78,7 +78,6 @@ $nav = $ctx !== null ? [
         </ul>
       </nav>
       <div class="mx-auto max-w-7xl space-y-3 border-t border-line px-4 py-3">
-        <div class="flex items-center justify-between gap-3"><span class="text-sm font-semibold"><?= e(t('Idioma')) ?></span><?= $view->partial('partials.language') ?></div>
         <?php if ($ctx !== null && count($families) > 1): ?>
           <form method="post" action="/familia/activa" class="flex items-end gap-2">
             <?= csrf_field() ?>
@@ -90,7 +89,7 @@ $nav = $ctx !== null ? [
                 <?php endforeach; ?>
               </select>
             </div>
-            <button type="submit" class="btn-ghost"><?= e(t('Canvia')) ?></button>
+            <button type="submit" class="btn-ghost w-11 px-0" aria-label="<?= e(t('Canvia de família')) ?>"><?= icon('refresh') ?></button>
           </form>
         <?php endif; ?>
         <form method="post" action="/sortir">

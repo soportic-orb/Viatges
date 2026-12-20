@@ -119,7 +119,7 @@ final class SharedAccess
                         'price_cents' => $price, 'price_kind' => $it['price_kind']];
                     break;
                 case 'lodging':
-                    $out['lodging'][] = ['title' => (string) $it['title'], 'kind' => $d['kind'] ?? null, 'rating' => $d['rating'] ?? null,
+                    $out['lodging'][] = ['title' => self::itemTitle($it, $d), 'kind' => $d['kind'] ?? null, 'rating' => $d['rating'] ?? null,
                         'reviews' => $d['reviews'] ?? null, 'stars' => $d['stars'] ?? null, 'free_cancellation' => $d['free_cancellation'] ?? null,
                         'price_per_night_cents' => $d['price_per_night_cents'] ?? null, 'price_cents' => $price, 'price_kind' => $it['price_kind'],
                         // Sense l'enllaç de reserva: porta les dates (i a vegades els viatgers) de la família.
@@ -131,7 +131,9 @@ final class SharedAccess
                         'duration_min' => $d['duration_min'] ?? null, 'url' => $it['booking_url'], 'attribution' => $d['attribution'] ?? null];
                     break;
                 case 'day':
-                    $out['days'][] = ['day_number' => (int) $it['day_number'], 'title' => (string) $it['title'],
+                    // Títol del dia en l'idioma actiu si Claude també l'ha redactat en castellà.
+                    $dayTitle = (string) (localized($d, 'title') ?: $it['title']);
+                    $out['days'][] = ['day_number' => (int) $it['day_number'], 'title' => $dayTitle,
                         'activity_item_ids' => array_map('intval', (array) ($d['activity_item_ids'] ?? []))];
                     break;
             }
@@ -167,7 +169,7 @@ final class SharedAccess
             'body' => (string) $r['body'],
             'own_family' => (int) $r['family_id'] === $me,
             'mine' => $userId !== null && (int) $r['user_id'] === $userId,
-            'author' => (int) $r['family_id'] === $me ? (string) ($r['user_name'] ?? 'Usuari eliminat') : (string) $r['family_name'],
+            'author' => (int) $r['family_id'] === $me ? (string) ($r['user_name'] ?? t('Usuari eliminat')) : (string) $r['family_name'],
             'created_at' => (string) $r['created_at'],
         ], $rows);
     }
@@ -182,7 +184,7 @@ final class SharedAccess
     {
         $isOwner = (int) $share['family_id'] === $this->familyId();
         if (!$isOwner && !$share['can_comment']) {
-            throw new \DomainException('Aquesta compartició no admet comentaris.');
+            throw new \DomainException(t('Aquesta compartició no admet comentaris.'));
         }
         Db::query(
             'INSERT INTO comments (family_id, proposal_id, share_id, user_id, body) VALUES (?, ?, ?, ?, ?)',
@@ -294,6 +296,26 @@ final class SharedAccess
         return Db::query('DELETE FROM comments WHERE id = ? AND family_id = ? AND user_id = ?', [$commentId, $this->familyId(), $userId])->rowCount() > 0;
     }
 
+    /**
+     * Títol visible d'un element: clau de traducció amb paràmetres si n'hi ha (títols generats pel
+     * motor), o el text desat (noms d'establiments, que no es tradueixen).
+     *
+     * @param array<string, mixed> $item
+     * @param array<string, mixed> $data
+     */
+    private static function itemTitle(array $item, array $data): string
+    {
+        if (!empty($data['title_key'])) {
+            $params = (array) ($data['title_params'] ?? []);
+            // El paràmetre «mode» es desa com a clau del mode de transport: es mostra amb el nom en l'idioma actiu.
+            if (isset($params['mode'])) {
+                $params['mode'] = ProposalPresenter::modeLabel((string) $params['mode']);
+            }
+            return t((string) $data['title_key'], $params);
+        }
+        return t((string) $item['title']);
+    }
+
     /** @param array<string, mixed> $row */
     private static function shareFields(array $row): array
     {
@@ -331,7 +353,7 @@ final class SharedAccess
             'country' => (string) $r['country'],
             'kind' => (string) $r['kind'],
             'nights' => $nights,
-            'duration' => $nights . ($nights === 1 ? ' nit' : ' nits'),
+            'duration' => tn(':n nit', ':n nits', $nights),
             'transport_mode' => $mode,
             // Sense la durada del trajecte: juntament amb el mode revelaria d'on surt la família.
             'transport' => ProposalPresenter::modeLabel($mode),

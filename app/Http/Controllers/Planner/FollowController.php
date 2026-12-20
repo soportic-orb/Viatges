@@ -58,7 +58,7 @@ final class FollowController extends Controller
         $toRate = array_values(array_filter($this->proposals->pastSaved($today), static fn (array $p): bool => !isset($doneIds[(int) $p['id']])));
 
         return $this->view('follow.index', [
-            'title' => 'Guardats',
+            'title' => t('Guardats'),
             'saved' => $saved,
             'toRate' => array_map(static fn (array $p): array => ['id' => (int) $p['id'], 'name' => (string) $p['destination_name'],
                 'dates' => ProposalPresenter::dates($p)], $toRate),
@@ -71,7 +71,7 @@ final class FollowController extends Controller
     public function watch(Request $request): Response
     {
         $p = $this->savedUpcoming($request);
-        $v = Validator::make($request->all(), ['threshold_pct' => 'required|int|min_value:1|max_value:90'], ['threshold_pct' => 'Llindar']);
+        $v = Validator::make($request->all(), ['threshold_pct' => 'required|int|min_value:1|max_value:90'], ['threshold_pct' => t('Llindar')]);
         $back = ProposalsController::back($request, '/guardats');
         if ($v->fails()) {
             return $this->invalid($back, $v->errors(), $request->all());
@@ -89,7 +89,7 @@ final class FollowController extends Controller
             }
             $this->watches->update((int) $current['id'], $update);
         }
-        return $this->redirect($back, "Et direm per correu si el preu baixa un {$threshold} % o més.");
+        return $this->redirect($back, t('Et direm per correu si el preu baixa un :pct % o més.', ['pct' => $threshold]));
     }
 
     /** POST /propostes/{id}/deixa-de-vigilar */
@@ -100,7 +100,7 @@ final class FollowController extends Controller
         if ($current !== null) {
             $this->watches->update((int) $current['id'], ['is_active' => false]);
         }
-        return $this->redirect(ProposalsController::back($request, '/guardats'), 'Ja no vigiles el preu d\'aquesta proposta.');
+        return $this->redirect(ProposalsController::back($request, '/guardats'), t('Ja no vigiles el preu d\'aquesta proposta.'));
     }
 
     /** POST /propostes/{id}/vota (value = 1 | -1; tornar a votar el mateix retira el vot) */
@@ -113,7 +113,7 @@ final class FollowController extends Controller
         }
         $result = $this->votes->toggle((int) $p['id'], (int) Auth::id(), $value);
         return $this->redirect(ProposalsController::back($request, '/guardats'),
-            $result === 0 ? 'S\'ha retirat el vot.' : ($result > 0 ? 'Has votat a favor.' : 'Has votat en contra.'));
+            t($result === 0 ? 'S\'ha retirat el vot.' : ($result > 0 ? 'Has votat a favor.' : 'Has votat en contra.')));
     }
 
     /** POST /propostes/{id}/fet: marca com a feta una proposta guardada que ja ha començat, amb valoració opcional. */
@@ -124,7 +124,7 @@ final class FollowController extends Controller
             $this->notFound();
         }
         $v = Validator::make($request->all(), ['rating' => 'int|min_value:1|max_value:5', 'note' => 'max:500'],
-            ['rating' => 'Valoració', 'note' => 'Nota']);
+            ['rating' => t('Valoració'), 'note' => t('Nota')]);
         if ($v->fails()) {
             return $this->invalid('/guardats#fets', $v->errors(), $request->all());
         }
@@ -142,7 +142,7 @@ final class FollowController extends Controller
                 'starts_on' => (string) $p['starts_on'], 'ends_on' => (string) $p['ends_on'], 'created_by' => Auth::id(),
             ]);
         }
-        return $this->redirect('/guardats#fets', 'S\'ha desat el viatge. Ho tindrem en compte a les properes propostes.');
+        return $this->redirect('/guardats#fets', t('S\'ha desat el viatge. Ho tindrem en compte a les properes propostes.'));
     }
 
     /** POST /viatges-fets/{id}/esborra */
@@ -150,7 +150,7 @@ final class FollowController extends Controller
     {
         $trip = $this->trips->find($this->intParam($request->param('id'))) ?? $this->notFound();
         $this->trips->delete((int) $trip['id']);
-        return $this->redirect('/guardats#fets', 'S\'ha tret dels viatges fets.');
+        return $this->redirect('/guardats#fets', t('S\'ha tret dels viatges fets.'));
     }
 
     /** @return array<string, mixed> Proposta guardada de la família que encara no ha començat */

@@ -2,10 +2,10 @@
 /** @var \App\Core\View $view */
 /** @var array<string, int> $stats */
 /** @var array{ok: bool, version: string, checks: array<string, array{ok: bool, detail: string}>, warnings: list<string>} $health */
-$view->extends('admin.layout', ['title' => 'Administració']);
-$cards = [['families', 'Famílies actives', '/admin/families'], ['users', 'Usuaris actius', '/admin/usuaris'], ['invitations', 'Invitacions pendents', '/admin/invitacions'], ['jobs', 'Feines en cua', '/admin/actualitzacions']];
+$view->extends('admin.layout', ['title' => t('Administració')]);
+$cards = [['families', t('Famílies actives'), '/admin/families'], ['users', t('Usuaris actius'), '/admin/usuaris'], ['invitations', t('Invitacions pendents'), '/admin/invitacions'], ['jobs', t('Feines en cua'), '/admin/actualitzacions']];
 ?>
-<h1 class="text-4xl">Resum del <em>sistema</em></h1>
+<h1 class="text-4xl"><?= th('Resum del :em', ['em' => '<em>' . e(t('sistema')) . '</em>']) ?></h1>
 <ul class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
   <?php foreach ($cards as [$key, $label, $href]): ?>
     <li><a href="<?= e($href) ?>" class="card block p-5 text-ink no-underline hover:bg-surface-alt">
@@ -15,11 +15,11 @@ $cards = [['families', 'Famílies actives', '/admin/families'], ['users', 'Usuar
   <?php endforeach; ?>
 </ul>
 <section class="mt-10" aria-labelledby="salut">
-  <h2 id="salut" class="text-2xl">Estat · versió <?= e($health['version']) ?></h2>
+  <h2 id="salut" class="text-2xl"><?= e(t('Estat · versió :version', ['version' => $health['version']])) ?></h2>
   <ul class="mt-4 grid gap-2 sm:grid-cols-2">
     <?php foreach ($health['checks'] as $name => $check): ?>
       <li class="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
-        <span class="<?= $check['ok'] ? 'text-accent-ink' : 'text-danger' ?>"><?= icon($check['ok'] ? 'check' : 'alert-triangle', 'size-5', $check['ok'] ? 'Correcte' : 'Error') ?></span>
+        <span class="<?= $check['ok'] ? 'text-accent-ink' : 'text-danger' ?>"><?= icon($check['ok'] ? 'check' : 'alert-triangle', 'size-5', $check['ok'] ? t('Correcte') : t('Error')) ?></span>
         <span class="font-semibold"><?= e($name) ?></span>
         <span class="text-sm text-ink-soft"><?= e($check['detail']) ?></span>
       </li>

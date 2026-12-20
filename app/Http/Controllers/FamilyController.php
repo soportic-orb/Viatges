@@ -49,7 +49,7 @@ final class FamilyController extends Controller
             return $t;
         }, (new TravelerRepository())->all());
         return $this->view('family.show', [
-            'title' => 'La meva família',
+            'title' => t('La meva família'),
             'isAdmin' => $ctx->isAdmin(),
             'currentUserId' => (int) Auth::id(),
             'family' => $families->find($ctx->familyId),

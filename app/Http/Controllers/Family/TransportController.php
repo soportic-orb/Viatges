@@ -32,7 +32,7 @@ final class TransportController extends Controller
             return $this->invalid('/familia/transport/nou', $errors, $request->all());
         }
         $this->profiles->insert($data);
-        return $this->redirect('/familia', 'S\'ha afegit el vehicle.');
+        return $this->redirect('/familia', t('S\'ha afegit el vehicle.'));
     }
 
     public function edit(Request $request): Response
@@ -48,7 +48,7 @@ final class TransportController extends Controller
             return $this->invalid('/familia/transport/' . $profile['id'] . '/edita', $errors, $request->all());
         }
         $this->profiles->update((int) $profile['id'], $data);
-        return $this->redirect('/familia', 'S\'han desat els canvis.');
+        return $this->redirect('/familia', t('S\'han desat els canvis.'));
     }
 
     public function destroy(Request $request): Response
@@ -56,7 +56,7 @@ final class TransportController extends Controller
         $profile = $this->findOr404($request);
         $this->profiles->delete((int) $profile['id']);
         AuditLog::record('transport_profile.deleted', 'transport_profile', (int) $profile['id']);
-        return $this->redirect('/familia', 'S\'ha esborrat el vehicle.');
+        return $this->redirect('/familia', t('S\'ha esborrat el vehicle.'));
     }
 
     /** @return array<string, mixed> */
@@ -69,7 +69,7 @@ final class TransportController extends Controller
     private function form(?array $profile): Response
     {
         return $this->view('family.transport-form', [
-            'title' => $profile ? 'Edita el vehicle' : 'Nou vehicle',
+            'title' => $profile ? t('Edita el vehicle') : t('Nou vehicle'),
             'profile' => $profile,
             'kinds' => $this->catalog('transport_kinds'),
             'fuels' => $this->catalog('fuel_types'),
@@ -92,8 +92,8 @@ final class TransportController extends Controller
             $rules['height_m'] = 'numeric|min_value:1.5|max_value:4.5';
         }
         $v = Validator::make($request->all(), $rules, [
-            'kind' => 'Tipus', 'name' => 'Nom', 'consumption_l_100km' => 'Consum', 'fuel_type' => 'Combustible',
-            'max_km_day' => 'Quilòmetres màxims per dia', 'height_m' => 'Alçada',
+            'kind' => t('Tipus'), 'name' => t('Nom'), 'consumption_l_100km' => t('Consum'), 'fuel_type' => t('Combustible'),
+            'max_km_day' => t('Quilòmetres màxims per dia'), 'height_m' => t('Alçada'),
         ]);
         $c = $v->validated();
         return [[

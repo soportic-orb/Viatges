@@ -1,6 +1,6 @@
 <?php /** @var \App\Core\View $view */ /** @var string $subject */ ?>
 <!DOCTYPE html>
-<html lang="ca">
+<html lang="<?= e(\App\Core\Lang::locale()) ?>">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><?= e($subject) ?></title></head>
 <body style="margin:0;background:#F7F8F9;font-family:Arial,Helvetica,sans-serif;color:#26292C;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F7F8F9;padding:24px 12px;">
@@ -11,7 +11,7 @@
           <?= $view->section('content') ?>
         </td></tr>
       </table>
-      <p style="font-size:12px;color:#5B6066;margin-top:16px;">Has rebut aquest correu perquè algú ha fet servir aquesta adreça a Viatges. Si no esperaves aquest missatge, pots ignorar-lo.</p>
+      <p style="font-size:12px;color:#5B6066;margin-top:16px;"><?= e(t('Has rebut aquest correu perquè algú ha fet servir aquesta adreça a Viatges. Si no esperaves aquest missatge, pots ignorar-lo.')) ?></p>
     </td></tr>
   </table>
 </body>

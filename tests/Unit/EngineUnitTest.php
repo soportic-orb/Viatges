@@ -69,8 +69,9 @@ final class EngineUnitTest extends TestCase
     {
         $v = new JsonSchemaValidator();
         $schema = ComposeService::schemaFor(['a1'], ['h1'], 1);
-        $plan = ['why' => 'x', 'days' => [['day_number' => 1, 'title' => 't', 'summary' => 's', 'activity_ids' => ['a2'], 'pace' => 'calm']],
-            'lodging' => ['lodging_id' => 'h9', 'reason' => 'r'], 'tips' => []];
+        $plan = ['why' => 'x', 'why_es' => 'x', 'days' => [['day_number' => 1, 'title' => 't', 'title_es' => 't', 'summary' => 's', 'summary_es' => 's',
+            'activity_ids' => ['a2'], 'pace' => 'calm']],
+            'lodging' => ['lodging_id' => 'h9', 'reason' => 'r', 'reason_es' => 'r'], 'tips' => [], 'tips_es' => []];
         $errors = $v->validate($plan, $schema);
         $this->assertCount(2, $errors);
         $this->assertNotSame([], $v->validate(['days' => [$plan['days'][0], $plan['days'][0]]] + $plan, $schema), 'un sol dia');

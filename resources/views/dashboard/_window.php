@@ -17,18 +17,18 @@ $headingId = 'finestra-' . (int) $w['id'];
 <section class="mt-8" aria-labelledby="<?= e($headingId) ?>">
   <div class="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
     <div>
-      <p class="kicker"><?= $w['kind'] === 'trip' ? 'Viatge' : 'Escapada' ?><?= $nights > 0 ? ' · ' . $nights . ($nights === 1 ? ' nit' : ' nits') : '' ?></p>
+      <p class="kicker"><?= e(t($w['kind'] === 'trip' ? 'Viatge' : 'Escapada')) ?><?= $nights > 0 ? ' · ' . e(tn(':n nit', ':n nits', $nights)) : '' ?></p>
       <h3 id="<?= e($headingId) ?>" class="mt-1 font-display text-xl font-semibold">
         <?= e(format_date((string) $w['starts_on'])) ?><?php if ($w['starts_on'] !== $w['ends_on']): ?> – <?= e(format_date((string) $w['ends_on'])) ?><?php endif; ?>
       </h3>
       <?php if (!empty($w['note'])): ?><p class="text-sm text-ink-soft"><?= e($w['note']) ?></p><?php endif; ?>
     </div>
     <?php if ($g['running']): ?>
-      <a href="/propostes/execucions/<?= e($g['run']['id']) ?>" class="btn-ghost text-sm"><?= icon('clock', 'size-4') ?>Preparant propostes…</a>
+      <a href="/propostes/execucions/<?= e($g['run']['id']) ?>" class="btn-ghost text-sm"><?= icon('clock', 'size-4') ?><?= e(t('Preparant propostes…')) ?></a>
     <?php elseif ($g['cards'] !== [] || $g['run'] !== null): ?>
       <form method="post" action="/calendari/<?= e($w['id']) ?>/propostes">
         <?= csrf_field() ?>
-        <button type="submit" class="btn-ghost text-sm"><?= icon('refresh', 'size-4') ?>Genera'n de noves<span class="sr-only"> per al <?= e(format_date((string) $w['starts_on'], false)) ?></span></button>
+        <button type="submit" class="btn-ghost text-sm"><?= icon('refresh', 'size-4') ?><?= e(t('Genera\'n de noves')) ?><span class="sr-only"> <?= e(t('per al :date', ['date' => format_date((string) $w['starts_on'], false)])) ?></span></button>
       </form>
     <?php endif; ?>
   </div>
@@ -40,18 +40,18 @@ $headingId = 'finestra-' . (int) $w['id'];
       <?php endforeach; ?>
     </div>
     <?php if ($limit !== null && count($g['cards']) > $limit): ?>
-      <p class="mt-3"><a href="/escapades">Veure les <?= count($g['cards']) ?> propostes d'aquest cap de setmana</a></p>
+      <p class="mt-3"><a href="/escapades"><?= e(t('Veure les :n propostes d\'aquest cap de setmana', ['n' => count($g['cards'])])) ?></a></p>
     <?php endif; ?>
   <?php elseif ($g['running']): ?>
-    <p class="mt-3 text-ink-soft">Estem buscant propostes per a aquestes dates.</p>
+    <p class="mt-3 text-ink-soft"><?= e(t('Estem buscant propostes per a aquestes dates.')) ?></p>
   <?php elseif ($g['run'] !== null && $g['run']['status'] === 'failed'): ?>
-    <p class="mt-3 text-ink-soft"><?= e($g['run']['error'] ?? 'No s\'han pogut preparar les propostes.') ?></p>
+    <p class="mt-3 text-ink-soft"><?= e(($g['run']['error'] ?? '') !== '' ? \App\Services\Engine\ProposalPresenter::runText((string) $g['run']['error']) : t('No s\'han pogut preparar les propostes.')) ?></p>
   <?php else: ?>
     <div class="panel mt-4 flex flex-wrap items-center justify-between gap-3">
-      <p class="text-ink-soft"><?= $g['run'] !== null ? 'No hi ha propostes vigents per a aquestes dates.' : 'Encara no hi ha propostes per a aquestes dates.' ?></p>
+      <p class="text-ink-soft"><?= e($g['run'] !== null ? t('No hi ha propostes vigents per a aquestes dates.') : t('Encara no hi ha propostes per a aquestes dates.')) ?></p>
       <form method="post" action="/calendari/<?= e($w['id']) ?>/propostes">
         <?= csrf_field() ?>
-        <button type="submit" class="btn-primary"><?= icon('search', 'size-4') ?>Genera propostes<span class="sr-only"> per al <?= e(format_date((string) $w['starts_on'], false)) ?></span></button>
+        <button type="submit" class="btn-primary"><?= icon('search', 'size-4') ?><?= e(t('Genera propostes')) ?><span class="sr-only"> <?= e(t('per al :date', ['date' => format_date((string) $w['starts_on'], false)])) ?></span></button>
       </form>
     </div>
   <?php endif; ?>

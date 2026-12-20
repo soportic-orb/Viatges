@@ -12,13 +12,13 @@ $saved = $p['status'] === 'saved';
     <?= csrf_field() ?>
     <input type="hidden" name="back" value="<?= e($back) ?>">
     <button type="submit" class="btn-ghost w-11 px-0<?= $saved ? ' border-accent-btn text-accent-ink' : '' ?>" aria-pressed="<?= $saved ? 'true' : 'false' ?>"
-      aria-label="<?= e(($saved ? 'Treu de les guardades: ' : 'Guarda: ') . $p['name']) ?>"><?= icon($saved ? 'bookmark-filled' : 'bookmark', 'size-5') ?></button>
+      aria-label="<?= e(t($saved ? 'Treu de les guardades: :name' : 'Guarda: :name', ['name' => $p['name']])) ?>"><?= icon($saved ? 'bookmark-filled' : 'bookmark', 'size-5') ?></button>
   </form>
   <?php if (!$saved): ?>
     <form method="post" action="/propostes/<?= e($p['id']) ?>/descarta">
       <?= csrf_field() ?>
       <input type="hidden" name="back" value="<?= e($back) ?>">
-      <button type="submit" class="btn-ghost w-11 px-0" aria-label="<?= e('Descarta: ' . $p['name']) ?>"><?= icon('x', 'size-5') ?></button>
+      <button type="submit" class="btn-ghost w-11 px-0" aria-label="<?= e(t('Descarta: :name', ['name' => $p['name']])) ?>"><?= icon('x', 'size-5') ?></button>
     </form>
   <?php endif; ?>
 </div>

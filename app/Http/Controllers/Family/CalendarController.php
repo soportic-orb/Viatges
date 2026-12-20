@@ -42,7 +42,7 @@ final class CalendarController extends Controller
             ? $this->windows->between($today->modify('-2 years')->format('Y-m-d'), $today->modify('-1 day')->format('Y-m-d'))
             : $this->windows->between($from, '9999-12-31');
         return $this->view('calendar.index', [
-            'title' => 'Calendari',
+            'title' => t('Calendari'),
             'past' => $past,
             'windows' => $windows,
             'holidays' => $this->holidayMap($from, $to),
@@ -65,14 +65,14 @@ final class CalendarController extends Controller
         }
         $data['created_by'] = Auth::id();
         $this->windows->insert($data);
-        return $this->redirect('/calendari', 'S\'ha afegit la finestra al calendari.');
+        return $this->redirect('/calendari', t('S\'ha afegit la finestra al calendari.'));
     }
 
     /** GET /calendari/{id}/edita */
     public function edit(Request $request): Response
     {
         return $this->view('calendar.edit', [
-            'title' => 'Edita la finestra',
+            'title' => t('Edita la finestra'),
             'window' => $this->findOr404($request),
             'kinds' => $this->catalog('window_kinds'),
             'tripTypes' => $this->catalog('trip_types'),
@@ -90,7 +90,7 @@ final class CalendarController extends Controller
             return $this->invalid("/calendari/{$id}/edita", $errors, $request->all());
         }
         $this->windows->update($id, $data);
-        return $this->redirect('/calendari', 'S\'han desat els canvis.');
+        return $this->redirect('/calendari', t('S\'han desat els canvis.'));
     }
 
     /** POST /calendari/{id}/esborra */
@@ -98,24 +98,24 @@ final class CalendarController extends Controller
     {
         $window = $this->findOr404($request);
         $this->windows->delete((int) $window['id']);
-        return $this->redirect('/calendari', 'S\'ha esborrat la finestra.');
+        return $this->redirect('/calendari', t('S\'ha esborrat la finestra.'));
     }
 
     /** POST /calendari/caps-de-setmana: crea una finestra d'escapada per a cada cap de setmana lliure del període. */
     public function weekends(Request $request): Response
     {
-        $v = Validator::make($request->all(), ['from' => 'required|date', 'to' => 'required|date'], ['from' => 'Des de', 'to' => 'Fins a']);
+        $v = Validator::make($request->all(), ['from' => 'required|date', 'to' => 'required|date'], ['from' => t('Des de'), 'to' => t('Fins a')]);
         $errors = $v->errors();
         if ($errors === []) {
             $from = new DateTimeImmutable((string) $v->validated()['from']);
             $to = new DateTimeImmutable((string) $v->validated()['to']);
             $today = new DateTimeImmutable('today');
             if ($from < $today) {
-                $errors['from'] = 'El període ha de començar avui o més endavant.';
+                $errors['from'] = t('El període ha de començar avui o més endavant.');
             } elseif ($to < $from) {
-                $errors['to'] = 'La data final ha de ser posterior a la inicial.';
+                $errors['to'] = t('La data final ha de ser posterior a la inicial.');
             } elseif ($from->diff($to)->days > self::MAX_WEEKEND_RANGE_DAYS) {
-                $errors['to'] = 'El període pot ser com a màxim d\'un any.';
+                $errors['to'] = t('El període pot ser com a màxim d\'un any.');
             }
         }
         if ($errors !== []) {
@@ -132,32 +132,31 @@ final class CalendarController extends Controller
                     'starts_on' => $w['starts_on'],
                     'ends_on' => $w['ends_on'],
                     'kind' => 'getaway',
-                    'note' => $w['holidays'] === [] ? 'Cap de setmana' : 'Cap de setmana llarg (' . implode(', ', $w['holidays']) . ')',
+                    'note' => $w['holidays'] === [] ? t('Cap de setmana') : t('Cap de setmana llarg (:holidays)', ['holidays' => implode(', ', $w['holidays'])]),
                     'created_by' => $userId,
                 ]);
             }
         });
         $n = count($weekends);
         return $this->redirect('/calendari', match ($n) {
-            0 => 'No hi havia cap cap de setmana lliure en aquest període.',
-            1 => 'S\'ha marcat 1 cap de setmana lliure.',
-            default => "S'han marcat {$n} caps de setmana lliures.",
+            0 => t('No hi havia cap cap de setmana lliure en aquest període.'),
+            default => tn('S\'ha marcat :n cap de setmana lliure.', 'S\'han marcat :n caps de setmana lliures.', $n),
         });
     }
 
     /** POST /calendari/festius: festiu local de la família. */
     public function storeHoliday(Request $request): Response
     {
-        $v = Validator::make($request->all(), ['date' => 'required|date', 'name' => 'required|max:120'], ['date' => 'Data', 'name' => 'Nom del festiu']);
+        $v = Validator::make($request->all(), ['date' => 'required|date', 'name' => 'required|max:120'], ['date' => t('Data'), 'name' => t('Nom del festiu')]);
         $errors = $v->errors();
         if ($errors === [] && $this->localHolidays->findBy(['date' => $v->validated()['date']]) !== []) {
-            $errors['date'] = 'Ja hi ha un festiu local en aquesta data.';
+            $errors['date'] = t('Ja hi ha un festiu local en aquesta data.');
         }
         if ($errors !== []) {
             return $this->invalid('/calendari#festius', $errors, $request->all());
         }
         $this->localHolidays->insert($v->validated());
-        return $this->redirect('/calendari#festius', 'S\'ha afegit el festiu local.');
+        return $this->redirect('/calendari#festius', t('S\'ha afegit el festiu local.'));
     }
 
     /** POST /calendari/festius/{id}/esborra */
@@ -165,7 +164,7 @@ final class CalendarController extends Controller
     {
         $holiday = $this->localHolidays->find($this->intParam($request->param('id'))) ?? $this->notFound();
         $this->localHolidays->delete((int) $holiday['id']);
-        return $this->redirect('/calendari#festius', 'S\'ha esborrat el festiu local.');
+        return $this->redirect('/calendari#festius', t('S\'ha esborrat el festiu local.'));
     }
 
     /** @return array<string, mixed> */
@@ -201,20 +200,20 @@ final class CalendarController extends Controller
             'kind' => 'required|in:' . implode(',', array_keys($this->catalog('window_kinds'))),
             'trip_type' => 'in:' . implode(',', array_keys($this->catalog('trip_types'))),
             'note' => 'max:255',
-        ], ['starts_on' => 'Primer dia', 'ends_on' => 'Últim dia', 'kind' => 'Tipus', 'trip_type' => 'Tipus de viatge', 'note' => 'Nota']);
+        ], ['starts_on' => t('Primer dia'), 'ends_on' => t('Últim dia'), 'kind' => t('Tipus'), 'trip_type' => t('Tipus de viatge'), 'note' => t('Nota')]);
         $errors = $v->errors();
         $c = $v->validated();
         if (!isset($errors['starts_on']) && !isset($errors['ends_on'])) {
             $start = new DateTimeImmutable((string) $c['starts_on']);
             $end = new DateTimeImmutable((string) $c['ends_on']);
             if ($end < $start) {
-                $errors['ends_on'] = 'L\'últim dia no pot ser anterior al primer.';
+                $errors['ends_on'] = t('L\'últim dia no pot ser anterior al primer.');
             } elseif ($end < new DateTimeImmutable('today')) {
-                $errors['ends_on'] = 'La finestra no pot ser del tot en el passat.';
+                $errors['ends_on'] = t('La finestra no pot ser del tot en el passat.');
             } elseif ($start->diff($end)->days + 1 > self::MAX_WINDOW_DAYS) {
-                $errors['ends_on'] = 'Una finestra pot durar com a màxim ' . self::MAX_WINDOW_DAYS . ' dies.';
+                $errors['ends_on'] = t('Una finestra pot durar com a màxim :n dies.', ['n' => self::MAX_WINDOW_DAYS]);
             } elseif ($this->windows->overlaps((string) $c['starts_on'], (string) $c['ends_on'], $id)) {
-                $errors['starts_on'] = 'Aquestes dates se solapen amb una altra finestra del calendari.';
+                $errors['starts_on'] = t('Aquestes dates se solapen amb una altra finestra del calendari.');
             }
         }
         return [[

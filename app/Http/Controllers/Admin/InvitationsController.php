@@ -21,7 +21,7 @@ final class InvitationsController extends Controller
     public function index(Request $request): Response
     {
         return $this->view('admin.invitations.index', [
-            'title' => 'Invitacions',
+            'title' => t('Invitacions'),
             'invitations' => (new InvitationRepository())->recent(),
             'families' => (new FamilyRepository())->allActive(),
             'preselect' => (string) $request->query('familia', ''),
@@ -35,23 +35,23 @@ final class InvitationsController extends Controller
             'family_id' => 'int',
             'role' => 'in:family_admin,member',
             'is_superadmin' => 'bool',
-        ], ['email' => 'Correu', 'family_id' => 'Família', 'role' => 'Rol']);
+        ], ['email' => t('Correu'), 'family_id' => t('Família'), 'role' => t('Rol')]);
         $errors = $v->errors();
         $data = $v->validated();
         $familyId = isset($data['family_id']) && $data['family_id'] !== null ? (int) $data['family_id'] : null;
         if (!$v->fails() && $familyId === null && !$data['is_superadmin']) {
-            $errors['family_id'] = 'Tria una família o marca «Superadmin».';
+            $errors['family_id'] = t('Tria una família o marca «Superadmin».');
         }
         if (!$v->fails() && $familyId !== null && (new FamilyRepository())->find($familyId) === null) {
-            $errors['family_id'] = 'La família no existeix.';
+            $errors['family_id'] = t('La família no existeix.');
         }
         if ($errors !== []) {
             return $this->invalid('/admin/invitacions', $errors, $request->all());
         }
         $result = (new InvitationService())->invite((string) $data['email'], $familyId, $data['role'] ?? 'member', (bool) $data['is_superadmin'], Auth::id());
         return $this->redirect('/admin/invitacions', $result['type'] === 'added'
-            ? 'Aquest correu ja tenia compte: s\'ha afegit directament i se l\'ha avisat per correu.'
-            : 'Invitació enviada. L\'enllaç caduca en 72 hores.');
+            ? t('Aquest correu ja tenia compte: s\'ha afegit directament i se l\'ha avisat per correu.')
+            : t('Invitació enviada. L\'enllaç caduca en 72 hores.'));
     }
 
     public function resend(Request $request): Response
@@ -61,12 +61,12 @@ final class InvitationsController extends Controller
         } catch (\InvalidArgumentException $e) {
             return $this->redirect('/admin/invitacions', $e->getMessage());
         }
-        return $this->redirect('/admin/invitacions', 'Invitació reenviada amb un enllaç nou.');
+        return $this->redirect('/admin/invitacions', t('Invitació reenviada amb un enllaç nou.'));
     }
 
     public function revoke(Request $request): Response
     {
         (new InvitationService())->revoke($this->intParam($request->param('id')));
-        return $this->redirect('/admin/invitacions', 'Invitació revocada.');
+        return $this->redirect('/admin/invitacions', t('Invitació revocada.'));
     }
 }

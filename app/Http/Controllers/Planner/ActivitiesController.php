@@ -57,7 +57,7 @@ final class ActivitiesController extends Controller
             $ok = (new ActivityCatalog())->ingest($zone['lat'], $zone['lon'], new CallContext(FamilyContext::require()->familyId));
             $nearby = $this->activities->near($zone['lat'], $zone['lon'], $radius, 200);
             if (!$ok) {
-                $notice = 'Ara mateix no s\'han pogut consultar les activitats d\'aquesta zona. Torna-ho a provar més tard.';
+                $notice = t('Ara mateix no s\'han pogut consultar les activitats d\'aquesta zona. Torna-ho a provar més tard.');
             }
         }
 
@@ -103,7 +103,7 @@ final class ActivitiesController extends Controller
             <=> [$x['own'] || $x['is_favorite'], (float) $y['distance_m']]);
 
         return $this->view('activities.index', [
-            'title' => 'Activitats',
+            'title' => t('Activitats'),
             'zones' => $zones,
             'zone' => $zone,
             'filters' => $filters,
@@ -129,7 +129,7 @@ final class ActivitiesController extends Controller
         $activity = $this->catalogActivity($request);
         $current = $this->custom->flags()[(int) $activity['id']]['is_favorite'] ?? false;
         $this->custom->setFlag((int) $activity['id'], 'is_favorite', !$current, Auth::id());
-        return $this->redirect($this->back($request), $current ? 'S\'ha tret de preferides.' : 'S\'ha marcat com a preferida.');
+        return $this->redirect($this->back($request), $current ? t('S\'ha tret de preferides.') : t('S\'ha marcat com a preferida.'));
     }
 
     /** POST /activitats/{id}/amaga */
@@ -137,7 +137,7 @@ final class ActivitiesController extends Controller
     {
         $activity = $this->catalogActivity($request);
         $this->custom->setFlag((int) $activity['id'], 'is_hidden', true, Auth::id());
-        return $this->redirect($this->back($request), 'S\'ha amagat l\'activitat. No sortirà a les propostes.');
+        return $this->redirect($this->back($request), t('S\'ha amagat l\'activitat. No sortirà a les propostes.'));
     }
 
     /** POST /activitats/{id}/mostra */
@@ -145,7 +145,7 @@ final class ActivitiesController extends Controller
     {
         $activity = $this->catalogActivity($request);
         $this->custom->setFlag((int) $activity['id'], 'is_hidden', false, Auth::id());
-        return $this->redirect($this->back($request), 'Tornarà a sortir a les propostes.');
+        return $this->redirect($this->back($request), t('Tornarà a sortir a les propostes.'));
     }
 
     /** POST /activitats (activitat pròpia lligada a una zona) */
@@ -162,17 +162,17 @@ final class ActivitiesController extends Controller
             'url' => 'max:500',
             'note' => 'max:255',
         ], [
-            'zone' => 'Zona', 'name' => 'Nom', 'kind' => 'Tipus', 'min_age' => 'Edat mínima',
-            'max_age' => 'Edat màxima', 'url' => 'Enllaç', 'note' => 'Nota',
+            'zone' => t('Zona'), 'name' => t('Nom'), 'kind' => t('Tipus'), 'min_age' => t('Edat mínima'),
+            'max_age' => t('Edat màxima'), 'url' => t('Enllaç'), 'note' => t('Nota'),
         ]);
         $errors = $v->errors();
         $data = $v->validated();
         if (!isset($errors['url']) && ($data['url'] ?? null) !== null && !preg_match('#^https?://[^\s]+$#i', (string) $data['url'])) {
-            $errors['url'] = 'L\'enllaç ha de començar per http:// o https://.';
+            $errors['url'] = t('L\'enllaç ha de començar per http:// o https://.');
         }
         if (!isset($errors['min_age'], $errors['max_age']) && $data['min_age'] !== null && $data['max_age'] !== null
             && (int) $data['min_age'] > (int) $data['max_age']) {
-            $errors['max_age'] = 'L\'edat màxima no pot ser inferior a la mínima.';
+            $errors['max_age'] = t('L\'edat màxima no pot ser inferior a la mínima.');
         }
         if ($errors !== []) {
             return $this->invalid($back . '#nova-activitat', $errors, $request->all());
@@ -191,7 +191,7 @@ final class ActivitiesController extends Controller
             'note' => $data['note'],
             'created_by' => Auth::id(),
         ]);
-        return $this->redirect($back, 'S\'ha afegit l\'activitat.');
+        return $this->redirect($back, t('S\'ha afegit l\'activitat.'));
     }
 
     /** POST /activitats/propies/{id}/esborra */
@@ -199,7 +199,7 @@ final class ActivitiesController extends Controller
     {
         $own = $this->custom->findOwn($this->intParam($request->param('id'))) ?? $this->notFound();
         $this->custom->delete((int) $own['id']);
-        return $this->redirect($this->back($request), 'S\'ha esborrat l\'activitat.');
+        return $this->redirect($this->back($request), t('S\'ha esborrat l\'activitat.'));
     }
 
     /**
@@ -214,7 +214,8 @@ final class ActivitiesController extends Controller
         $place = trim((string) ($prefs['origin_place'] ?? ''));
         $zones = ['origen' => [
             'key' => 'origen',
-            'label' => 'Prop de casa' . ($place !== '' ? " ({$place})" : ($hasOrigin ? '' : ' (Barcelona)')),
+            'label' => $place !== '' ? t('Prop de casa (:place)', ['place' => $place])
+                : ($hasOrigin ? t('Prop de casa') : t('Prop de casa (:place)', ['place' => 'Barcelona'])),
             'lat' => $hasOrigin ? (float) $prefs['origin_lat'] : self::DEFAULT_ORIGIN[0],
             'lon' => $hasOrigin ? (float) $prefs['origin_lon'] : self::DEFAULT_ORIGIN[1],
         ]];

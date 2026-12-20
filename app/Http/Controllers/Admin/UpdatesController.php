@@ -34,7 +34,7 @@ final class UpdatesController extends Controller
             $gitError = $e->getMessage();
         }
         return $this->view('admin.updates.index', [
-            'title' => 'Actualitzacions',
+            'title' => t('Actualitzacions'),
             'version' => Version::current(),
             'current' => $current,
             'tags' => $tags,
@@ -49,18 +49,18 @@ final class UpdatesController extends Controller
         $ref = (string) $request->input('ref', '');
         $back = '/admin/actualitzacions';
         if (!preg_match('/^v\d+\.\d+\.\d+$/', $ref)) {
-            return $this->invalid($back, ['ref' => 'Tria una versió.']);
+            return $this->invalid($back, ['ref' => t('Tria una versió.')]);
         }
         $user = Auth::user();
         if (!password_verify((string) $request->input('password'), (string) ($user['password_hash'] ?? ''))) {
-            return $this->invalid($back, ['password' => 'La contrasenya no és correcta.'], ['ref' => $ref]);
+            return $this->invalid($back, ['password' => t('La contrasenya no és correcta.')], ['ref' => $ref]);
         }
         if (Db::first("SELECT id FROM jobs WHERE type = 'ota.update' AND status IN ('pending', 'running')") !== null) {
-            return $this->redirect($back, 'Ja hi ha una actualització en cua o en curs.');
+            return $this->redirect($back, t('Ja hi ha una actualització en cua o en curs.'));
         }
         $jobId = Queue::push('ota.update', ['ref' => $ref, 'user_id' => Auth::id()], null, 1, 0, 100);
         AuditLog::record('ota.requested', 'job', $jobId, ['ref' => $ref]);
-        return $this->redirect($back, "Actualització a {$ref} programada. Començarà en menys d'un minut (cron del worker).");
+        return $this->redirect($back, t('Actualització a :ref programada. Començarà en menys d\'un minut (cron del worker).', ['ref' => $ref]));
     }
 
     private function updater(): Updater

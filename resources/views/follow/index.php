@@ -4,7 +4,7 @@
 /** @var list<array{id: int, name: string, dates: string}> $toRate */
 /** @var list<array<string, mixed>> $trips */
 /** @var int $defaultThreshold */
-$view->extends('layouts.app', ['title' => 'Guardats']);
+$view->extends('layouts.app', ['title' => t('Guardats')]);
 $thresholds = [5 => '5 %', 10 => '10 %', 15 => '15 %', 20 => '20 %', 25 => '25 %', 30 => '30 %'];
 $stars = static function (?int $n): string {
     $out = '';
@@ -14,16 +14,16 @@ $stars = static function (?int $n): string {
     return $out;
 };
 ?>
-<p class="kicker">Seguiment</p>
-<h1 class="mt-2 text-4xl">Guardats</h1>
-<p class="mt-2 max-w-2xl text-ink-soft">Les propostes que us agraden. Voteu-les per decidir en família i vigileu-ne el preu: cada matí el tornem a consultar i us avisem per correu si baixa.</p>
+<p class="kicker"><?= e(t('Seguiment')) ?></p>
+<h1 class="mt-2 text-4xl"><?= e(t('Guardats')) ?></h1>
+<p class="mt-2 max-w-2xl text-ink-soft"><?= e(t('Les propostes que us agraden. Voteu-les per decidir en família i vigileu-ne el preu: cada matí el tornem a consultar i us avisem per correu si baixa.')) ?></p>
 
 <section class="mt-8" aria-labelledby="propostes-guardades">
-  <h2 id="propostes-guardades" class="section-title">Propostes guardades</h2>
+  <h2 id="propostes-guardades" class="section-title"><?= e(t('Propostes guardades')) ?></h2>
   <?php if ($saved === []): ?>
     <div class="panel mt-4">
-      <p>Encara no heu guardat cap proposta per a les properes dates.</p>
-      <a href="/" class="btn-primary mt-4"><?= icon('bookmark', 'size-4') ?>Mira les propostes del tauler</a>
+      <p><?= e(t('Encara no heu guardat cap proposta per a les properes dates.')) ?></p>
+      <a href="/" class="btn-primary mt-4"><?= icon('bookmark', 'size-4') ?><?= e(t('Mira les propostes del tauler')) ?></a>
     </div>
   <?php endif; ?>
   <ul class="mt-4 grid gap-5">
@@ -46,13 +46,13 @@ $stars = static function (?int $n): string {
               <p class="text-sm text-ink-soft"><?= e($c['dates']) ?></p>
             </div>
             <div class="text-right">
-              <p class="text-xs text-ink-soft"><?= $c['is_estimate'] ? 'Total estimat' : 'Total' ?></p>
+              <p class="text-xs text-ink-soft"><?= e(t($c['is_estimate'] ? 'Total estimat' : 'Total')) ?></p>
               <p class="font-display text-2xl font-semibold"><?= e(format_eur($c['total_cents'])) ?></p>
               <?php if ($c['delta_cents'] !== 0): ?>
                 <p class="inline-flex items-center gap-1 text-sm font-semibold <?= $deltaDown ? 'text-accent-ink' : 'text-ink-soft' ?>">
                   <?= icon($deltaDown ? 'arrow-down-right' : 'arrow-up-right', 'size-4') ?>
                   <?= e(($deltaDown ? '−' : '+') . format_eur(abs($c['delta_cents']))) ?>
-                  <span class="sr-only"><?= $deltaDown ? 'menys que a la consulta anterior' : 'més que a la consulta anterior' ?></span>
+                  <span class="sr-only"><?= e(t($deltaDown ? 'menys que a la consulta anterior' : 'més que a la consulta anterior')) ?></span>
                 </p>
               <?php endif; ?>
             </div>
@@ -61,15 +61,15 @@ $stars = static function (?int $n): string {
           <div class="grid gap-4 lg:grid-cols-2">
             <!-- Vots de la família -->
             <div>
-              <p class="text-sm font-semibold">Què en pensa la família?</p>
+              <p class="text-sm font-semibold"><?= e(t('Què en pensa la família?')) ?></p>
               <div class="mt-2 flex flex-wrap gap-2">
-                <?php foreach ([1 => ['thumb-up', 'A favor', $s['votes']['up']], -1 => ['thumb-down', 'En contra', $s['votes']['down']]] as $value => [$ic, $label, $count]): ?>
+                <?php foreach ([1 => ['thumb-up', t('A favor'), $s['votes']['up']], -1 => ['thumb-down', t('En contra'), $s['votes']['down']]] as $value => [$ic, $label, $count]): ?>
                   <form method="post" action="/propostes/<?= e($id) ?>/vota">
                     <?= csrf_field() ?>
                     <input type="hidden" name="value" value="<?= e($value) ?>">
                     <input type="hidden" name="back" value="/guardats">
                     <button type="submit" class="chip" aria-pressed="<?= $s['votes']['mine'] === $value ? 'true' : 'false' ?>">
-                      <?= icon($ic, 'size-4') ?><?= e($label) ?> <span class="font-bold"><?= e($count) ?></span><span class="sr-only"> vots per a <?= e($c['name']) ?></span>
+                      <?= icon($ic, 'size-4') ?><?= e($label) ?> <span class="font-bold"><?= e($count) ?></span><span class="sr-only"> <?= e(tn('vot per a :name', 'vots per a :name', (int) $count, ['name' => $c['name']])) ?></span>
                     </button>
                   </form>
                 <?php endforeach; ?>
@@ -78,7 +78,7 @@ $stars = static function (?int $n): string {
 
             <!-- Historial de preus -->
             <div>
-              <p class="text-sm font-semibold">Historial del preu</p>
+              <p class="text-sm font-semibold"><?= e(t('Historial del preu')) ?></p>
               <?php if (count($prices) >= 2):
                 $min = min($prices);
                 $max = max($prices);
@@ -93,11 +93,11 @@ $stars = static function (?int $n): string {
                 <svg viewBox="0 0 200 40" class="mt-2 h-10 w-full max-w-xs text-accent-ink" aria-hidden="true" focusable="false" preserveAspectRatio="none">
                   <polyline points="<?= e(implode(' ', $points)) ?>" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
                 </svg>
-                <p class="text-sm text-ink-soft"><?= e($n) ?> consultes · mínim <?= e(format_eur($min)) ?> · màxim <?= e(format_eur($max)) ?> · ara <?= e(format_eur((int) end($prices))) ?></p>
+                <p class="text-sm text-ink-soft"><?= e(t(':n consultes · mínim :min · màxim :max · ara :now', ['n' => $n, 'min' => format_eur($min), 'max' => format_eur($max), 'now' => format_eur((int) end($prices))])) ?></p>
               <?php elseif ($watching): ?>
-                <p class="mt-2 text-sm text-ink-soft">Encara no hi ha historial: el preu es consulta cada dia al matí.</p>
+                <p class="mt-2 text-sm text-ink-soft"><?= e(t('Encara no hi ha historial: el preu es consulta cada dia al matí.')) ?></p>
               <?php else: ?>
-                <p class="mt-2 text-sm text-ink-soft">Activa la vigilància per anar guardant l'historial del preu.</p>
+                <p class="mt-2 text-sm text-ink-soft"><?= e(t('Activa la vigilància per anar guardant l\'historial del preu.')) ?></p>
               <?php endif; ?>
             </div>
           </div>
@@ -108,7 +108,7 @@ $stars = static function (?int $n): string {
               <?= csrf_field() ?>
               <input type="hidden" name="back" value="/guardats">
               <div>
-                <label class="field-label" for="llindar-<?= e($id) ?>">Avisa'm si baixa com a mínim</label>
+                <label class="field-label" for="llindar-<?= e($id) ?>"><?= e(t('Avisa\'m si baixa com a mínim')) ?></label>
                 <select class="field-select" id="llindar-<?= e($id) ?>" name="threshold_pct">
                   <?php $currentThreshold = $w !== null ? (int) $w['threshold_pct'] : $defaultThreshold; ?>
                   <?php foreach ($thresholds as $v => $label): ?>
@@ -118,17 +118,17 @@ $stars = static function (?int $n): string {
                 </select>
               </div>
               <button type="submit" class="<?= $watching ? 'btn-ghost' : 'btn-primary' ?>">
-                <?= icon('bell', 'size-4') ?><?= $watching ? 'Desa el llindar' : 'Vigila el preu' ?><span class="sr-only"> de <?= e($c['name']) ?></span>
+                <?= icon('bell', 'size-4') ?><?= e(t($watching ? 'Desa el llindar' : 'Vigila el preu')) ?><span class="sr-only"> <?= e(t('de :name', ['name' => $c['name']])) ?></span>
               </button>
             </form>
             <?php if ($watching): ?>
               <form method="post" action="/propostes/<?= e($id) ?>/deixa-de-vigilar">
                 <?= csrf_field() ?>
                 <input type="hidden" name="back" value="/guardats">
-                <button type="submit" class="btn-ghost"><?= icon('bell-off', 'size-4') ?>Deixa de vigilar<span class="sr-only"> <?= e($c['name']) ?></span></button>
+                <button type="submit" class="btn-ghost"><?= icon('bell-off', 'size-4') ?><?= e(t('Deixa de vigilar')) ?><span class="sr-only"> <?= e($c['name']) ?></span></button>
               </form>
-              <p class="w-full text-sm text-ink-soft">Vigiles aquesta proposta des de <?= e(format_eur((int) $w['baseline_cents'])) ?>.
-                <?php if ($w['last_checked_at'] !== null): ?>Última consulta: <?= e(format_datetime((string) $w['last_checked_at'])) ?>.<?php endif; ?></p>
+              <p class="w-full text-sm text-ink-soft"><?= e(t('Vigiles aquesta proposta des de :price.', ['price' => format_eur((int) $w['baseline_cents'])])) ?>
+                <?php if ($w['last_checked_at'] !== null): ?><?= e(t('Última consulta: :date.', ['date' => format_datetime((string) $w['last_checked_at'])])) ?><?php endif; ?></p>
             <?php endif; ?>
           </div>
         </div>
@@ -139,8 +139,8 @@ $stars = static function (?int $n): string {
 
 <?php if ($toRate !== []): ?>
 <section class="mt-12" aria-labelledby="per-valorar">
-  <h2 id="per-valorar" class="section-title">Heu fet aquests viatges?</h2>
-  <p class="mt-1 text-ink-soft">Marqueu-los com a fets i valoreu-los: les properes propostes en tindran en compte els gustos.</p>
+  <h2 id="per-valorar" class="section-title"><?= e(t('Heu fet aquests viatges?')) ?></h2>
+  <p class="mt-1 text-ink-soft"><?= e(t('Marqueu-los com a fets i valoreu-los: les properes propostes en tindran en compte els gustos.')) ?></p>
   <ul class="mt-4 grid gap-4 md:grid-cols-2">
     <?php foreach ($toRate as $t): ?>
       <li class="panel">
@@ -149,21 +149,21 @@ $stars = static function (?int $n): string {
         <form method="post" action="/propostes/<?= e($t['id']) ?>/fet" class="mt-3 grid gap-3">
           <?= csrf_field() ?>
           <fieldset class="fieldset">
-            <legend class="field-label">Valoració (opcional)</legend>
+            <legend class="field-label"><?= e(t('Valoració (opcional)')) ?></legend>
             <div class="flex flex-wrap gap-2">
               <?php for ($i = 1; $i <= 5; $i++): ?>
                 <label class="chip cursor-pointer">
                   <input type="radio" name="rating" value="<?= e($i) ?>" class="size-4 accent-[var(--accent-btn)]">
-                  <?= e($i) ?> <?= $i === 1 ? 'estrella' : 'estrelles' ?>
+                  <?= e(tn(':n estrella', ':n estrelles', $i)) ?>
                 </label>
               <?php endfor; ?>
             </div>
           </fieldset>
           <div>
-            <label class="field-label" for="nota-<?= e($t['id']) ?>">Nota (opcional)</label>
+            <label class="field-label" for="nota-<?= e($t['id']) ?>"><?= e(t('Nota (opcional)')) ?></label>
             <textarea class="field-input" id="nota-<?= e($t['id']) ?>" name="note" rows="2" maxlength="500"></textarea>
           </div>
-          <div><button type="submit" class="btn-primary"><?= icon('check', 'size-4') ?>Marca com a fet<span class="sr-only"> <?= e($t['name']) ?></span></button></div>
+          <div><button type="submit" class="btn-primary"><?= icon('check', 'size-4') ?><?= e(t('Marca com a fet')) ?><span class="sr-only"> <?= e($t['name']) ?></span></button></div>
         </form>
       </li>
     <?php endforeach; ?>
@@ -172,9 +172,9 @@ $stars = static function (?int $n): string {
 <?php endif; ?>
 
 <section class="mt-12" aria-labelledby="fets">
-  <h2 id="fets" class="section-title">Viatges fets</h2>
+  <h2 id="fets" class="section-title"><?= e(t('Viatges fets')) ?></h2>
   <?php if ($trips === []): ?>
-    <p class="mt-2 text-ink-soft">Encara no n'heu marcat cap.</p>
+    <p class="mt-2 text-ink-soft"><?= e(t('Encara no n\'heu marcat cap.')) ?></p>
   <?php else: ?>
     <ul class="mt-4 grid gap-3">
       <?php foreach ($trips as $t): $rating = $t['rating'] !== null ? (int) $t['rating'] : null; ?>
@@ -185,13 +185,13 @@ $stars = static function (?int $n): string {
             </p>
             <p class="text-sm text-ink-soft"><?= e(\App\Services\Engine\ProposalPresenter::dates($t)) ?></p>
             <p class="mt-1 flex items-center gap-0.5 text-accent-ink" <?= $rating !== null ? '' : 'hidden' ?>>
-              <?= $stars($rating) ?><span class="sr-only"><?= e($rating) ?> de 5 estrelles</span>
+              <?= $stars($rating) ?><span class="sr-only"><?= e(t(':n de 5 estrelles', ['n' => (int) $rating])) ?></span>
             </p>
             <?php if (!empty($t['note'])): ?><p class="mt-1 text-sm"><?= e($t['note']) ?></p><?php endif; ?>
           </div>
-          <form method="post" action="/viatges-fets/<?= e($t['id']) ?>/esborra" x-data="confirmSubmit" data-message="Vols treure <?= e($t['destination_name']) ?> dels viatges fets?" x-on:submit="confirm">
+          <form method="post" action="/viatges-fets/<?= e($t['id']) ?>/esborra" x-data="confirmSubmit" data-message="<?= e(t('Vols treure :name dels viatges fets?', ['name' => $t['destination_name']])) ?>" x-on:submit="confirm">
             <?= csrf_field() ?>
-            <button type="submit" class="btn-ghost text-sm"><?= icon('trash', 'size-4') ?>Treu<span class="sr-only"> <?= e($t['destination_name']) ?> dels viatges fets</span></button>
+            <button type="submit" class="btn-ghost text-sm"><?= icon('trash', 'size-4') ?><?= e(t('Treu')) ?><span class="sr-only"> <?= e(t(':name dels viatges fets', ['name' => $t['destination_name']])) ?></span></button>
           </form>
         </li>
       <?php endforeach; ?>

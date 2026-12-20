@@ -37,11 +37,11 @@ final class InvitationService
     {
         $email = mb_strtolower(trim($email));
         if ($familyId === null && !$superadmin) {
-            throw new \InvalidArgumentException('Cal una família o el rol de superadmin.');
+            throw new \InvalidArgumentException(t('Cal una família o el rol de superadmin.'));
         }
         $family = $familyId !== null ? $this->families->find($familyId) : null;
         if ($familyId !== null && $family === null) {
-            throw new \InvalidArgumentException('La família no existeix.');
+            throw new \InvalidArgumentException(t('La família no existeix.'));
         }
         $role = $familyId !== null ? ($role === 'family_admin' ? 'family_admin' : 'member') : null;
 
@@ -83,7 +83,7 @@ final class InvitationService
     {
         $inv = $this->invitations->find($invitationId);
         if ($inv === null || $inv['accepted_at'] !== null) {
-            throw new \InvalidArgumentException('Aquesta invitació ja no es pot tornar a enviar.');
+            throw new \InvalidArgumentException(t('Aquesta invitació ja no es pot tornar a enviar.'));
         }
         $this->invite((string) $inv['email'], $inv['family_id'] !== null ? (int) $inv['family_id'] : null, $inv['role'], (bool) $inv['is_superadmin'], $invitedBy);
     }
@@ -114,10 +114,10 @@ final class InvitationService
                 [Token::hash($token)]
             );
             if ($inv === null) {
-                throw new \RuntimeException('La invitació no és vàlida o ha caducat.');
+                throw new \RuntimeException(t('La invitació no és vàlida o ha caducat.'));
             }
             if ($this->users->findByEmail((string) $inv['email']) !== null) {
-                throw new \RuntimeException('Ja hi ha un compte amb aquest correu. Inicia sessió.');
+                throw new \RuntimeException(t('Ja hi ha un compte amb aquest correu. Inicia sessió.'));
             }
             $userId = $this->users->create((string) $inv['email'], $name, $password, (bool) $inv['is_superadmin']);
             if ($inv['family_id'] !== null) {
@@ -145,7 +145,7 @@ final class InvitationService
             );
             $user = $this->users->find($userId);
             if ($inv === null || $user === null || mb_strtolower((string) $user['email']) !== mb_strtolower((string) $inv['email'])) {
-                throw new \RuntimeException('La invitació no és vàlida o ha caducat.');
+                throw new \RuntimeException(t('La invitació no és vàlida o ha caducat.'));
             }
             if ($inv['family_id'] !== null) {
                 $this->families->addMember((int) $inv['family_id'], $userId, (string) ($inv['role'] ?? 'member'));

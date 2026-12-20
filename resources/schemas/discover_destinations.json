@@ -21,7 +21,8 @@
           "station",
           "landmark",
           "trip_types",
-          "reason"
+          "reason",
+          "reason_es"
         ],
         "properties": {
           "name": {
@@ -81,6 +82,10 @@
             }
           },
           "reason": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "reason_es": {
             "type": "string",
             "maxLength": 300
           }

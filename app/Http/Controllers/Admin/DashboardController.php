@@ -20,7 +20,7 @@ final class DashboardController extends Controller
     {
         $count = fn (string $sql): int => (int) (Db::first($sql)['n'] ?? 0);
         return $this->view('admin.dashboard', [
-            'title' => 'Administració',
+            'title' => t('Administració'),
             'stats' => [
                 'families' => $count('SELECT COUNT(*) AS n FROM families WHERE is_active = 1'),
                 'users' => $count('SELECT COUNT(*) AS n FROM users WHERE is_active = 1'),
@@ -33,6 +33,6 @@ final class DashboardController extends Controller
 
     public function audit(Request $request): Response
     {
-        return $this->view('admin.audit', ['title' => 'Registre d\'activitat', 'entries' => AuditLog::recent(200)]);
+        return $this->view('admin.audit', ['title' => t('Registre d\'activitat'), 'entries' => AuditLog::recent(200)]);
     }
 }

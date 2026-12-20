@@ -16,7 +16,7 @@ use App\Services\Engine\Dashboard;
  */
 final class DashboardController extends Controller
 {
-    /** Filtres de preu de les escapades (cèntims). */
+    /** Filtres de preu de les escapades (cèntims). Les etiquetes es tradueixen a la vista. */
     public const GETAWAY_PRICES = [15000 => 'Fins a 150 €', 30000 => 'Fins a 300 €', 50000 => 'Fins a 500 €'];
 
     /** GET / */
@@ -28,7 +28,7 @@ final class DashboardController extends Controller
         $all = array_merge($trips, $getaways);
         usort($all, static fn (array $a, array $b): int => strcmp((string) $a['window']['starts_on'], (string) $b['window']['starts_on']));
         return $this->view('dashboard.index', [
-            'title' => 'Inici',
+            'title' => t('Inici'),
             'family' => FamilyContext::require(),
             'user' => Auth::user(),
             'next' => $all[0] ?? null,
@@ -46,10 +46,10 @@ final class DashboardController extends Controller
         $max = isset(self::GETAWAY_PRICES[$max]) ? $max : null;
         $dashboard = new Dashboard();
         return $this->view('dashboard.getaways', [
-            'title' => 'Escapades',
+            'title' => t('Escapades'),
             'groups' => $dashboard->windows('getaway', $max),
             'max' => $max,
-            'prices' => self::GETAWAY_PRICES,
+            'prices' => array_map(static fn (string $label): string => t($label), self::GETAWAY_PRICES),
             'discarded' => $request->query('descartades') === '1' ? $dashboard->discarded() : null,
         ]);
     }

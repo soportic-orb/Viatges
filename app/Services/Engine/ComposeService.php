@@ -145,6 +145,7 @@ final class ComposeService
                     'proposal_id' => $proposalId, 'kind' => 'day', 'position' => $pos, 'day_number' => (int) $day['day_number'],
                     'title' => mb_substr((string) $day['title'], 0, 190),
                     'data' => ['summary' => $day['summary'], 'pace' => $day['pace'],
+                        'title_es' => mb_substr((string) ($day['title_es'] ?? ''), 0, 190), 'summary_es' => $day['summary_es'] ?? null,
                         'activity_item_ids' => array_map(static fn (string $id): int => $built['activities'][$id], $day['activity_ids'])],
                     'price_kind' => 'estimated',
                 ]);
@@ -152,8 +153,10 @@ final class ComposeService
             $this->proposals->update($proposalId, [
                 'composition' => [
                     'why' => $data['why'],
-                    'lodging' => ['item_id' => $lodgingItem, 'reason' => $data['lodging']['reason']],
+                    'why_es' => $data['why_es'] ?? null,
+                    'lodging' => ['item_id' => $lodgingItem, 'reason' => $data['lodging']['reason'], 'reason_es' => $data['lodging']['reason_es'] ?? null],
                     'tips' => $data['tips'],
+                    'tips_es' => $data['tips_es'] ?? null,
                     'model' => $result->model,
                     'prompt_version' => sha1(AiService::prompt('compose_plan')),
                 ],

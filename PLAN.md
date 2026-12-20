@@ -434,10 +434,19 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 
 ### F7 bis — Idiomes (català / castellà)
 
-- Fitxers de traducció `resources/lang/{ca,es}/`, helper `t()`, idioma desat a `users.locale` (migració nova) i a la sessió per als visitants; selector a la capçalera i a les pàgines d'accés.
+- Traduccions a `resources/lang/es/`, helper `t()`, idioma desat a `users.locale` (migració nova) i a la sessió per als visitants; selector a la capçalera i a les pàgines d'accés.
 - Totes les vistes, els avisos, les validacions, les pàgines d'error i els correus (inclosos els de la F7) traduïts; dates i imports amb el format de cada idioma.
 - Esquemes de Claude amb els textos en `ca` i `es`; les propostes antigues es mostren en català.
 - Test que comprova que les dues llengües tenen les mateixes claus i que cap vista té text visible sense traduir.
+- Implementació:
+  - **Clau = text català.** El codi escriu el text en català dins de `t()` (p. ex. `t('Guardats')`), i el castellà és a `resources/lang/es/*.php` (`['text català' => 'text castellà']`, un fitxer per àrea: `base`, `auth_admin`, `family`, `planner`, `sharing`, `mail`). No cal fitxer `ca/`: si una clau no té traducció, surt el català. Helpers `t()`, `tn()` (singular/plural), `th()` (text escapat amb fragments HTML com a paràmetres) i `catalog()` (etiquetes dels catàlegs traduïdes). `App\Core\Lang` carrega les taules i fa `Lang::with($locale, fn)` per renderitzar en un altre idioma.
+  - **Idioma actiu**, per ordre: idioma del compte (`users.locale`), idioma de la sessió, galeta `viatges_lang` (1 any, la desa el selector), `Accept-Language` del navegador i, per defecte, català. El selector (`POST /idioma`) desa l'idioma a la sessió, al compte i a la galeta, i torna a la mateixa pàgina (només rutes internes). És a la capçalera a totes les amplades i a les pàgines d'accés. Per fer-hi lloc, la navegació en línia es mostra a partir de 1280 px; per sota, al menú.
+  - Migració `009_locales.sql` (idempotent): `users.locale` (`ca`/`es`, per defecte `ca`) i `proposals.reason_es`. Els usuaris nous es creen amb l'idioma en què naveguen.
+  - **Correus:** l'assumpte és un text català amb `:paràmetres` i `Mailer::send()` el tradueix i renderitza la plantilla en l'idioma del destinatari (`users.locale`), no en el de qui fa l'acció. Les dates dels assumptes es formaten en l'idioma del destinatari.
+  - **Claude:** `discover_destinations` torna `reason` i `reason_es`; `compose_plan` torna `why`/`why_es`, `title`/`title_es` i `summary`/`summary_es` de cada dia, `tips`/`tips_es` i el motiu de l'allotjament en tots dos idiomes. El helper `localized()` tria el camp `_es` quan l'usuari navega en castellà i, si no existeix (propostes antigues), el català.
+  - **Textos desats:** els avisos de les execucions es desen com a frases catalanes separades per salts de línia i es tradueixen en mostrar-los; els elements de transport i d'allotjament estimat desen `title_key`/`method_key` amb paràmetres per traduir-los en mostrar-los. Les dades (noms de destinacions, establiments, festius, notes que escriu l'usuari) no es tradueixen; les notes de cap de setmana generades automàticament es desen en l'idioma de qui les crea.
+  - Les dates curtes segueixen l'idioma (`dv. 3 d'abr. 2026` / `vie. 3 abr. 2026`); els imports es formaten igual en tots dos (`1.234,50 €`).
+  - Tests: `tests/Unit/TranslationsTest.php` (cada clau de `t()`/`tn()`/`th()`, de catàleg i d'assumpte de correu té traducció amb els mateixos paràmetres, cap traducció sobrera ni contradictòria, cap vista amb text visible literal) i `tests/Integration/LocaleTest.php` (detecció, selector, idioma del compte, correus en l'idioma del destinatari, textos de Claude).
 
 ### F8 — Operació
 - Revisió final de l'OTA, còpies de seguretat programades, tauler de consum, exportació i esborrat RGPD, revisió de seguretat i de rendiment.

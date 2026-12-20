@@ -29,7 +29,7 @@ final class QuotasController extends Controller
     {
         $since = gmdate('Y-m-01 00:00:00');
         return $this->view('admin.quotas', [
-            'title' => 'Consum i quotes',
+            'title' => t('Consum i quotes'),
             'quotas' => $this->quotas->overview(),
             'ai' => Db::all(
                 "SELECT model, COUNT(*) AS calls, SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens,
@@ -52,14 +52,14 @@ final class QuotasController extends Controller
     {
         $provider = (string) $request->param('provider');
         $before = $this->quotas->quota($provider) ?? $this->notFound();
-        $labels = ['monthly_limit' => 'Límit mensual', 'daily_limit' => 'Límit diari', 'hourly_limit' => 'Límit per hora',
-            'alert_reserve' => 'Reserva per alertes', 'default_family_limit' => 'Límit per família'];
+        $labels = ['monthly_limit' => t('Límit mensual'), 'daily_limit' => t('Límit diari'), 'hourly_limit' => t('Límit per hora'),
+            'alert_reserve' => t('Reserva per alertes'), 'default_family_limit' => t('Límit per família')];
         $rules = array_fill_keys(array_keys($labels), 'int|min_value:0');
         $v = Validator::make($request->all(), $rules, $labels);
         $c = $v->validated();
         $errors = $v->errors();
         if ($errors === [] && $c['monthly_limit'] !== null && (int) ($c['alert_reserve'] ?? 0) > (int) $c['monthly_limit']) {
-            $errors['alert_reserve'] = 'La reserva no pot superar el límit mensual.';
+            $errors['alert_reserve'] = t('La reserva no pot superar el límit mensual.');
         }
         if ($errors !== []) {
             return $this->invalid('/admin/consum', $errors, $request->all());
@@ -69,7 +69,7 @@ final class QuotasController extends Controller
             (int) ($c['alert_reserve'] ?? 0), $toInt($c['default_family_limit']));
         AuditLog::record('quota.updated', 'api_quota', null, ['provider' => $provider, 'before' => array_intersect_key($before, $labels),
             'after' => array_map($toInt, $c)]);
-        return $this->redirect('/admin/consum', "S'ha desat la quota de {$provider}.");
+        return $this->redirect('/admin/consum', t('S\'ha desat la quota de :provider.', ['provider' => $provider]));
     }
 
     public function updateToll(Request $request): Response
@@ -78,17 +78,17 @@ final class QuotasController extends Controller
             'country' => 'required|max:2',
             'vehicle_class' => 'required|in:car,campervan',
             'cents_per_km' => 'required|numeric|min_value:0|max_value:100',
-        ], ['country' => 'País', 'vehicle_class' => 'Vehicle', 'cents_per_km' => 'Cèntims per km']);
+        ], ['country' => t('País'), 'vehicle_class' => t('Vehicle'), 'cents_per_km' => t('Cèntims per km')]);
         $c = $v->validated();
         $errors = $v->errors();
         if ($errors === [] && !preg_match('/^[A-Za-z]{2}$/', (string) $c['country'])) {
-            $errors['country'] = 'Codi de país de dues lletres (p. ex. FR).';
+            $errors['country'] = t('Codi de país de dues lletres (p. ex. FR).');
         }
         if ($errors !== []) {
             return $this->invalid('/admin/consum', $errors, $request->all());
         }
         $this->tolls->set((string) $c['country'], (string) $c['vehicle_class'], (float) $c['cents_per_km']);
         AuditLog::record('toll.updated', 'toll_rate', null, $c);
-        return $this->redirect('/admin/consum', "S'ha desat el peatge.");
+        return $this->redirect('/admin/consum', t('S\'ha desat el peatge.'));
     }
 }

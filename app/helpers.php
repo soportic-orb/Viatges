@@ -192,3 +192,25 @@ if (!function_exists('format_date')) {
         return $withWeekday ? $days[(int) $d->format('w')] . ' ' . $text : $text;
     }
 }
+
+if (!function_exists('localized')) {
+    /**
+     * Text redactat per Claude en l'idioma actiu: el camp «<camp>_es» en castellà si existeix i no és buit;
+     * si no (propostes antigues o català), el camp original.
+     *
+     * @param array<string, mixed>|null $source
+     */
+    function localized(?array $source, string $field): mixed
+    {
+        if ($source === null) {
+            return null;
+        }
+        if (\App\Core\Lang::locale() === 'es') {
+            $es = $source[$field . '_es'] ?? null;
+            if ($es !== null && $es !== '' && $es !== []) {
+                return $es;
+            }
+        }
+        return $source[$field] ?? null;
+    }
+}

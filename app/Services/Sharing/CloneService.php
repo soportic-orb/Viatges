@@ -15,6 +15,8 @@ use App\Services\Engine\Engine;
  */
 final class CloneService
 {
+    private const REASON = 'Proposta compartida per :family, recalculada amb les vostres dades.';
+
     public function __construct(
         private readonly Engine $engine = new Engine(),
         private readonly DestinationRepository $destinations = new DestinationRepository(),
@@ -39,7 +41,9 @@ final class CloneService
             'station' => $d['station'] ?? null,
             'landmark' => (string) ($d['landmark_query'] ?? ''),
             'trip_types' => [],
-            'reason' => mb_substr('Proposta compartida per ' . $projection['owner_name'] . ', recalculada amb les vostres dades.', 0, 300),
+            // Es desa en català i en castellà, com els motius que redacta Claude (reason / reason_es).
+            'reason' => mb_substr(\App\Core\Lang::get(self::REASON, ['family' => $projection['owner_name']], 'ca'), 0, 300),
+            'reason_es' => mb_substr(\App\Core\Lang::get(self::REASON, ['family' => $projection['owner_name']], 'es'), 0, 300),
         ];
         $runId = $this->engine->startClone($windowId, $userId, $candidate, [
             'share_id' => (int) $share['id'],

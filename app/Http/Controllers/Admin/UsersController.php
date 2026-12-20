@@ -20,7 +20,7 @@ final class UsersController extends Controller
 {
     public function index(Request $request): Response
     {
-        return $this->view('admin.users.index', ['title' => 'Usuaris', 'users' => (new UserRepository())->allWithFamilies()]);
+        return $this->view('admin.users.index', ['title' => t('Usuaris'), 'users' => (new UserRepository())->allWithFamilies()]);
     }
 
     public function edit(Request $request): Response
@@ -45,7 +45,7 @@ final class UsersController extends Controller
             $this->notFound();
         }
         $back = "/admin/usuaris/{$id}";
-        $v = Validator::make($request->all(), ['name' => 'required|max:120', 'is_active' => 'bool', 'is_superadmin' => 'bool'], ['name' => 'Nom']);
+        $v = Validator::make($request->all(), ['name' => 'required|max:120', 'is_active' => 'bool', 'is_superadmin' => 'bool'], ['name' => t('Nom')]);
         if ($v->fails()) {
             return $this->invalid($back, $v->errors(), $request->all());
         }
@@ -54,11 +54,11 @@ final class UsersController extends Controller
         $super = (bool) $data['is_superadmin'];
 
         if ($id === Auth::id() && (!$active || !$super)) {
-            return $this->invalid($back, ['is_active' => 'No et pots desactivar ni treure\'t el rol de superadmin a tu mateix/a.'], $request->all());
+            return $this->invalid($back, ['is_active' => t('No et pots desactivar ni treure\'t el rol de superadmin a tu mateix/a.')], $request->all());
         }
         $wasActiveSuper = (int) $user['is_superadmin'] === 1 && (int) $user['is_active'] === 1;
         if ($wasActiveSuper && (!$active || !$super) && $users->countActiveSuperadmins() <= 1) {
-            return $this->invalid($back, ['is_superadmin' => 'Ha de quedar com a mínim un superadmin actiu.'], $request->all());
+            return $this->invalid($back, ['is_superadmin' => t('Ha de quedar com a mínim un superadmin actiu.')], $request->all());
         }
 
         $users->update($id, (string) $data['name'], $active, $super);
@@ -71,6 +71,6 @@ final class UsersController extends Controller
         if ($super !== (bool) $user['is_superadmin']) {
             AuditLog::record($super ? 'user.superadmin_granted' : 'user.superadmin_revoked', 'user', $id);
         }
-        return $this->redirect($back, 'Canvis desats.');
+        return $this->redirect($back, t('Canvis desats.'));
     }
 }

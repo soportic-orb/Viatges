@@ -17,7 +17,7 @@ return [
     'Navegació principal (mòbil)' => 'Navegación principal (móvil)',
     'Administració' => 'Administración',
     'Família activa' => 'Familia activa',
-    'Canvia' => 'Cambiar',
+    'Canvia de família' => 'Cambiar de familia',
     'Activa el mode clar' => 'Activar el modo claro',
     'Activa el mode fosc' => 'Activar el modo oscuro',
     'Canvia el tema' => 'Cambiar el tema',

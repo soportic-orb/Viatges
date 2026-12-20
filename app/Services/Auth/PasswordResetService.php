@@ -56,7 +56,7 @@ final class PasswordResetService
                 [Token::hash($token)]
             );
             if ($row === null) {
-                throw new \RuntimeException("L'enllaç no és vàlid o ha caducat.");
+                throw new \RuntimeException(t('L\'enllaç no és vàlid o ha caducat.'));
             }
             $userId = (int) $row['user_id'];
             $this->users->updatePassword($userId, $password);

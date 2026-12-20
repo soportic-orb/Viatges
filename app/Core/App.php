@@ -125,11 +125,11 @@ final class App
             ]);
         }
         $message = match ($status) {
-            403 => 'No tens permís per veure aquesta pàgina.',
-            404 => 'No hem trobat aquesta pàgina.',
-            405 => 'Aquesta acció no està permesa.',
-            419 => 'La sessió ha caducat. Torna a carregar la pàgina i prova-ho de nou.',
-            default => 'Hi ha hagut un error inesperat. Ja l\'hem registrat.',
+            403 => t('No tens permís per veure aquesta pàgina.'),
+            404 => t('No hem trobat aquesta pàgina.'),
+            405 => t('Aquesta acció no està permesa.'),
+            419 => t('La sessió ha caducat. Torna a carregar la pàgina i prova-ho de nou.'),
+            default => t('Hi ha hagut un error inesperat. Ja l\'hem registrat.'),
         };
         if ($request->wantsJson()) {
             return Response::json(['error' => $message], $status);
