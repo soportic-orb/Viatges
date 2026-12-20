@@ -51,6 +51,7 @@ final class SharingController extends Controller
             $shareId = (int) $existing['id'];
         } else {
             $shareId = $this->shares->insert(['proposal_id' => $id, 'target_family_id' => $targetId, 'can_view' => true, 'created_by' => Auth::id()] + $perms);
+            $this->access->notifyNewShare($shareId);
         }
         // Una proposta compartida queda guardada: si no, en tornar a generar propostes de la finestra s'esborraria.
         if ($p['status'] !== 'saved') {
@@ -117,7 +118,9 @@ final class SharingController extends Controller
         if ($v->fails()) {
             return $this->invalid($back, $v->errors(), $request->all());
         }
-        $this->access->comment($share, (string) $v->validated()['body'], Auth::id());
+        $body = (string) $v->validated()['body'];
+        $this->access->comment($share, $body, Auth::id());
+        $this->access->notifyComment($share, $body, Auth::id());
         return $this->redirect($back, "S'ha publicat el comentari.");
     }
 

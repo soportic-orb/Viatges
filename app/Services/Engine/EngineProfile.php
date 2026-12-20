@@ -75,6 +75,10 @@ final class EngineProfile
         $tripTypes = !empty($window['trip_type']) ? [(string) $window['trip_type']] : (array) $prefs['trip_types'];
         $maxMinutes = (int) ($kind === 'getaway' ? ($prefs['getaway_max_travel_minutes'] ?? 180) : ($prefs['trip_max_travel_minutes'] ?? 480));
         $history = (new ProposalRepository())->history();
+        // Els viatges fets i valorats (F7) també orienten la descoberta.
+        $done = (new \App\Repositories\Family\TripDoneRepository())->history();
+        $history['saved'] = self::uniqueByKey(array_merge($done['liked'], $history['saved']));
+        $history['discarded'] = self::uniqueByKey(array_merge($done['avoid'], $history['discarded']));
         $nights = max(1, (int) $start->diff($end)->days);
 
         $lat = isset($prefs['origin_lat']) ? (float) $prefs['origin_lat'] : null;
@@ -120,5 +124,18 @@ final class EngineProfile
             'score_weights' => is_array($w = json_decode((string) ($prefs['score_weights'] ?? ''), true)) ? $w : [],
         ];
         return ['ai' => $ai, 'trip' => $trip];
+    }
+
+    /**
+     * @param list<array{key: string, name: string}> $rows
+     * @return list<array{key: string, name: string}>
+     */
+    private static function uniqueByKey(array $rows): array
+    {
+        $out = [];
+        foreach ($rows as $r) {
+            $out[$r['key']] ??= $r;
+        }
+        return array_values($out);
     }
 }

@@ -11,7 +11,7 @@ Plataforma web autoallotjada i **multifamília** que fa d'assessor de viatges pe
 1. **Fase per fase** (vegeu `PLAN.md` §12). Al final de cada fase: llista del que s'ha fet i de com provar-ho, execució dels tests, i **aturada fins a la validació** de l'usuari. No s'avança a la fase següent sense validació.
 2. **Si una decisió no està clara, pregunta abans de suposar.** Les preguntes obertes es registren a `PLAN.md` §13.
 3. **Connectors externs:** abans d'implementar-ne cap, consulta la **documentació vigent del proveïdor** (endpoints, límits, preus, condicions d'ús). Primer el **mock** amb dades realistes, després el real. Anota a `PLAN.md` la data i l'URL de la documentació consultada.
-4. **Idioma:** tot el text de la interfície, els comentaris del codi, els missatges de commit i la documentació, en **català**. Els identificadors de codi (classes, mètodes, taules, columnes) en anglès.
+4. **Idioma:** la plataforma és **bilingüe català / castellà**. Cada usuari tria el seu idioma (selector a la capçalera, desat al perfil) i tota la interfície, els avisos, els errors i els correus es mostren en aquest idioma. Cap text visible pot quedar escrit directament a les vistes o als controladors: tot passa per les traduccions (`resources/lang/{ca,es}/`). Els comentaris del codi, els missatges de commit i la documentació continuen en **català**; els identificadors de codi (classes, mètodes, taules, columnes), en anglès.
 5. **Res de secrets al repositori.** Tot va a `.env` (hi ha un `.env.example` sense valors reals).
 6. No es fa *scraping* de webs de reserves (Booking, Skyscanner, aerolínies…).
 7. **El sistema s'ha de poder actualitzar sempre per OTA** (`PLAN.md` §14): cap pas manual en una actualització, tot canvi d'esquema o de dades de referència en una migració nova, assets compilats versionats, claus noves de `.env` amb valor per defecte al codi, i `VERSION` igual al tag. Qualsevol canvi que trenqui el test `tests/Integration/OtaTest.php` no es pot lliurar.
@@ -25,7 +25,7 @@ Plataforma web autoallotjada i **multifamília** que fa d'assessor de viatges pe
 - **Cua de feines** a la taula `jobs` + worker PHP (`bin/worker.php`) cridat pel cron de CloudPanel cada minut. Sense Redis.
 - **Correu** per SMTP configurable (`.env`).
 - **IA:** API de Claude, models a `.env`: `CLAUDE_MODEL_FAST` (Haiku, volum), `CLAUDE_MODEL_MAIN` (Sonnet, redacció de plans), `CLAUDE_MODEL_DEEP` (Opus, opcional, rutes complexes).
-- Zona horària `Europe/Madrid`; locale `ca_ES`.
+- Zona horària `Europe/Madrid`; locales `ca_ES` (per defecte) i `es_ES`, segons l'idioma de l'usuari.
 
 ## Estructura de carpetes
 

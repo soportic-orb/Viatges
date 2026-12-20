@@ -4,6 +4,7 @@
 /** @var array<string, mixed> $card */
 /** @var list<array<string, mixed>> $items */
 /** @var array<string, mixed>|null $composition */
+/** @var array{watch: array<string, mixed>|null, votes: array{up: int, down: int, mine: int}, defaultThreshold: int}|null $follow */
 /** @var array<string, array{value: float, weight: int, label: string}> $breakdown */
 /** @var list<array<string, mixed>> $shares */
 /** @var bool $isAdmin */
@@ -76,6 +77,49 @@ $priceLine = static function (array $it): string {
     <?php endif; ?>
   </div>
 </section>
+
+<?php if ($follow !== null):
+  $w = $follow['watch'];
+  $watching = $w !== null && (int) $w['is_active'] === 1;
+  $currentThreshold = $w !== null ? (int) $w['threshold_pct'] : $follow['defaultThreshold'];
+  ?>
+  <section class="panel mt-6 flex flex-wrap items-end justify-between gap-4" aria-labelledby="seguiment">
+    <div>
+      <h2 id="seguiment" class="text-base font-semibold">Què en pensa la família?</h2>
+      <div class="mt-2 flex flex-wrap gap-2">
+        <?php foreach ([1 => ['thumb-up', 'A favor', $follow['votes']['up']], -1 => ['thumb-down', 'En contra', $follow['votes']['down']]] as $value => [$ic, $label, $count]): ?>
+          <form method="post" action="<?= e($self) ?>/vota">
+            <?= csrf_field() ?>
+            <input type="hidden" name="value" value="<?= e($value) ?>">
+            <input type="hidden" name="back" value="<?= e($self) ?>">
+            <button type="submit" class="chip" aria-pressed="<?= $follow['votes']['mine'] === $value ? 'true' : 'false' ?>"><?= icon($ic, 'size-4') ?><?= e($label) ?> <span class="font-bold"><?= e($count) ?></span><span class="sr-only"> vots</span></button>
+          </form>
+        <?php endforeach; ?>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-end gap-3">
+      <form method="post" action="<?= e($self) ?>/vigila" class="flex flex-wrap items-end gap-3">
+        <?= csrf_field() ?>
+        <input type="hidden" name="back" value="<?= e($self) ?>">
+        <div>
+          <label class="field-label" for="llindar">Avisa'm si el preu baixa com a mínim</label>
+          <select class="field-select" id="llindar" name="threshold_pct">
+            <?php foreach ([5, 10, 15, 20, 25, 30] as $v): ?><option value="<?= e($v) ?>"<?= $v === $currentThreshold ? ' selected' : '' ?>><?= e($v) ?> %</option><?php endforeach; ?>
+          </select>
+        </div>
+        <button type="submit" class="<?= $watching ? 'btn-ghost' : 'btn-primary' ?>"><?= icon('bell', 'size-4') ?><?= $watching ? 'Desa el llindar' : 'Vigila el preu' ?></button>
+      </form>
+      <?php if ($watching): ?>
+        <form method="post" action="<?= e($self) ?>/deixa-de-vigilar">
+          <?= csrf_field() ?>
+          <input type="hidden" name="back" value="<?= e($self) ?>">
+          <button type="submit" class="btn-ghost"><?= icon('bell-off', 'size-4') ?>Deixa de vigilar</button>
+        </form>
+      <?php endif; ?>
+    </div>
+    <p class="w-full text-sm text-ink-soft"><?= $watching ? 'Vigiles el preu des de ' . e(format_eur((int) $w['baseline_cents'])) . '. ' : '' ?><a href="/guardats">Mira l'historial de preus i les altres guardades</a></p>
+  </section>
+<?php endif; ?>
 
 <?php if ($p['status'] === 'discarded'): ?>
   <div class="panel mt-6 flex flex-wrap items-center justify-between gap-3" role="status">

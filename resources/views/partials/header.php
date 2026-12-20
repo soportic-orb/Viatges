@@ -12,6 +12,7 @@ $nav = $ctx !== null ? [
     ['/', 'Inici', 'home'],
     ['/escapades', 'Escapades', 'map-2'],
     ['/activitats', 'Activitats', 'ticket'],
+    ['/guardats', 'Guardats', 'bookmark'],
     ['/calendari', 'Calendari', 'calendar'],
     ['/compartits', 'Compartits', 'share'],
     ['/familia', 'Família', 'users'],

@@ -31,7 +31,7 @@ public/index.php
 - **Request/Response** simples; respostes HTML, JSON (per a Alpine: progrés, canvi de foto, votacions) i redireccions amb missatges *flash*.
 - **View**: plantilles PHP amb `layout`, `section`, `partial`, helper `e()` per escapar i `icon('nom')` per a les icones Tabler (sprite SVG local).
 - **Sessió** emmagatzemada a la BD (taula `sessions`, `SessionHandlerInterface`), cookies `HttpOnly`, `Secure`, `SameSite=Lax`, regeneració d'ID en iniciar sessió i en canviar de família activa.
-- **Errors**: pàgines 403/404/500 en català; detall només en `APP_DEBUG=true`; tot es registra a `storage/logs/app-YYYY-MM-DD.log`.
+- **Errors**: pàgines 403/404/500 en l'idioma de l'usuari (català o castellà); detall només en `APP_DEBUG=true`; tot es registra a `storage/logs/app-YYYY-MM-DD.log`.
 
 ### 2.2 Capa de dades i aïllament
 
@@ -225,13 +225,14 @@ Convencions: `id BIGINT UNSIGNED AUTO_INCREMENT`, `created_at`/`updated_at DATET
 | `proposal_runs` | `availability_window_id`, `status`, `phase`, `job_id`, `started_at`, `finished_at` |
 | `proposals` | `proposal_run_id` (nullable), `kind` (`trip`/`getaway`), `destination_key`, `destination_name`, `country`, `lat`, `lon`, `starts_on`, `ends_on`, `score`, `score_breakdown` (JSON), `total_cents`, `total_is_estimate`, `price_delta_cents`, `status` (`new`/`saved`/`discarded`), `composed_at`, `composition` (JSON), `source_proposal_id` (si és un clon), `origin_family_id` (si és clon, per referència) |
 | `proposal_items` | `proposal_id`, `kind` (`transport`/`lodging`/`activity`/`day`), `position`, `day_number`, `title`, `data` (JSON), `price_cents`, `price_kind` (`consulted`/`estimated`), `consulted_at`, `booking_url`, `availability_status` (`unchecked`/`available`/`unavailable`), `availability_checked_at` |
-| `saved_trips` | `proposal_id`, `saved_by`, `note` |
-| `price_watches` | `proposal_id`, `user_id`, `threshold_pct`, `is_active`, `last_checked_at` |
-| `price_history` | `proposal_id`, `item_id`, `price_cents`, `is_estimate`, `checked_at` |
+| `price_watches` | `proposal_id`, `user_id`, `threshold_pct`, `baseline_cents` (preu de referència en activar-la), `is_active`, `last_checked_at`, `last_alert_cents`, `last_alert_at`, `unavailable_alerted_at` |
+| `price_history` | `proposal_id`, `item_id` (NULL = total), `price_cents`, `is_estimate`, `is_available`, `checked_at` |
 | `votes` | `proposal_id`, `user_id`, `value` (−1/+1), únic per usuari i proposta |
 | `comments` | `proposal_id`, `user_id`, `body`, `share_id` (nullable: comentari fet des d'una compartició) |
 | `trips_done` | `destination_key`, `destination_name`, `starts_on`, `ends_on`, `proposal_id` (nullable), `rating`, `note` |
 | `activities_custom` | `activity_id` (nullable: personalització d'una del catàleg), dades pròpies si és nova, `is_hidden`, `is_favorite` |
+
+Una proposta **guardada** és `proposals.status = 'saved'` (no cal cap taula `saved_trips`, decisió de F7).
 
 `comments`: el `family_id` és el de l'**autor**. Els comentaris d'una proposta compartida els veuen les dues famílies a través de `SharedAccess` (proposta propietària + `share_id`).
 
@@ -420,6 +421,23 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 
 ### F7 — Seguiment
 - Guardats, vigilància de preus (diària, amb reserva de quota), històric, alertes per correu, escapades del divendres, viatges fets.
+- Decisions de l'usuari (20-12-2026):
+  - **Alerta de preu**: cada usuari tria el llindar (per defecte 10 %, `PRICE_WATCH_DEFAULT_THRESHOLD`). Correu quan el total baixa com a mínim aquest percentatge respecte del preu de quan va activar la vigilància, o quan l'allotjament recomanat deixa d'estar disponible. Només a qui vigila.
+  - **Escapades del divendres**: si hi ha una finestra d'escapada que comença en els 8 dies següents (`GETAWAY_LOOKAHEAD_DAYS`) sense propostes, se'n generen i s'envien les 3 millors per correu (`GETAWAY_EMAIL_TOP`). Si no, no s'envia res. Com a molt una execució per família i setmana.
+- Implementació:
+  - Migració `008_follow_up.sql`: `price_watches`, `price_history`, `votes`, `trips_done`.
+  - `App\Services\Follow\PriceWatchService` (feina `prices.watch`, cada dia a les 7:10): torna a consultar vols i allotjament amb `CallContext::PURPOSE_ALERT` (quota de reserva), desa l'historial, actualitza el total i `price_delta_cents` i avisa. Només s'avisa amb preus consultats de debò, mai amb estimacions. L'allotjament es busca pel nom entre els resultats actuals; si no hi és, es marca com a no disponible. Màxim `PRICE_WATCH_MAX_PER_FAMILY` propostes per família i dia (les més properes primer). Les vigilàncies de viatges ja començats o de propostes no guardades es desactiven soles.
+  - `App\Services\Follow\WeeklyGetaways` (feina `getaways.weekly`, divendres a les 8:05): llança el motor amb l'avís `weekly_getaway`; en acabar l'execució, el motor encua el resum per correu als membres actius.
+  - Correus encuats (`mail.send`, `SendMailJob`, només plantilles permeses): resum d'escapades, compartició rebuda (només si va dirigida a una família concreta, no a «totes») i comentari nou (a qui va crear la compartició o, si comenta la propietària, a qui ha comentat abans des d'altres famílies). Els destinataris d'una altra família només veuen el nom visible de la família.
+  - `/guardats`: propostes guardades futures ordenades per vots, vots +1/−1 per membre, vigilància amb llindar per usuari, historial de preus (gràfic petit amb resum textual) i viatges fets amb valoració d'1 a 5 i nota. També es pot votar i vigilar des del detall de la proposta.
+  - Els viatges fets alimenten la descoberta: valoració ≥ 3 (o sense valorar) com a gustos; 1–2 estrelles, com a destinacions a evitar.
+
+### F7 bis — Idiomes (català / castellà)
+
+- Fitxers de traducció `resources/lang/{ca,es}/`, helper `t()`, idioma desat a `users.locale` (migració nova) i a la sessió per als visitants; selector a la capçalera i a les pàgines d'accés.
+- Totes les vistes, els avisos, les validacions, les pàgines d'error i els correus (inclosos els de la F7) traduïts; dates i imports amb el format de cada idioma.
+- Esquemes de Claude amb els textos en `ca` i `es`; les propostes antigues es mostren en català.
+- Test que comprova que les dues llengües tenen les mateixes claus i que cap vista té text visible sense traduir.
 
 ### F8 — Operació
 - Revisió final de l'OTA, còpies de seguretat programades, tauler de consum, exportació i esborrat RGPD, revisió de seguretat i de rendiment.
@@ -440,12 +458,13 @@ Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):
 8. **Festius**: taula editable `holidays` amb els festius de Catalunya per any i festius locals opcionals per família.
 9. **Permisos**: el calendari i la generació de propostes, qualsevol adult membre; les preferències i els membres, només el family_admin.
 10. **OTA**: per **tags `vX.Y.Z`** de la branca principal, amb *deploy key* de només lectura si el repositori és privat.
-11. **Correus**: només en català; remitent configurable a `.env` (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`).
+11. **Correus**: en l'idioma de l'usuari destinatari (català o castellà, decisió 16); remitent configurable a `.env` (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`).
 
 12. **Overpass** (validada el 20-12-2026, opció a): Viatges es considera ús no comercial (sense ingressos) i fa servir la instància principal (`https://overpass-api.de/api/interpreter`) amb un ritme molt baix i memòria cau de 30 dies. Si la política o l'ús canvien, n'hi ha prou de canviar `OVERPASS_URL`.
 
 14. **Destinatari d'una compartició** (validada el 20-12-2026): desplegable amb les famílies actives (nom visible en compartir, `share_display_name`, o el nom si no n'hi ha), més l'opció «Totes les famílies».
 15. **Dates d'un clon** (validada el 20-12-2026): la família que clona tria una finestra pròpia del calendari (primer les de durada semblant) i es recalculen transport, allotjament i activitats amb les seves dades.
+16. **Idiomes** (decidida per l'usuari el 20-12-2026, durant F7): la plataforma és bilingüe **català / castellà**. Cada usuari tria l'idioma amb un selector a la capçalera (també abans d'iniciar sessió) i es desa al seu perfil; tota la interfície, els avisos, els missatges de validació, les pàgines d'error i els correus es mostren en l'idioma de l'usuari. Claude redacta els seus textos (per què encaixa, resums dels dies, consells) **en tots dos idiomes** dins la mateixa sortida JSON, i cada usuari veu la versió del seu idioma (gairebé el doble de tokens de sortida en la redacció, acceptat). Es fa com a fase pròpia (**F7 bis**) **després de validar la F7**; mentrestant la F7 es lliura en català. Els comentaris del codi, els commits i la documentació continuen en català.
 
 Preguntes obertes:
 

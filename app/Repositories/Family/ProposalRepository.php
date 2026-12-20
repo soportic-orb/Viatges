@@ -102,6 +102,15 @@ final class ProposalRepository extends FamilyScopedRepository
         );
     }
 
+    /** @return list<array<string, mixed>> Propostes guardades que ja han començat (per marcar-les com a fetes) */
+    public function pastSaved(string $today, int $limit = 20): array
+    {
+        return Db::all(
+            "SELECT * FROM proposals WHERE family_id = ? AND status = 'saved' AND starts_on <= ? ORDER BY starts_on DESC LIMIT " . max(1, min(200, $limit)),
+            [$this->familyId(), $today]
+        );
+    }
+
     /** @return list<array<string, mixed>> Propostes descartades (per poder-les recuperar) */
     public function discarded(int $limit = 30): array
     {

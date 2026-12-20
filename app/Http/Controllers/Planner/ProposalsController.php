@@ -168,8 +168,18 @@ final class ProposalsController extends Controller
                 $shares[] = $owned + ['thread' => $access->thread($owned)];
             }
         }
+        $follow = null;
+        if ($p['status'] === 'saved' && $p['starts_on'] > (new \DateTimeImmutable('today', new \DateTimeZone('Europe/Madrid')))->format('Y-m-d')) {
+            $userId = (int) \App\Core\Auth::id();
+            $follow = [
+                'watch' => (new \App\Repositories\Family\PriceWatchRepository())->forUser($id, $userId),
+                'votes' => (new \App\Repositories\Family\VoteRepository())->summary([$id], $userId)[$id],
+                'defaultThreshold' => (int) \App\Core\Config::get('follow.price_watch_default_threshold', 10),
+            ];
+        }
         return $this->view('proposals.show', [
             'title' => (string) $p['destination_name'],
+            'follow' => $follow,
             'p' => $p,
             'card' => ProposalPresenter::card($p, $items),
             'items' => $items,

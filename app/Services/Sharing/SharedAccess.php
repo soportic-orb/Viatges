@@ -191,6 +191,98 @@ final class SharedAccess
         return (int) Db::connection()->lastInsertId();
     }
 
+    /**
+     * Avisa per correu els membres de la família destinatària d'una compartició nova de la família activa.
+     * Les comparticions amb totes les famílies no s'avisen (seria correu no demanat per a tothom).
+     */
+    public function notifyNewShare(int $shareId): int
+    {
+        $row = Db::first(
+            "SELECT s.id, s.target_family_id, s.can_clone, p.destination_name, DATEDIFF(p.ends_on, p.starts_on) AS nights, " . self::OWNER_NAME . " AS owner_name
+             FROM shares s JOIN proposals p ON p.id = s.proposal_id AND p.family_id = s.family_id JOIN families o ON o.id = s.family_id
+             WHERE s.id = ? AND s.family_id = ? AND s.revoked_at IS NULL AND s.target_family_id IS NOT NULL",
+            [$shareId, $this->familyId()]
+        );
+        if ($row === null) {
+            return 0;
+        }
+        $recipients = Db::all(
+            'SELECT u.id, u.name, u.email FROM family_user fu JOIN users u ON u.id = fu.user_id AND u.is_active = 1
+             JOIN families f ON f.id = fu.family_id AND f.is_active = 1 WHERE fu.family_id = ?',
+            [(int) $row['target_family_id']]
+        );
+        $url = \App\Core\Config::get('app.url') . '/compartits/' . (int) $row['id'];
+        foreach ($recipients as $u) {
+            self::queueMail((string) $u['email'], $row['owner_name'] . ' us ha compartit un viatge', 'share-received', [
+                'name' => (string) $u['name'], 'ownerName' => (string) $row['owner_name'], 'destination' => (string) $row['destination_name'],
+                'nights' => (int) $row['nights'], 'canClone' => (bool) $row['can_clone'], 'url' => $url,
+            ]);
+        }
+        return count($recipients);
+    }
+
+    /**
+     * Avisa per correu d'un comentari nou de la família activa en un fil. Si comenta la família destinatària,
+     * s'avisa qui va crear la compartició (o els administradors de la família propietària); si comenta la
+     * propietària, s'avisa qui ha comentat abans des d'altres famílies (o els administradors de la família
+     * destinatària). Els destinataris sempre són d'una altra família: només veuen el nom visible de la família.
+     *
+     * @param array<string, mixed> $share find() o findOwned()
+     */
+    public function notifyComment(array $share, string $body, ?int $userId): int
+    {
+        $me = $this->familyId();
+        $ownerId = (int) $share['family_id'];
+        $meta = Db::first(
+            "SELECT s.created_by, s.target_family_id, p.destination_name, COALESCE(NULLIF(f.share_display_name, ''), f.name) AS author_family
+             FROM shares s JOIN proposals p ON p.id = s.proposal_id AND p.family_id = s.family_id JOIN families f ON f.id = ?
+             WHERE s.id = ? AND s.family_id = ? AND s.revoked_at IS NULL",
+            [$me, $share['id'], $ownerId]
+        );
+        if ($meta === null) {
+            return 0;
+        }
+        $member = 'JOIN family_user fu ON fu.user_id = u.id AND fu.family_id = %s JOIN families fam ON fam.id = fu.family_id AND fam.is_active = 1';
+        if ($me !== $ownerId) {
+            $recipients = Db::all('SELECT u.id, u.name, u.email FROM users u ' . sprintf($member, '?') . ' WHERE u.id = ? AND u.is_active = 1',
+                [$ownerId, (int) $meta['created_by']]);
+            if ($recipients === []) {
+                $recipients = Db::all('SELECT u.id, u.name, u.email FROM users u ' . sprintf($member, '?') . " WHERE u.is_active = 1 AND fu.role = 'family_admin'", [$ownerId]);
+            }
+            $url = \App\Core\Config::get('app.url') . '/propostes/' . (int) $share['proposal_id'] . '#compartir';
+        } else {
+            $recipients = Db::all(
+                'SELECT DISTINCT u.id, u.name, u.email FROM comments c JOIN users u ON u.id = c.user_id AND u.is_active = 1 ' . sprintf($member, 'c.family_id') . '
+                 WHERE c.share_id = ? AND c.family_id <> ?',
+                [$share['id'], $ownerId]
+            );
+            if ($recipients === [] && $meta['target_family_id'] !== null) {
+                $recipients = Db::all('SELECT u.id, u.name, u.email FROM users u ' . sprintf($member, '?') . " WHERE u.is_active = 1 AND fu.role = 'family_admin'",
+                    [(int) $meta['target_family_id']]);
+            }
+            $url = \App\Core\Config::get('app.url') . '/compartits/' . (int) $share['id'];
+        }
+        $excerpt = mb_strlen($body) > 280 ? mb_substr($body, 0, 277) . '...' : $body;
+        $sent = 0;
+        foreach ($recipients as $u) {
+            if ($userId !== null && (int) $u['id'] === $userId) {
+                continue;
+            }
+            self::queueMail((string) $u['email'], 'Comentari nou: ' . $meta['destination_name'], 'comment-received', [
+                'name' => (string) $u['name'], 'authorName' => (string) $meta['author_family'], 'destination' => (string) $meta['destination_name'],
+                'excerpt' => $excerpt, 'url' => $url,
+            ]);
+            $sent++;
+        }
+        return $sent;
+    }
+
+    /** @param array<string, mixed> $data */
+    private static function queueMail(string $to, string $subject, string $template, array $data): void
+    {
+        \App\Services\Queue\Queue::push('mail.send', ['to' => $to, 'subject' => $subject, 'template' => $template, 'data' => $data], null, 3);
+    }
+
     /** Esborra un comentari propi (de l'usuari) d'un fil al qual la família té accés. */
     public function deleteOwnComment(int $commentId, ?int $userId): bool
     {

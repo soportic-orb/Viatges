@@ -18,6 +18,8 @@ final class Scheduler
     public const TASKS = [
         'cache-cleanup' => ['cache.cleanup', 3, 15, null],
         'fuel-prices' => ['fuel.refresh', 6, 30, null],
+        'price-watch' => ['prices.watch', 7, 10, null],
+        'weekly-getaways' => ['getaways.weekly', 8, 5, 5],
     ];
 
     private const SETTING = 'schedule.last_run';

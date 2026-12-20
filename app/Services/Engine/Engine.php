@@ -60,8 +60,9 @@ final class Engine
     /**
      * Crea una execució per a una finestra de la família activa i n'encua la primera fase.
      * Si ja n'hi ha una en marxa per a la mateixa finestra, la reutilitza.
+     * Amb $notify (p. ex. 'weekly_getaway'), en acabar s'envia el resum corresponent per correu.
      */
-    public function start(int $windowId, ?int $userId): ?int
+    public function start(int $windowId, ?int $userId, ?string $notify = null): ?int
     {
         if ((new AvailabilityWindowRepository())->find($windowId) === null) {
             return null;
@@ -76,6 +77,7 @@ final class Engine
             'phase' => 'discover',
             'progress' => 0,
             'requested_by' => $userId,
+            'state' => $notify !== null ? json_encode(['notify' => $notify]) : null,
         ]);
         $this->queue($runId, 'discover');
         return $runId;
@@ -149,6 +151,14 @@ final class Engine
         }
         if ($next === null) {
             $this->runs->update($runId, ['status' => 'done', 'progress' => 100, 'finished_at' => gmdate('Y-m-d H:i:s')]);
+            if (($state['notify'] ?? null) === 'weekly_getaway') {
+                try {
+                    (new \App\Services\Follow\WeeklyGetaways())->sendDigest($runId);
+                } catch (\Throwable $e) {
+                    // Un correu que no surt no pot fer fallar una execució ja acabada.
+                    \App\Core\Logger::error('Resum d\'escapades no enviat', ['run_id' => $runId, 'error' => $e->getMessage()]);
+                }
+            }
             return null;
         }
         $this->queue($runId, $next);

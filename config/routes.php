@@ -24,6 +24,7 @@ use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\Sharing\SharingController;
 use App\Http\Controllers\Planner\ActivitiesController;
 use App\Http\Controllers\Planner\DashboardController;
+use App\Http\Controllers\Planner\FollowController;
 use App\Http\Controllers\Planner\ProposalsController;
 use App\Http\Controllers\StyleGuideController;
 use App\Http\Middleware\Authenticate;
@@ -106,6 +107,14 @@ return static function (Router $router): void {
                 $r->post('/activitats/{id:\d+}/amaga', [ActivitiesController::class, 'hide']);
                 $r->post('/activitats/{id:\d+}/mostra', [ActivitiesController::class, 'show']);
                 $r->post('/activitats/propies/{id:\d+}/esborra', [ActivitiesController::class, 'destroy']);
+
+                // Seguiment (F7): guardats, vigilància de preu, vots i viatges fets.
+                $r->get('/guardats', [FollowController::class, 'index'], 'follow');
+                $r->post('/propostes/{id:\d+}/vigila', [FollowController::class, 'watch']);
+                $r->post('/propostes/{id:\d+}/deixa-de-vigilar', [FollowController::class, 'unwatch']);
+                $r->post('/propostes/{id:\d+}/vota', [FollowController::class, 'vote']);
+                $r->post('/propostes/{id:\d+}/fet', [FollowController::class, 'markDone']);
+                $r->post('/viatges-fets/{id:\d+}/esborra', [FollowController::class, 'deleteDone']);
 
                 // Compartir entre famílies (vegeu App\Services\Sharing\SharedAccess).
                 $r->get('/compartits', [SharingController::class, 'index'], 'sharing');
