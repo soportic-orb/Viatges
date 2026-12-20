@@ -53,4 +53,23 @@ abstract class Controller
         }
         return (int) $value;
     }
+
+    /**
+     * Filtra una llista enviada des d'un grup de caselles amb les claus permeses
+     * (es manté l'ordre del catàleg i es descarten valors desconeguts).
+     *
+     * @param array<string, string> $allowed clau => etiqueta
+     * @return list<string>
+     */
+    protected function pickList(mixed $input, array $allowed): array
+    {
+        $values = is_array($input) ? array_map('strval', array_filter($input, 'is_scalar')) : [];
+        return array_values(array_filter(array_keys($allowed), static fn ($k): bool => in_array((string) $k, $values, true)));
+    }
+
+    /** @return array<string, string> Catàleg de config/catalog.php */
+    protected function catalog(string $key): array
+    {
+        return (array) \App\Core\Config::get('catalog.' . $key, []);
+    }
 }

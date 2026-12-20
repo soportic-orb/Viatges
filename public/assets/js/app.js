@@ -23,6 +23,28 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
+  // Demana confirmació abans d'enviar un formulari destructiu (text a data-message).
+  Alpine.data('confirmSubmit', function () {
+    return {
+      confirm: function (event) {
+        if (!window.confirm(this.$el.dataset.message || 'Segur?')) { event.preventDefault(); }
+      }
+    };
+  });
+
+  // Mostra els camps que depenen d'un selector (data-initial amb el valor inicial).
+  // Ús: x-data="kindSwitch" data-initial="child" i, als blocs, x-show="isChild" / x-show="isCampervan".
+  Alpine.data('kindSwitch', function () {
+    return {
+      kind: '',
+      init: function () { this.kind = this.$el.dataset.initial || ''; },
+      setKind: function (event) { this.kind = event.target.value; },
+      get isChild() { return this.kind === 'child'; },
+      get isAdult() { return this.kind !== 'child'; },
+      get isCampervan() { return this.kind === 'campervan'; }
+    };
+  });
+
   // Grup de filtres en forma de píndola (aria-pressed).
   Alpine.data('filterChips', function () {
     return {

@@ -344,6 +344,13 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - Viatgers, preferències, perfils de transport, infants i activitats, escapades, calendari (finestres + «caps de setmana lliures»).
 - Membres de la família (convidar adults, afegir infants) des del family_admin.
 - **Tests**: validació de formularis, càlcul d'edat a una data, generació de caps de setmana, aïllament de les noves rutes.
+- **Notes d'implementació (20-12-2026)**:
+  - Festius: taula global `holidays` (Catalunya, editable a `/admin/festius`) + taula de família `family_holidays` per als festius locals. La migració 003 carrega 2026 i 2027 (2027: Ordre EMT/52/2026, DOGC núm. 9637, 1-4-2026; consultat a cido.diba.cat i ara.cat el 20-12-2026). Els anys següents els afegeix el superadmin quan surti el DOGC.
+  - «Caps de setmana lliures»: dissabte–diumenge allargat amb els festius consecutius (generals i locals); es descarten els que se solapen amb finestres existents. Les finestres no es poden solapar.
+  - Edat dels infants: es considera que fan anys el dia 1 del mes de naixement.
+  - `/familia` la veu qualsevol membre (només lectura); l'edició és del family_admin.
+  - Invitacions d'un family_admin a un correu que ja té compte: no s'afegeix directament, la persona ha d'acceptar-la amb la seva contrasenya (el superadmin sí que pot afegir directament). La resposta és sempre la mateixa per no revelar si un correu té compte.
+  - La geocodificació de la població de sortida (lat/lon) queda per a F3 (connector ORS).
 
 ### F3 — Connectors
 - Interfícies, mocks, `ProviderGateway`, memòria cau compartida, quotes, `api_usage`, mode estimat.

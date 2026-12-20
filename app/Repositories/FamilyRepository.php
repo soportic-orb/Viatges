@@ -103,6 +103,11 @@ final class FamilyRepository
 
     public function countAdmins(int $familyId): int
     {
-        return (int) (Db::first("SELECT COUNT(*) AS n FROM family_user WHERE family_id = ? AND role = 'family_admin'", [$familyId])['n'] ?? 0);
+        // Només compten els administradors amb el compte actiu.
+        return (int) (Db::first(
+            "SELECT COUNT(*) AS n FROM family_user fu JOIN users u ON u.id = fu.user_id
+             WHERE fu.family_id = ? AND fu.role = 'family_admin' AND u.is_active = 1",
+            [$familyId]
+        )['n'] ?? 0);
     }
 }

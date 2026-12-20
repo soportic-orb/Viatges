@@ -8,6 +8,7 @@ $items = [
     ['/admin/families', 'Famílies', 'users'],
     ['/admin/usuaris', 'Usuaris', 'user'],
     ['/admin/invitacions', 'Invitacions', 'bell'],
+    ['/admin/festius', 'Festius', 'calendar'],
     ['/admin/actualitzacions', 'Actualitzacions', 'refresh'],
     ['/admin/registre', 'Registre', 'clock'],
 ];

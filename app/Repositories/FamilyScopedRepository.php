@@ -102,7 +102,16 @@ abstract class FamilyScopedRepository
      */
     private function filter(array $data): array
     {
-        return array_intersect_key($data, array_flip($this->columns));
+        $data = array_intersect_key($data, array_flip($this->columns));
+        foreach ($data as $col => $value) {
+            // PDO envia els paràmetres com a text: normalitzem booleans i llistes.
+            if (is_bool($value)) {
+                $data[$col] = (int) $value;
+            } elseif (is_array($value)) {
+                $data[$col] = json_encode(array_values($value), JSON_UNESCAPED_UNICODE);
+            }
+        }
+        return $data;
     }
 
     /**

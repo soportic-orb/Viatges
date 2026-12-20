@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Validator;
+use App\Http\Controllers\Controller;
+use App\Repositories\HolidayRepository;
+use App\Services\AuditLog;
+
+/**
+ * Festius generals de Catalunya (dades de referència). Els de cada any nou els afegeix
+ * el superadmin quan la Generalitat publica el calendari oficial (DOGC).
+ */
+final class HolidaysController extends Controller
+{
+    public function __construct(private readonly HolidayRepository $holidays = new HolidayRepository())
+    {
+    }
+
+    public function index(Request $request): Response
+    {
+        $years = $this->holidays->years();
+        $raw = (string) $request->query('any', '');
+        $year = ctype_digit($raw) ? (int) $raw : (int) date('Y');
+        return $this->view('admin.holidays', [
+            'title' => 'Festius',
+            'year' => $year,
+            'years' => array_values(array_unique(array_merge($years, [(int) date('Y'), (int) date('Y') + 1]))),
+            'holidays' => $this->holidays->between("{$year}-01-01", "{$year}-12-31"),
+        ]);
+    }
+
+    public function store(Request $request): Response
+    {
+        $v = Validator::make($request->all(), ['date' => 'required|date', 'name' => 'required|max:120'], ['date' => 'Data', 'name' => 'Nom']);
+        $errors = $v->errors();
+        $c = $v->validated();
+        if ($errors === [] && $this->holidays->exists((string) $c['date'])) {
+            $errors['date'] = 'Ja hi ha un festiu en aquesta data.';
+        }
+        $year = substr((string) ($c['date'] ?? date('Y')), 0, 4);
+        if ($errors !== []) {
+            return $this->invalid('/admin/festius?any=' . $year, $errors, $request->all());
+        }
+        $id = $this->holidays->create((string) $c['date'], (string) $c['name']);
+        AuditLog::record('holiday.created', 'holiday', $id, ['date' => $c['date'], 'name' => $c['name']]);
+        return $this->redirect('/admin/festius?any=' . $year, 'S\'ha afegit el festiu.');
+    }
+
+    public function destroy(Request $request): Response
+    {
+        $holiday = $this->holidays->find($this->intParam($request->param('id'))) ?? $this->notFound();
+        $this->holidays->delete((int) $holiday['id']);
+        AuditLog::record('holiday.deleted', 'holiday', (int) $holiday['id'], ['date' => $holiday['date'], 'name' => $holiday['name']]);
+        return $this->redirect('/admin/festius?any=' . substr((string) $holiday['date'], 0, 4), 'S\'ha esborrat el festiu.');
+    }
+}

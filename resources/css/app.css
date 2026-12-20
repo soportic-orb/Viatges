@@ -160,7 +160,11 @@
   .field-input[aria-invalid="true"] { @apply border-danger; }
   .field-select { @apply block min-h-11 w-full rounded-xl border border-line bg-surface px-3 pr-8 text-ink; }
   .check { @apply flex min-h-11 items-center gap-3; }
-  .check input { @apply size-5 accent-accent-btn; }
+  .check input { @apply size-5 shrink-0 accent-accent-btn; }
+  .fieldset { @apply m-0 min-w-0 border-0 p-0; }
+  .check-grid { @apply grid gap-x-4 sm:grid-cols-2; }
+  .panel { @apply rounded-card border border-line bg-surface p-5; }
+  .section-title { @apply text-2xl; }
 
   .table-wrap { @apply overflow-x-auto rounded-card border border-line bg-surface; }
   .table { @apply w-full text-left text-sm; }

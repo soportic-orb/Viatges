@@ -1,0 +1,228 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Family;
+
+use App\Core\Auth;
+use App\Core\Db;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Validator;
+use App\Http\Controllers\Controller;
+use App\Repositories\Family\AvailabilityWindowRepository;
+use App\Repositories\Family\FamilyHolidayRepository;
+use App\Repositories\HolidayRepository;
+use App\Services\Calendar\WeekendPlanner;
+use DateTimeImmutable;
+
+/**
+ * Calendari de disponibilitat (qualsevol adult membre de la família, decisió Q9):
+ * finestres de viatge o escapada, «marca tots els caps de setmana lliures» i festius locals.
+ */
+final class CalendarController extends Controller
+{
+    public const MAX_WINDOW_DAYS = 60;
+    public const MAX_WEEKEND_RANGE_DAYS = 366;
+
+    public function __construct(
+        private readonly AvailabilityWindowRepository $windows = new AvailabilityWindowRepository(),
+        private readonly FamilyHolidayRepository $localHolidays = new FamilyHolidayRepository(),
+    ) {
+    }
+
+    /** GET /calendari */
+    public function index(Request $request): Response
+    {
+        $today = new DateTimeImmutable('today');
+        $from = $today->format('Y-m-d');
+        $to = $today->modify('+12 months')->format('Y-m-d');
+        $past = $request->query('passades') === '1';
+        $windows = $past
+            ? $this->windows->between($today->modify('-2 years')->format('Y-m-d'), $today->modify('-1 day')->format('Y-m-d'))
+            : $this->windows->between($from, '9999-12-31');
+        return $this->view('calendar.index', [
+            'title' => 'Calendari',
+            'past' => $past,
+            'windows' => $windows,
+            'holidays' => $this->holidayMap($from, $to),
+            'localHolidays' => $this->localHolidays->all(),
+            'kinds' => $this->catalog('window_kinds'),
+            'tripTypes' => $this->catalog('trip_types'),
+            'modes' => $this->catalog('transport_modes'),
+            'today' => $from,
+            'weekendTo' => $today->modify('+3 months')->format('Y-m-d'),
+        ]);
+    }
+
+    /** POST /calendari */
+    public function store(Request $request): Response
+    {
+        [$data, $errors] = $this->validateWindow($request, null);
+        if ($errors !== []) {
+            return $this->invalid('/calendari#nova-finestra', $errors, $request->all());
+        }
+        $data['created_by'] = Auth::id();
+        $this->windows->insert($data);
+        return $this->redirect('/calendari', 'S\'ha afegit la finestra al calendari.');
+    }
+
+    /** GET /calendari/{id}/edita */
+    public function edit(Request $request): Response
+    {
+        return $this->view('calendar.edit', [
+            'title' => 'Edita la finestra',
+            'window' => $this->findOr404($request),
+            'kinds' => $this->catalog('window_kinds'),
+            'tripTypes' => $this->catalog('trip_types'),
+            'modes' => $this->catalog('transport_modes'),
+        ]);
+    }
+
+    /** POST /calendari/{id} */
+    public function update(Request $request): Response
+    {
+        $window = $this->findOr404($request);
+        $id = (int) $window['id'];
+        [$data, $errors] = $this->validateWindow($request, $id);
+        if ($errors !== []) {
+            return $this->invalid("/calendari/{$id}/edita", $errors, $request->all());
+        }
+        $this->windows->update($id, $data);
+        return $this->redirect('/calendari', 'S\'han desat els canvis.');
+    }
+
+    /** POST /calendari/{id}/esborra */
+    public function destroy(Request $request): Response
+    {
+        $window = $this->findOr404($request);
+        $this->windows->delete((int) $window['id']);
+        return $this->redirect('/calendari', 'S\'ha esborrat la finestra.');
+    }
+
+    /** POST /calendari/caps-de-setmana: crea una finestra d'escapada per a cada cap de setmana lliure del període. */
+    public function weekends(Request $request): Response
+    {
+        $v = Validator::make($request->all(), ['from' => 'required|date', 'to' => 'required|date'], ['from' => 'Des de', 'to' => 'Fins a']);
+        $errors = $v->errors();
+        if ($errors === []) {
+            $from = new DateTimeImmutable((string) $v->validated()['from']);
+            $to = new DateTimeImmutable((string) $v->validated()['to']);
+            $today = new DateTimeImmutable('today');
+            if ($from < $today) {
+                $errors['from'] = 'El període ha de començar avui o més endavant.';
+            } elseif ($to < $from) {
+                $errors['to'] = 'La data final ha de ser posterior a la inicial.';
+            } elseif ($from->diff($to)->days > self::MAX_WEEKEND_RANGE_DAYS) {
+                $errors['to'] = 'El període pot ser com a màxim d\'un any.';
+            }
+        }
+        if ($errors !== []) {
+            return $this->invalid('/calendari#caps-de-setmana', $errors, $request->all());
+        }
+        // Es consideren els festius fins a 4 dies abans i després per allargar els caps de setmana dels extrems.
+        $holidays = $this->holidayMap($from->modify('-4 days')->format('Y-m-d'), $to->modify('+4 days')->format('Y-m-d'));
+        $existing = $this->windows->between($from->modify('-4 days')->format('Y-m-d'), $to->modify('+4 days')->format('Y-m-d'));
+        $weekends = WeekendPlanner::freeWeekends($from, $to, $holidays, $existing);
+        $userId = Auth::id();
+        Db::transaction(function () use ($weekends, $userId): void {
+            foreach ($weekends as $w) {
+                $this->windows->insert([
+                    'starts_on' => $w['starts_on'],
+                    'ends_on' => $w['ends_on'],
+                    'kind' => 'getaway',
+                    'note' => $w['holidays'] === [] ? 'Cap de setmana' : 'Cap de setmana llarg (' . implode(', ', $w['holidays']) . ')',
+                    'created_by' => $userId,
+                ]);
+            }
+        });
+        $n = count($weekends);
+        return $this->redirect('/calendari', match ($n) {
+            0 => 'No hi havia cap cap de setmana lliure en aquest període.',
+            1 => 'S\'ha marcat 1 cap de setmana lliure.',
+            default => "S'han marcat {$n} caps de setmana lliures.",
+        });
+    }
+
+    /** POST /calendari/festius: festiu local de la família. */
+    public function storeHoliday(Request $request): Response
+    {
+        $v = Validator::make($request->all(), ['date' => 'required|date', 'name' => 'required|max:120'], ['date' => 'Data', 'name' => 'Nom del festiu']);
+        $errors = $v->errors();
+        if ($errors === [] && $this->localHolidays->findBy(['date' => $v->validated()['date']]) !== []) {
+            $errors['date'] = 'Ja hi ha un festiu local en aquesta data.';
+        }
+        if ($errors !== []) {
+            return $this->invalid('/calendari#festius', $errors, $request->all());
+        }
+        $this->localHolidays->insert($v->validated());
+        return $this->redirect('/calendari#festius', 'S\'ha afegit el festiu local.');
+    }
+
+    /** POST /calendari/festius/{id}/esborra */
+    public function destroyHoliday(Request $request): Response
+    {
+        $holiday = $this->localHolidays->find($this->intParam($request->param('id'))) ?? $this->notFound();
+        $this->localHolidays->delete((int) $holiday['id']);
+        return $this->redirect('/calendari#festius', 'S\'ha esborrat el festiu local.');
+    }
+
+    /** @return array<string, mixed> */
+    private function findOr404(Request $request): array
+    {
+        return $this->windows->find($this->intParam($request->param('id'))) ?? $this->notFound();
+    }
+
+    /**
+     * Festius generals i locals de la família, per data.
+     *
+     * @return array<string, string>
+     */
+    private function holidayMap(string $from, string $to): array
+    {
+        $map = [];
+        foreach ((new HolidayRepository())->between($from, $to) as $h) {
+            $map[(string) $h['date']] = (string) $h['name'];
+        }
+        foreach ($this->localHolidays->between($from, $to) as $h) {
+            $map[(string) $h['date']] = (string) $h['name'];
+        }
+        ksort($map);
+        return $map;
+    }
+
+    /** @return array{0: array<string, mixed>, 1: array<string, string>} */
+    private function validateWindow(Request $request, ?int $id): array
+    {
+        $v = Validator::make($request->all(), [
+            'starts_on' => 'required|date',
+            'ends_on' => 'required|date',
+            'kind' => 'required|in:' . implode(',', array_keys($this->catalog('window_kinds'))),
+            'trip_type' => 'in:' . implode(',', array_keys($this->catalog('trip_types'))),
+            'note' => 'max:255',
+        ], ['starts_on' => 'Primer dia', 'ends_on' => 'Últim dia', 'kind' => 'Tipus', 'trip_type' => 'Tipus de viatge', 'note' => 'Nota']);
+        $errors = $v->errors();
+        $c = $v->validated();
+        if (!isset($errors['starts_on']) && !isset($errors['ends_on'])) {
+            $start = new DateTimeImmutable((string) $c['starts_on']);
+            $end = new DateTimeImmutable((string) $c['ends_on']);
+            if ($end < $start) {
+                $errors['ends_on'] = 'L\'últim dia no pot ser anterior al primer.';
+            } elseif ($end < new DateTimeImmutable('today')) {
+                $errors['ends_on'] = 'La finestra no pot ser del tot en el passat.';
+            } elseif ($start->diff($end)->days + 1 > self::MAX_WINDOW_DAYS) {
+                $errors['ends_on'] = 'Una finestra pot durar com a màxim ' . self::MAX_WINDOW_DAYS . ' dies.';
+            } elseif ($this->windows->overlaps((string) $c['starts_on'], (string) $c['ends_on'], $id)) {
+                $errors['starts_on'] = 'Aquestes dates se solapen amb una altra finestra del calendari.';
+            }
+        }
+        return [[
+            'starts_on' => $c['starts_on'] ?? null,
+            'ends_on' => $c['ends_on'] ?? null,
+            'kind' => $c['kind'] ?? null,
+            'trip_type' => $c['trip_type'] ?? null,
+            'transport_modes' => $this->pickList($request->input('transport_modes'), $this->catalog('transport_modes')),
+            'note' => $c['note'] ?? null,
+        ], $errors];
+    }
+}

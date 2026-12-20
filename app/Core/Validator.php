@@ -79,6 +79,10 @@ final class Validator
                 continue;
             }
             $value = (string) $value;
+            if (in_array('numeric', $rules, true)) {
+                // Acceptem la coma decimal habitual en català.
+                $value = str_replace(',', '.', $value);
+            }
             foreach ($rules as $rule) {
                 [$name, $arg] = array_pad(explode(':', $rule, 2), 2, null);
                 $error = match ($name) {
@@ -87,6 +91,10 @@ final class Validator
                     'max' => mb_strlen($value) > (int) $arg ? "«{$label}» pot tenir com a màxim {$arg} caràcters." : null,
                     'in' => !in_array($value, explode(',', (string) $arg), true) ? "El valor de «{$label}» no és vàlid." : null,
                     'int' => filter_var($value, FILTER_VALIDATE_INT) === false ? "«{$label}» ha de ser un número enter." : null,
+                    'numeric' => !is_numeric($value) ? "«{$label}» ha de ser un número." : null,
+                    'min_value' => is_numeric($value) && (float) $value < (float) $arg ? "«{$label}» ha de ser com a mínim {$arg}." : null,
+                    'max_value' => is_numeric($value) && (float) $value > (float) $arg ? "«{$label}» pot ser com a màxim {$arg}." : null,
+                    'date' => !self::isDate($value) ? "«{$label}» ha de ser una data vàlida." : null,
                     'confirmed' => $value !== (string) ($this->data[$field . '_confirmation'] ?? '') ? "La confirmació de «{$label}» no coincideix." : null,
                     default => null,
                 };
@@ -97,5 +105,11 @@ final class Validator
             }
             $this->clean[$field] = in_array('email', $rules, true) ? mb_strtolower($value) : $value;
         }
+    }
+
+    private static function isDate(string $value): bool
+    {
+        $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        return $d !== false && $d->format('Y-m-d') === $value;
     }
 }

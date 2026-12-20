@@ -94,3 +94,37 @@ if (!function_exists('format_datetime')) {
         return $dt->setTimezone(new \DateTimeZone(date_default_timezone_get()))->format('d/m/Y H:i');
     }
 }
+
+if (!function_exists('json_list')) {
+    /**
+     * Descodifica una columna JSON que conté una llista (o en retorna una de buida).
+     *
+     * @return list<mixed>
+     */
+    function json_list(mixed $value): array
+    {
+        if (is_array($value)) {
+            return array_values($value);
+        }
+        if (!is_string($value) || $value === '') {
+            return [];
+        }
+        $decoded = json_decode($value, true);
+        return is_array($decoded) ? array_values($decoded) : [];
+    }
+}
+
+if (!function_exists('format_date')) {
+    /** Data ISO (Y-m-d) en format català curt: «dv. 3 d'abr. 2026». */
+    function format_date(string $isoDate, bool $withWeekday = true): string
+    {
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d', substr($isoDate, 0, 10));
+        if ($d === false) {
+            return $isoDate;
+        }
+        $days = ['dg.', 'dl.', 'dt.', 'dc.', 'dj.', 'dv.', 'ds.'];
+        $months = ['de gen.', 'de febr.', 'de març', 'd\'abr.', 'de maig', 'de juny', 'de jul.', 'd\'ag.', 'de set.', 'd\'oct.', 'de nov.', 'de des.'];
+        $text = $d->format('j') . ' ' . $months[(int) $d->format('n') - 1] . ' ' . $d->format('Y');
+        return $withWeekday ? $days[(int) $d->format('w')] . ' ' . $text : $text;
+    }
+}

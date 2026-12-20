@@ -74,4 +74,19 @@ final class InvitationRepository
              ORDER BY i.created_at DESC, i.id DESC LIMIT ' . max(1, $limit)
         );
     }
+
+    /**
+     * Invitacions pendents (no acceptades, no revocades, no caducades) d'una família.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function pendingForFamily(int $familyId): array
+    {
+        return Db::all(
+            'SELECT id, email, role, expires_at, created_at FROM invitations
+             WHERE family_id = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > UTC_TIMESTAMP()
+             ORDER BY created_at DESC, id DESC',
+            [$familyId]
+        );
+    }
 }

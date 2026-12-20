@@ -8,6 +8,7 @@ $ctx = FamilyContext::current();
 $families = $user !== null ? (new FamilyRepository())->familiesOf((int) $user['id']) : [];
 $nav = $ctx !== null ? [
     ['/', 'Inici', 'home'],
+    ['/calendari', 'Calendari', 'calendar'],
     ['/familia', 'Família', 'users'],
 ] : [];
 ?>

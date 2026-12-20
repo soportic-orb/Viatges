@@ -29,9 +29,11 @@ final class InvitationService
     }
 
     /**
-     * @return array{type: 'invited'|'added', id: int}
+     * @param bool $directAdd Si el correu ja té compte, l'afegeix directament (només el superadmin).
+     *                        Si és fals, la persona ha d'acceptar la invitació amb la seva contrasenya.
+     * @return array{type: 'invited'|'added'|'already_member', id: int}
      */
-    public function invite(string $email, ?int $familyId, ?string $role, bool $superadmin, ?int $invitedBy): array
+    public function invite(string $email, ?int $familyId, ?string $role, bool $superadmin, ?int $invitedBy, bool $directAdd = true): array
     {
         $email = mb_strtolower(trim($email));
         if ($familyId === null && !$superadmin) {
@@ -44,7 +46,10 @@ final class InvitationService
         $role = $familyId !== null ? ($role === 'family_admin' ? 'family_admin' : 'member') : null;
 
         $existing = $this->users->findByEmail($email);
-        if ($existing !== null) {
+        if ($existing !== null && $familyId !== null && !$superadmin && $this->families->roleOf((int) $existing['id'], $familyId) !== null) {
+            return ['type' => 'already_member', 'id' => (int) $existing['id']];
+        }
+        if ($existing !== null && $directAdd) {
             $userId = (int) $existing['id'];
             if ($familyId !== null) {
                 $this->families->addMember($familyId, $userId, (string) $role);
@@ -120,6 +125,36 @@ final class InvitationService
             }
             $this->invitations->markAccepted((int) $inv['id']);
             AuditLog::record('invitation.accepted', 'user', $userId, ['invitation' => (int) $inv['id']], $inv['family_id'] !== null ? (int) $inv['family_id'] : null);
+            return (array) $this->users->find($userId);
+        });
+    }
+
+    /**
+     * Accepta una invitació adreçada a un compte que ja existeix (la persona ja s'ha identificat
+     * amb la seva contrasenya). Només afegeix la pertinença a la família.
+     *
+     * @return array<string, mixed> Usuari
+     */
+    public function acceptExisting(string $token, int $userId): array
+    {
+        return Db::transaction(function () use ($token, $userId): array {
+            $inv = Db::first(
+                'SELECT * FROM invitations WHERE token_hash = ? AND accepted_at IS NULL AND revoked_at IS NULL
+                 AND expires_at > UTC_TIMESTAMP() FOR UPDATE',
+                [Token::hash($token)]
+            );
+            $user = $this->users->find($userId);
+            if ($inv === null || $user === null || mb_strtolower((string) $user['email']) !== mb_strtolower((string) $inv['email'])) {
+                throw new \RuntimeException('La invitació no és vàlida o ha caducat.');
+            }
+            if ($inv['family_id'] !== null) {
+                $this->families->addMember((int) $inv['family_id'], $userId, (string) ($inv['role'] ?? 'member'));
+            }
+            if ((int) $inv['is_superadmin'] === 1 && (int) $user['is_superadmin'] !== 1) {
+                $this->users->update($userId, (string) $user['name'], (bool) $user['is_active'], true);
+            }
+            $this->invitations->markAccepted((int) $inv['id']);
+            AuditLog::record('invitation.accepted', 'user', $userId, ['invitation' => (int) $inv['id'], 'existing' => true], $inv['family_id'] !== null ? (int) $inv['family_id'] : null);
             return (array) $this->users->find($userId);
         });
     }
