@@ -60,15 +60,20 @@ final class AiService
         return trim((string) file_get_contents($file));
     }
 
-    /** @param array<string, mixed> $input */
-    public function run(string $task, array $input, CallContext $ctx): AiResult
+    /**
+     * @param array<string, mixed> $input
+     * @param array{schema?: array<string, mixed>, model?: string} $options
+     *        schema: esquema ajustat per a aquesta crida (p. ex. enumeracions amb els ids vàlids);
+     *        model: fast | main | deep en lloc del de la tasca.
+     */
+    public function run(string $task, array $input, CallContext $ctx, array $options = []): AiResult
     {
         $config = Config::get("ai.tasks.{$task}");
         if (!is_array($config)) {
             throw new \InvalidArgumentException("Tasca de Claude desconeguda: {$task}");
         }
-        $model = (string) Config::get('providers.ai.models.' . ($config['model'] ?? 'fast'));
-        $request = new AiRequest($task, $model, self::prompt($task), $input, self::schema($task),
+        $model = (string) Config::get('providers.ai.models.' . ($options['model'] ?? $config['model'] ?? 'fast'));
+        $request = new AiRequest($task, $model, self::prompt($task), $input, $options['schema'] ?? self::schema($task),
             (int) ($config['max_tokens'] ?? 1000), (string) ($config['effort'] ?? 'low'));
         $client = $this->client();
         $lastReason = 'invalid_output';

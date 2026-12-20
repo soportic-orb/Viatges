@@ -5,7 +5,7 @@
  * @var \App\Core\View $view
  * @var array{name: string, kicker: string, dates: string, fit: int, transport: string, transport_icon: string,
  *            lodging: string, activities: int, total_cents: int, is_estimate: bool, delta_cents: int,
- *            campervan?: bool, photo?: array<string, string>|null} $p
+ *            campervan?: bool, photo?: array<string, mixed>|null, url?: string} $p
  */
 $deltaDown = $p['delta_cents'] < 0;
 ?>
@@ -15,7 +15,9 @@ $deltaDown = $p['delta_cents'] < 0;
     <div class="flex items-start justify-between gap-3">
       <div>
         <p class="kicker"><?= e($p['kicker']) ?></p>
-        <h3 class="mt-1 font-display text-xl font-semibold"><?= e($p['name']) ?></h3>
+        <h3 class="mt-1 font-display text-xl font-semibold">
+          <?php if (!empty($p['url'])): ?><a href="<?= e($p['url']) ?>" class="text-ink"><?= e($p['name']) ?></a><?php else: ?><?= e($p['name']) ?><?php endif; ?>
+        </h3>
         <p class="text-sm text-ink-soft"><?= e($p['dates']) ?></p>
       </div>
       <p class="shrink-0 rounded-full bg-surface-alt px-3 py-1 text-sm font-bold" aria-label="Encaix <?= e($p['fit']) ?> per cent"><?= e($p['fit']) ?>%</p>

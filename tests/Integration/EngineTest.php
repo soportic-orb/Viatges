@@ -1,0 +1,274 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Core\Config;
+use App\Core\Db;
+use App\Jobs\Job;
+use App\Providers\Ai\AiRequest;
+use App\Providers\Ai\MockAiClient;
+use App\Providers\Mock;
+use App\Services\Ai\AiService;
+use App\Services\Providers\Providers;
+use App\Services\Queue\Queue;
+use Tests\HttpTestCase;
+
+/**
+ * Motor de propostes de punta a punta amb proveïdors simulats: generació des del calendari,
+ * fases encadenades a la cua, composició del pla, rebuig d'ids inexistents, mode estimat
+ * i que a Claude no li arriba cap dada personal.
+ */
+final class EngineTest extends HttpTestCase
+{
+    private int $family;
+    private int $window;
+    private string $start;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        MockAiClient::reset();
+        AiService::fake(null);
+        Providers::reset();
+        Mock::resetCounters();
+
+        $this->family = $this->createFamily('Família Zebrina');
+        $this->addMember($this->family, $this->createUser('anna@example.com', 'Anna Secretària'), 'family_admin');
+        $this->loginAs('anna@example.com');
+        $this->post('/familia/viatgers', ['kind' => 'adult', 'display_name' => 'Pare Quirze']);
+        $this->post('/familia/viatgers', ['kind' => 'child', 'display_name' => 'Nena Ulrica', 'birth_month' => '4', 'birth_year' => '2019']);
+        $this->post('/familia/transport', ['kind' => 'car', 'name' => 'Cotxe Blauet', 'consumption_l_100km' => '6.5', 'fuel_type' => 'diesel']);
+        $this->post('/familia/preferencies', [
+            'origin_place' => 'Girona', 'origin_airports' => ['BCN', 'GRO'], 'budget_per_night' => '150', 'getaway_max' => '400',
+            'trip_max_travel_hours' => '8', 'getaway_max_travel_hours' => '3', 'transport_modes' => ['car', 'train', 'plane'],
+            'trip_types' => ['beach'], 'child_interests' => ['animals', 'water'], 'child_effort_level' => 'medium', 'child_effort_max_minutes' => '90',
+        ]);
+        $this->start = (new \DateTimeImmutable('+40 days'))->format('Y-m-d');
+        $end = (new \DateTimeImmutable('+42 days'))->format('Y-m-d');
+        $this->post('/calendari', ['starts_on' => $this->start, 'ends_on' => $end, 'kind' => 'getaway', 'note' => 'Nota privada Zebrina']);
+        $this->window = (int) Db::first('SELECT id FROM availability_windows')['id'];
+    }
+
+    protected function tearDown(): void
+    {
+        MockAiClient::reset();
+        Providers::reset();
+        parent::tearDown();
+    }
+
+    /** Processa la cua com el worker (sense límit de temps) i retorna quantes feines ha fet. */
+    private function drain(int $max = 30): int
+    {
+        $handlers = Config::get('jobs', []);
+        $done = 0;
+        while ($done < $max && ($job = Queue::reserve('test')) !== null) {
+            $handler = new $handlers[$job['type']]();
+            self::assertInstanceOf(Job::class, $handler);
+            try {
+                Queue::complete((int) $job['id'], $handler->handle((int) $job['id'], $job['payload']));
+            } catch (\Throwable $e) {
+                Queue::fail((int) $job['id'], $e->getMessage());
+            }
+            $done++;
+        }
+        return $done;
+    }
+
+    private function generate(): int
+    {
+        $res = $this->post("/calendari/{$this->window}/propostes");
+        self::assertSame(302, $res->status);
+        self::assertMatchesRegularExpression('#^/propostes/execucions/\d+$#', (string) $res->headers['Location']);
+        return (int) basename((string) $res->headers['Location']);
+    }
+
+    public function testExecucioCompletaAmbMocks(): void
+    {
+        $runId = $this->generate();
+        $page = $this->get("/propostes/execucions/{$runId}");
+        $this->assertSame(200, $page->status);
+        $this->assertStringContainsString('Estem preparant les propostes', $page->body);
+        $state = json_decode($this->get("/propostes/execucions/{$runId}/estat")->body, true);
+        $this->assertSame('pending', $state['status']);
+        $this->assertFalse($state['finished']);
+
+        $this->assertSame(5, $this->drain(), 'una feina per fase: descoberta, pre-filtre, preus, puntuació i fotos');
+
+        $run = Db::first('SELECT * FROM proposal_runs WHERE id = ?', [$runId]);
+        $this->assertSame('done', $run['status']);
+        $this->assertSame(100, (int) $run['progress']);
+        $state = json_decode($this->get("/propostes/execucions/{$runId}/estat")->body, true);
+        $this->assertTrue($state['finished']);
+
+        $proposals = Db::all('SELECT * FROM proposals WHERE proposal_run_id = ? ORDER BY score DESC', [$runId]);
+        $this->assertNotEmpty($proposals);
+        $this->assertLessThanOrEqual((int) Config::get('engine.priced_candidates'), count($proposals));
+        foreach ($proposals as $p) {
+            $this->assertSame($this->family, (int) $p['family_id']);
+            $this->assertSame($this->start, $p['starts_on']);
+            $this->assertGreaterThan(0, (int) $p['total_cents']);
+            $this->assertNotNull($p['photo_id'], 'cada proposta té foto');
+            $this->assertLessThanOrEqual(180, (int) $p['travel_minutes'], 'respecta el trajecte màxim de les escapades');
+            $breakdown = json_decode((string) $p['score_breakdown'], true);
+            $this->assertEqualsCanonicalizing(['price', 'fit', 'activities', 'travel', 'novelty'], array_keys($breakdown));
+            $kinds = array_column(Db::all('SELECT kind FROM proposal_items WHERE proposal_id = ?', [$p['id']]), 'kind');
+            $this->assertContains('transport', $kinds);
+            $this->assertContains('lodging', $kinds);
+            $this->assertContains('activity', $kinds);
+        }
+        // Escapada de 3 h des de Girona: res de Lisboa ni Roma.
+        $this->assertNotContains('pt-lisboa', array_column($proposals, 'destination_key'));
+        $this->assertNotContains('it-roma', array_column($proposals, 'destination_key'));
+
+        // Les dades compartides es reaprofiten: activitats i destinacions al catàleg global.
+        $this->assertGreaterThan(0, (int) Db::first('SELECT COUNT(*) n FROM activities')['n']);
+        $this->assertGreaterThan(0, (int) Db::first('SELECT COUNT(*) n FROM destinations')['n']);
+        $this->assertSame(1, (int) Db::first("SELECT COUNT(*) n FROM api_usage WHERE provider = 'claude' AND endpoint = 'discover_destinations'")['n']);
+
+        $body = $this->get("/propostes/execucions/{$runId}")->body;
+        $this->assertStringContainsString(e($proposals[0]['destination_name']), $body);
+        $this->assertStringContainsString('/propostes/' . $proposals[0]['id'], $body);
+        $this->assertStringContainsString('/propostes/' . $proposals[0]['id'], $this->get('/propostes')->body);
+    }
+
+    public function testComposicioEnObrirElDetall(): void
+    {
+        $this->generate();
+        $this->drain();
+        $p = Db::first('SELECT * FROM proposals ORDER BY score DESC LIMIT 1');
+
+        $page = $this->get('/propostes/' . $p['id']);
+        $this->assertSame(200, $page->status);
+        $this->assertStringContainsString('Preparant el pla dia a dia', $page->body);
+        $this->assertSame('pending', Db::first('SELECT compose_status FROM proposals WHERE id = ?', [$p['id']])['compose_status']);
+        $this->get('/propostes/' . $p['id']);
+        $this->assertSame(1, (int) Db::first("SELECT COUNT(*) n FROM jobs WHERE type = 'engine.compose'")['n'], 'no es duplica la feina');
+
+        $this->drain();
+        $row = Db::first('SELECT * FROM proposals WHERE id = ?', [$p['id']]);
+        $this->assertSame('done', $row['compose_status']);
+        $days = Db::all("SELECT * FROM proposal_items WHERE proposal_id = ? AND kind = 'day' ORDER BY day_number", [$p['id']]);
+        $this->assertCount(3, $days, 'tres dies per a dues nits');
+        $request = end(MockAiClient::$requests);
+        $this->assertSame('compose_plan', $request->task);
+        $this->assertSame('claude-sonnet-5-5', $request->model);
+        // L'esquema de la crida enumera només els ids de l'entrada.
+        $allowed = $request->schema['properties']['days']['items']['properties']['activity_ids']['items']['enum'];
+        $this->assertSame(array_column($request->input['activities'], 'id'), $allowed);
+
+        $body = $this->get('/propostes/' . $p['id'])->body;
+        $this->assertStringContainsString('Pla dia a dia', $body);
+        $this->assertStringContainsString('Desglossament del preu', $body);
+        $this->assertTrue(json_decode($this->get('/propostes/' . $p['id'] . '/estat')->body, true)['finished']);
+    }
+
+    public function testRebutjaIdsInexistentsDeClaude(): void
+    {
+        $this->generate();
+        $this->drain();
+        $p = Db::first('SELECT * FROM proposals ORDER BY score DESC LIMIT 1');
+        MockAiClient::handle('compose_plan', static fn (AiRequest $r): array => [
+            'why' => 'Prova',
+            'days' => array_map(static fn (int $d): array => ['day_number' => $d, 'title' => 'Dia', 'summary' => 'Res',
+                'activity_ids' => ['a999'], 'pace' => 'calm'], range(1, (int) $r->input['days_count'])),
+            'lodging' => ['lodging_id' => 'h77', 'reason' => 'Inventat'],
+            'tips' => [],
+        ]);
+        $before = count(MockAiClient::$requests);
+        $this->get('/propostes/' . $p['id']);
+        $this->drain();
+
+        $this->assertSame(2, count(MockAiClient::$requests) - $before, 'sortida no vàlida: un sol reintent');
+        $this->assertSame('failed', Db::first('SELECT compose_status FROM proposals WHERE id = ?', [$p['id']])['compose_status']);
+        $this->assertSame(0, (int) Db::first("SELECT COUNT(*) n FROM proposal_items WHERE kind = 'day'")['n']);
+        $this->assertStringContainsString('Torna-ho a provar', $this->get('/propostes/' . $p['id'])->body);
+
+        // En tornar-ho a provar amb una sortida vàlida, es compon.
+        MockAiClient::reset();
+        $this->post('/propostes/' . $p['id'] . '/composa');
+        $this->drain();
+        $this->assertSame('done', Db::first('SELECT compose_status FROM proposals WHERE id = ?', [$p['id']])['compose_status']);
+    }
+
+    public function testCapDadaPersonalArribaAClaude(): void
+    {
+        $this->generate();
+        $this->drain();
+        $p = Db::first('SELECT id FROM proposals LIMIT 1');
+        $this->get('/propostes/' . $p['id']);
+        $this->drain();
+
+        $tasks = array_map(static fn (AiRequest $r): string => $r->task, MockAiClient::$requests);
+        $this->assertContains('discover_destinations', $tasks);
+        $this->assertContains('compose_plan', $tasks);
+        $payload = json_encode(array_map(static fn (AiRequest $r): array => ['system' => $r->system, 'input' => $r->input], MockAiClient::$requests),
+            JSON_UNESCAPED_UNICODE);
+        foreach (['Zebrina', 'Anna', 'Secretària', 'Quirze', 'Ulrica', 'Blauet', 'anna@example.com', 'Nota privada', 'Girona', '2019',
+            'birth', 'display_name', 'email', 'origin_place', 'user_id', 'family_id'] as $secret) {
+            $this->assertStringNotContainsString($secret, $payload, "«{$secret}» no pot arribar a Claude");
+        }
+        // Sí que hi arriben les edats a la data del viatge i el nombre de viatgers.
+        $discover = MockAiClient::$requests[array_search('discover_destinations', $tasks, true)]->input;
+        $expectedAge = \App\Services\Family\Age::at(4, 2019, new \DateTimeImmutable($this->start));
+        $this->assertSame(['adults' => 1, 'children_ages' => [$expectedAge], 'total' => 2], $discover['travellers']);
+        // L'origen, només aproximat (un decimal, ~10 km).
+        $this->assertSame(42.0, $discover['origin']['approx_lat']);
+        $this->assertSame(2.8, $discover['origin']['approx_lon']);
+    }
+
+    public function testQuotaEsgotadaDonaPreusEstimats(): void
+    {
+        Db::query("UPDATE api_quotas SET monthly_limit = 0 WHERE provider = 'serpapi'");
+        $runId = $this->generate();
+        $this->drain();
+
+        $run = Db::first('SELECT * FROM proposal_runs WHERE id = ?', [$runId]);
+        $this->assertSame('done', $run['status'], 'sense quota el motor no falla');
+        $this->assertStringContainsString('alguns preus són estimats', (string) $run['notice']);
+        $this->assertSame(0, (int) Db::first("SELECT COUNT(*) n FROM proposal_items WHERE kind = 'lodging' AND price_kind = 'consulted'")['n']);
+        $this->assertSame(0, (int) Db::first('SELECT COUNT(*) n FROM proposals WHERE total_is_estimate = 0')['n']);
+        $this->assertStringContainsString('Preu estimat', $this->get("/propostes/execucions/{$runId}")->body);
+    }
+
+    public function testSiClaudeFallaLExecucioAcabaAmbUnMissatge(): void
+    {
+        MockAiClient::handle('discover_destinations', static fn (): ?array => null);
+        $runId = $this->generate();
+        $this->drain();
+
+        $run = Db::first('SELECT * FROM proposal_runs WHERE id = ?', [$runId]);
+        $this->assertSame('failed', $run['status']);
+        $this->assertStringContainsString('Torneu-ho a provar', (string) $run['error']);
+        $body = $this->get("/propostes/execucions/{$runId}")->body;
+        $this->assertStringContainsString('Torna-ho a provar', $body);
+        $this->assertSame(0, (int) Db::first('SELECT COUNT(*) n FROM proposals')['n']);
+    }
+
+    public function testLesDestinacionsDescartadesNoTornen(): void
+    {
+        $this->generate();
+        $this->drain();
+        $first = Db::first('SELECT * FROM proposals ORDER BY score DESC LIMIT 1');
+        Db::query("UPDATE proposals SET status = 'discarded' WHERE id = ?", [$first['id']]);
+
+        $runId = $this->generate();
+        $this->drain();
+        $keys = array_column(Db::all('SELECT destination_key FROM proposals WHERE proposal_run_id = ?', [$runId]), 'destination_key');
+        $this->assertNotContains($first['destination_key'], $keys);
+        $discover = array_values(array_filter(MockAiClient::$requests, static fn (AiRequest $r): bool => $r->task === 'discover_destinations'));
+        $this->assertContains($first['destination_name'], end($discover)->input['history']['avoid']);
+        // Les propostes noves de l'execució anterior se substitueixen; la descartada es conserva.
+        $this->assertNotNull(Db::first('SELECT id FROM proposals WHERE id = ?', [$first['id']]));
+        $this->assertSame(0, (int) Db::first("SELECT COUNT(*) n FROM proposals WHERE proposal_run_id <> ? AND status = 'new'", [$runId])['n']);
+    }
+
+    public function testUnaSolaExecucioAlhoraPerFinestra(): void
+    {
+        $a = $this->generate();
+        $b = $this->generate();
+        $this->assertSame($a, $b);
+        $this->assertSame(1, (int) Db::first('SELECT COUNT(*) n FROM proposal_runs')['n']);
+    }
+}

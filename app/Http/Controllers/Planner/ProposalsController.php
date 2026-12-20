@@ -1,0 +1,161 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Planner;
+
+use App\Core\Auth;
+use App\Core\Request;
+use App\Core\Response;
+use App\Http\Controllers\Controller;
+use App\Repositories\Family\AvailabilityWindowRepository;
+use App\Repositories\Family\ProposalItemRepository;
+use App\Repositories\Family\ProposalRepository;
+use App\Repositories\Family\ProposalRunRepository;
+use App\Services\Engine\ComposeService;
+use App\Services\Engine\Engine;
+use App\Services\Engine\ProposalPresenter;
+use App\Services\Engine\Scorer;
+
+/**
+ * Generació de propostes i progrés (qualsevol adult membre, decisió Q9). El tauler i el detall
+ * definitius arriben a F5; aquí hi ha les pantalles funcionals del motor.
+ */
+final class ProposalsController extends Controller
+{
+    public function __construct(
+        private readonly ProposalRunRepository $runs = new ProposalRunRepository(),
+        private readonly ProposalRepository $proposals = new ProposalRepository(),
+        private readonly ProposalItemRepository $items = new ProposalItemRepository(),
+        private readonly AvailabilityWindowRepository $windows = new AvailabilityWindowRepository(),
+    ) {
+    }
+
+    /** GET /propostes */
+    public function index(Request $request): Response
+    {
+        $cards = [];
+        foreach ($this->proposals->upcoming(60) as $p) {
+            $cards[] = ProposalPresenter::card($p, $this->items->forProposal((int) $p['id']));
+        }
+        return $this->view('proposals.index', ['title' => 'Propostes', 'cards' => $cards]);
+    }
+
+    /** POST /calendari/{id}/propostes */
+    public function generate(Request $request): Response
+    {
+        $windowId = $this->intParam($request->param('id'));
+        $window = $this->windows->find($windowId);
+        if ($window === null) {
+            $this->notFound();
+        }
+        if ((string) $window['ends_on'] < date('Y-m-d')) {
+            return $this->redirect('/calendari', 'Aquesta finestra ja ha passat.');
+        }
+        $runId = (new Engine())->start($windowId, Auth::id());
+        return $this->redirect('/propostes/execucions/' . $runId);
+    }
+
+    /** GET /propostes/execucions/{id} */
+    public function run(Request $request): Response
+    {
+        $run = $this->runs->find($this->intParam($request->param('id')));
+        if ($run === null) {
+            $this->notFound();
+        }
+        $cards = [];
+        if ($run['status'] === 'done') {
+            foreach ($this->proposals->forRun((int) $run['id']) as $p) {
+                $cards[] = ProposalPresenter::card($p, $this->items->forProposal((int) $p['id']));
+            }
+        }
+        return $this->view('proposals.run', [
+            'title' => 'Propostes en preparació',
+            'run' => $run,
+            'status' => self::runStatus($run),
+            'window' => $this->windows->find((int) $run['availability_window_id']),
+            'cards' => $cards,
+        ]);
+    }
+
+    /** GET /propostes/execucions/{id}/estat (JSON per a la barra de progrés) */
+    public function runState(Request $request): Response
+    {
+        $run = $this->runs->find($this->intParam($request->param('id')));
+        if ($run === null) {
+            $this->notFound();
+        }
+        return Response::json(self::runStatus($run))->withHeader('Cache-Control', 'no-store');
+    }
+
+    /** @return array{status: string, progress: int, label: string, finished: bool} */
+    private static function runStatus(array $run): array
+    {
+        $label = match ($run['status']) {
+            'pending' => 'En cua: començarà en menys d\'un minut',
+            'running' => Engine::PHASES[$run['phase']][1] ?? 'Treballant',
+            'done' => 'Propostes preparades',
+            default => (string) ($run['error'] ?? 'No s\'ha pogut completar'),
+        };
+        return [
+            'status' => (string) $run['status'],
+            'progress' => (int) $run['progress'],
+            'label' => $label,
+            'finished' => in_array($run['status'], ['done', 'failed'], true),
+        ];
+    }
+
+    /** GET /propostes/{id}: detall; la primera vegada encua la composició del pla. */
+    public function show(Request $request): Response
+    {
+        $id = $this->intParam($request->param('id'));
+        $p = $this->proposals->find($id);
+        if ($p === null) {
+            $this->notFound();
+        }
+        if ($p['compose_status'] === 'none') {
+            (new ComposeService())->request($id);
+            $p = $this->proposals->find($id) ?? $p;
+        }
+        $items = $this->items->forProposal($id);
+        $stored = json_decode((string) ($p['score_breakdown'] ?? 'null'), true) ?: [];
+        return $this->view('proposals.show', [
+            'title' => (string) $p['destination_name'],
+            'p' => $p,
+            'card' => ProposalPresenter::card($p, $items),
+            'items' => $items,
+            'composition' => json_decode((string) ($p['composition'] ?? 'null'), true),
+            // MySQL reordena les claus dels objectes JSON: es mostren en l'ordre de Scorer::LABELS.
+            'breakdown' => array_filter(array_map(
+                static fn (string $k): ?array => $stored[$k] ?? null,
+                array_keys(Scorer::LABELS)
+            ), static fn (?array $b): bool => $b !== null),
+        ]);
+    }
+
+    /** GET /propostes/{id}/estat (JSON: estat de la composició) */
+    public function composeState(Request $request): Response
+    {
+        $p = $this->proposals->find($this->intParam($request->param('id')));
+        if ($p === null) {
+            $this->notFound();
+        }
+        $status = (string) $p['compose_status'];
+        return Response::json([
+            'status' => $status,
+            'progress' => $status === 'done' ? 100 : 50,
+            'label' => $status === 'done' ? 'Pla preparat' : ($status === 'failed' ? 'No s\'ha pogut preparar el pla' : 'Preparant el pla dia a dia'),
+            'finished' => in_array($status, ['done', 'failed'], true),
+        ])->withHeader('Cache-Control', 'no-store');
+    }
+
+    /** POST /propostes/{id}/composa: torna a intentar la composició si va fallar. */
+    public function compose(Request $request): Response
+    {
+        $id = $this->intParam($request->param('id'));
+        if ((new ComposeService())->request($id) === null) {
+            $this->notFound();
+        }
+        return $this->redirect('/propostes/' . $id);
+    }
+}

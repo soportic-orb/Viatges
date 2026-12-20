@@ -378,6 +378,21 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - Cua de feines i worker; fases de descoberta, pre-filtre, preus, puntuació, fotos i composició; progrés a la interfície.
 - Prompts versionats i esquemes JSON; rebuig d'ids inexistents.
 - **Tests**: execució completa amb mocks; validació d'esquemes; cap dada personal als prompts (test que inspecciona el payload).
+- **Notes d'implementació (20-12-2026)**:
+  - Cada fase és una feina `engine.phase` (una sola temptativa: els proveïdors mai llancen excepcions; un error inesperat marca l'execució com a fallida amb un missatge). Les dades intermèdies van a `proposal_runs.state`. El worker executa la feina amb la família de l'execució com a família activa (`FamilyContext::runAs`), de manera que els repositoris segueixen aïllats.
+  - **Entrada de Claude** (`EngineProfile`): edats a la data d'inici, nombre d'adults, dates, preferències i historial (noms de destinacions guardades i descartades). La població de sortida **no s'envia**: només coordenades arrodonides a un decimal (~10 km) i els aeroports. Si la família no té població de sortida, es calcula des de Barcelona i es mostra un avís.
+  - **Descoberta** (Haiku, `discover_destinations`): fins a 12 candidates; les coordenades són les aproximades de Claude (no es geocodifiquen per estalviar quota). Les destinacions es desen al catàleg global `destinations`; les descartades per la família no tornen.
+  - **Pre-filtre**: cotxe i autocaravana amb ruta d'ORS (memòria cau de 30 dies; abans es descarten per estimació les que superen 1,5 × el temps màxim); avió, tren i autobús per estimació de distància. Autocaravana amb més km que el màxim diari: es permet en viatges (etapes) i no en escapades. El vaixell no s'estima automàticament. El mode principal és el més econòmic dels possibles. Passen a preus les 5 millors per encaix i trajecte (`ENGINE_PRICED_CANDIDATES`).
+  - **Preus**: hotels de SerpApi per candidata (3 opcions; la més econòmica és la que suma al total) i vols només si el mode principal és l'avió. Cotxe: carburant + peatges (sempre «estimat»). Tren i autobús: estimació per km amb descompte per edats (de 4 a 13 anys, 60 %; menors de 4, gratis). Sense quota o si el proveïdor falla: última dada coneguda o estimació, i avís a l'execució.
+  - **Puntuació**: pesos per defecte a `config/engine.php` (preu 30, encaix 25, activitats 20, trajecte 15, novetat 10). Pressupost de referència: escapada = `getaway_max_cents`; viatge = pressupost per nit × nits × 1,5.
+  - **Activitats**: catàleg global `activities` alimentat per Overpass (OSM) amb edats i esforç orientatius per categoria; se'n desen 8 per proposta, filtrades per edat i esforç. Les fonts Wikivoyage i Claude i `activities_custom` queden per a F5.
+  - **Composició** (Sonnet, `compose_plan`): només en obrir el detall (feina `engine.compose`). Activitats i allotjaments amb ids curts (`a1`, `h1`); l'esquema de cada crida enumera els ids vàlids i fixa el nombre de dies, i el servidor rebutja la sortida si n'hi ha d'inventats (un reintent; si torna a fallar, botó «Torna-ho a provar»). Opus només si `ENGINE_DEEP_ROUTES=true` i la ruta té diverses etapes. Es desa el model i l'empremta del prompt.
+  - Tornar a generar una finestra substitueix les propostes noves (no guardades) de l'execució anterior; no es pot llançar una segona execució mentre n'hi ha una en marxa.
+  - Consum típic d'una execució: 1 crida a Haiku, fins a 5 rutes d'ORS, fins a 5 cerques d'hotels a SerpApi (+ vols si cal), fins a 5 consultes d'Overpass i les fotos; tot amb memòria cau compartida.
+  - Desviacions respecte de §8: `proposals` afegeix `transport_mode`, `travel_minutes`, `reason`, `photo_id`, `currency` i `compose_status`; `proposal_runs` afegeix `progress`, `state`, `notice`, `error` i `requested_by`.
+  - Les escapades setmanals del divendres (`WeeklyGetaways`) i la vigilància de preus són de F7.
+  - Interfície mínima de F4: botó «Genera propostes» a cada finestra del calendari, pàgina de progrés (consulta l'estat cada 2,5 s), llistat `/propostes` i detall funcional. El disseny definitiu del tauler i del detall és de F5.
+  - S'ha corregit `tests/Isolation/FamilySqlScanTest.php`: la comprovació de `family_id` no reconeixia `CREATE TABLE IF NOT EXISTS` i no validava cap taula.
 
 ### F5 — Interfície principal
 - Tauler, detall del pla, escapades i activitats segons `docs/disseny/`.
@@ -411,9 +426,10 @@ Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):
 10. **OTA**: per **tags `vX.Y.Z`** de la branca principal, amb *deploy key* de només lectura si el repositori és privat.
 11. **Correus**: només en català; remitent configurable a `.env` (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`).
 
-Preguntes obertes (F3, pendents de validació):
+12. **Overpass** (validada el 20-12-2026, opció a): Viatges es considera ús no comercial (sense ingressos) i fa servir la instància principal (`https://overpass-api.de/api/interpreter`) amb un ritme molt baix i memòria cau de 30 dies. Si la política o l'ús canvien, n'hi ha prou de canviar `OVERPASS_URL`.
 
-12. **Overpass**: la política d'ús de `overpass-api.de` diu que l'ús en aplicacions i webs comercials va en contra de la política «en gairebé tots els casos». Opcions: (a) Viatges es considera ús no comercial (sense ingressos) i es fa servir la principal amb un ritme molt baix i memòria cau de 30 dies; (b) una altra instància pública; (c) instal·lar-ne una de pròpia. El connector agafa la instància d'`OVERPASS_URL`.
+Preguntes obertes:
+
 13. **Unsplash**: nom de l'aplicació registrada per al `utm_source` (`UNSPLASH_APP_NAME`, per defecte `viatges_soportic`).
 
 ## 14. Requisit transversal: actualitzable per OTA des del primer dia

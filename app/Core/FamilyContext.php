@@ -39,6 +39,25 @@ final class FamilyContext
         return self::$current;
     }
 
+    /**
+     * Executa codi amb una família activa fora d'una petició web (feines del worker).
+     * El rol 'system' no és d'administració; el context anterior es restaura sempre.
+     *
+     * @template T
+     * @param callable(): T $fn
+     * @return T
+     */
+    public static function runAs(int $familyId, callable $fn): mixed
+    {
+        $previous = self::$current;
+        self::$current = new self($familyId, '', 0, 'system');
+        try {
+            return $fn();
+        } finally {
+            self::$current = $previous;
+        }
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'family_admin';

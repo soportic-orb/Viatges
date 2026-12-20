@@ -45,6 +45,35 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
+  // Progrés d'una feina del servidor: consulta data-url cada 2,5 s i recarrega la pàgina en acabar.
+  // Ús: x-data="pollStatus" data-url="/…/estat" data-progress="10" data-label="…".
+  Alpine.data('pollStatus', function () {
+    return {
+      progress: 0,
+      label: '',
+      timer: null,
+      init: function () {
+        var self = this;
+        this.progress = parseInt(this.$el.dataset.progress || '0', 10);
+        this.label = this.$el.dataset.label || '';
+        this.timer = setInterval(function () { self.check(); }, 2500);
+      },
+      destroy: function () { clearInterval(this.timer); },
+      check: function () {
+        var self = this;
+        fetch(this.$el.dataset.url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            if (!data) { return; }
+            self.progress = data.progress;
+            self.label = data.label;
+            if (data.finished) { clearInterval(self.timer); window.location.reload(); }
+          })
+          .catch(function () { /* es tornarà a provar al següent interval */ });
+      }
+    };
+  });
+
   // Grup de filtres en forma de píndola (aria-pressed).
   Alpine.data('filterChips', function () {
     return {

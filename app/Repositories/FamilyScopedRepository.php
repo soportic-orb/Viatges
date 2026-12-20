@@ -108,7 +108,9 @@ abstract class FamilyScopedRepository
             if (is_bool($value)) {
                 $data[$col] = (int) $value;
             } elseif (is_array($value)) {
-                $data[$col] = json_encode(array_values($value), JSON_UNESCAPED_UNICODE);
+                // Llistes (claus numèriques) es reindexen; els objectes es mantenen.
+                $isList = array_filter(array_keys($value), 'is_string') === [];
+                $data[$col] = json_encode($isList ? array_values($value) : $value, JSON_UNESCAPED_UNICODE);
             }
         }
         return $data;

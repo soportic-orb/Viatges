@@ -9,6 +9,7 @@
 /** @var array<string, string> $modes */
 /** @var string $today */
 /** @var string $weekendTo */
+/** @var array<int, array<string, mixed>> $runs Última execució del motor per finestra */
 $view->extends('layouts.app', ['title' => 'Calendari']);
 $monthNames = ['gener', 'febrer', 'març', 'abril', 'maig', 'juny', 'juliol', 'agost', 'setembre', 'octubre', 'novembre', 'desembre'];
 $byMonth = [];
@@ -47,7 +48,20 @@ $days = static fn (array $w): int => (new DateTimeImmutable((string) $w['starts_
               </div>
             </div>
             <?php if (!$past): ?>
-              <a href="/calendari/<?= e($w['id']) ?>/edita" class="btn-ghost w-11 shrink-0 px-0" aria-label="Edita la finestra del <?= e(format_date((string) $w['starts_on'], false)) ?>"><?= icon('pencil', 'size-4') ?></a>
+              <?php $run = $runs[(int) $w['id']] ?? null; $when = format_date((string) $w['starts_on'], false); ?>
+              <div class="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                <?php if ($run !== null && in_array($run['status'], ['pending', 'running'], true)): ?>
+                  <a href="/propostes/execucions/<?= e($run['id']) ?>" class="btn-ghost text-sm"><?= icon('clock', 'size-4') ?>Preparant…</a>
+                <?php elseif ($run !== null && $run['status'] === 'done'): ?>
+                  <a href="/propostes/execucions/<?= e($run['id']) ?>" class="btn-ghost text-sm" aria-label="Veure les propostes del <?= e($when) ?>"><?= icon('map-2', 'size-4') ?>Propostes</a>
+                <?php else: ?>
+                  <form method="post" action="/calendari/<?= e($w['id']) ?>/propostes">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="btn-ghost text-sm" aria-label="Genera propostes per al <?= e($when) ?>"><?= icon('search', 'size-4') ?>Genera propostes</button>
+                  </form>
+                <?php endif; ?>
+                <a href="/calendari/<?= e($w['id']) ?>/edita" class="btn-ghost w-11 shrink-0 px-0" aria-label="Edita la finestra del <?= e($when) ?>"><?= icon('pencil', 'size-4') ?></a>
+              </div>
             <?php endif; ?>
           </li>
         <?php endforeach; ?>

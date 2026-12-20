@@ -52,6 +52,7 @@ final class CalendarController extends Controller
             'modes' => $this->catalog('transport_modes'),
             'today' => $from,
             'weekendTo' => $today->modify('+3 months')->format('Y-m-d'),
+            'runs' => (new \App\Repositories\Family\ProposalRunRepository())->latestByWindow(),
         ]);
     }
 

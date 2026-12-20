@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers\Ai;
+
+/**
+ * Respostes simulades realistes per a les tasques del motor (mode PROVIDER_AI=mock), perquè tot
+ * el flux funcioni sense clau. Són deterministes i fan servir només dades de l'entrada.
+ */
+final class MockResponses
+{
+    /** [nom, país, lat, lon, aeroport, estació, element emblemàtic, tipus] */
+    private const DESTINATIONS = [
+        ['Cadaqués', 'ES', 42.2888, 3.2779, 'GRO', 'Figueres Vilafant', 'badia de Cadaqués', ['beach', 'culture']],
+        ['Vall de Boí', 'ES', 42.5216, 0.8355, null, null, 'església de Sant Climent de Taüll', ['mountain', 'culture', 'nature']],
+        ['Delta de l\'Ebre', 'ES', 40.7065, 0.7300, 'REU', 'L\'Aldea-Amposta-Tortosa', 'llacunes del Delta de l\'Ebre', ['nature', 'beach']],
+        ['Olot', 'ES', 42.1817, 2.4890, 'GRO', null, 'volcà de Santa Margarida', ['nature', 'rural']],
+        ['Salou', 'ES', 41.0763, 1.1416, 'REU', 'Salou', 'platja de Llevant de Salou', ['beach', 'theme_park']],
+        ['Andorra la Vella', 'AD', 42.5063, 1.5218, null, null, 'vall d\'Andorra', ['mountain', 'snow', 'nature']],
+        ['Carcassona', 'FR', 43.2130, 2.3491, 'CCF', 'Carcassonne', 'ciutat medieval de Carcassona', ['culture', 'city']],
+        ['Perpinyà', 'FR', 42.6887, 2.8948, 'PGF', 'Perpignan', 'Castellet de Perpinyà', ['city', 'culture']],
+        ['Peníscola', 'ES', 40.3596, 0.4069, 'CDT', 'Benicarló-Peníscola', 'castell de Peníscola', ['beach', 'culture']],
+        ['València', 'ES', 39.4699, -0.3763, 'VLC', 'València Joaquín Sorolla', 'Ciutat de les Arts i les Ciències', ['city', 'beach', 'culture']],
+        ['Tolosa', 'FR', 43.6047, 1.4442, 'TLS', 'Toulouse Matabiau', 'Capitole de Tolosa', ['city', 'culture']],
+        ['Ciutadella de Menorca', 'ES', 40.0012, 3.8410, 'MAH', null, 'cala Macarelleta', ['beach', 'nature']],
+        ['Lisboa', 'PT', 38.7223, -9.1393, 'LIS', null, 'torre de Belém', ['city', 'culture']],
+        ['Annecy', 'FR', 45.8992, 6.1294, 'GVA', 'Annecy', 'llac d\'Annecy', ['mountain', 'nature']],
+        ['Roma', 'IT', 41.9028, 12.4964, 'FCO', 'Roma Termini', 'Colosseu de Roma', ['city', 'culture']],
+        ['Albarrasí', 'ES', 40.4077, -1.4440, null, null, 'muralles d\'Albarrasí', ['culture', 'rural']],
+    ];
+
+    /** @return array<string, mixed>|null */
+    public static function for(AiRequest $request): ?array
+    {
+        return match ($request->task) {
+            'discover_destinations' => self::discover($request->input),
+            'compose_plan' => self::compose($request->input),
+            'photo_pick' => self::photoPick($request->input),
+            default => null,
+        };
+    }
+
+    /** @param array<string, mixed> $in */
+    private static function discover(array $in): array
+    {
+        $wanted = (array) ($in['trip_types'] ?? []);
+        $avoid = array_map('mb_strtolower', (array) ($in['history']['avoid'] ?? []));
+        $list = array_values(array_filter(self::DESTINATIONS, static fn (array $d): bool => !in_array(mb_strtolower($d[0]), $avoid, true)));
+        // Primer les que encaixen amb els tipus demanats (ordre estable).
+        usort($list, static fn (array $a, array $b): int => (int) (array_intersect($b[7], $wanted) !== []) <=> (int) (array_intersect($a[7], $wanted) !== []));
+        $out = [];
+        foreach (array_slice($list, 0, 12) as $d) {
+            $out[] = [
+                'name' => $d[0], 'country' => $d[1], 'lat' => $d[2], 'lon' => $d[3], 'airport_iata' => $d[4],
+                'station' => $d[5], 'landmark' => $d[6], 'trip_types' => $d[7],
+                'reason' => 'Bona opció per a aquestes dates: ' . mb_strtolower(implode(' i ', array_map(
+                    static fn (string $t): string => (string) (\App\Core\Config::get('catalog.trip_types', [])[$t] ?? $t), array_slice($d[7], 0, 2)
+                ))) . ', amb activitats per a totes les edats.',
+            ];
+        }
+        return ['candidates' => $out];
+    }
+
+    /**
+     * Tria la primera candidata que no sembli un retrat.
+     *
+     * @param array<string, mixed> $in
+     */
+    private static function photoPick(array $in): array
+    {
+        foreach ((array) ($in['candidates'] ?? []) as $c) {
+            if (array_intersect((array) ($c['tags'] ?? []), ['portrait', 'person', 'people']) === []) {
+                return ['index' => (int) $c['index'], 'alt' => mb_substr('Vista de ' . ($in['destination'] ?? 'la destinació'), 0, 160)];
+            }
+        }
+        return ['index' => -1, 'alt' => ''];
+    }
+
+    /** @param array<string, mixed> $in */
+    private static function compose(array $in): array
+    {
+        $days = max(1, (int) ($in['days_count'] ?? 1));
+        $ids = array_column((array) ($in['activities'] ?? []), 'id');
+        $plan = [];
+        for ($d = 1; $d <= $days; $d++) {
+            $first = $d === 1;
+            $last = $d === $days && $days > 1;
+            $chosen = ($first || $last) ? array_slice($ids, ($d - 1) * 2, 1) : array_slice($ids, ($d - 1) * 2, 2);
+            $plan[] = [
+                'day_number' => $d,
+                'title' => $first ? 'Arribada i primer tomb' : ($last ? 'Últim matí i tornada' : 'Dia ' . $d . ' a ' . ($in['destination']['name'] ?? 'la destinació')),
+                'summary' => $first ? 'Viatge, instal·lació a l\'allotjament i passeig tranquil per situar-vos.'
+                    : ($last ? 'Matí lleuger abans de tornar, sense presses.' : 'Activitat principal al matí, dinar sense pressa i tarda tranquil·la.'),
+                'activity_ids' => array_values($chosen),
+                'pace' => ($first || $last) ? 'calm' : 'balanced',
+            ];
+        }
+        $lodging = $in['lodgings'][0]['id'] ?? null;
+        return [
+            'why' => 'Encaixa amb el que busqueu: ' . ($in['destination']['name'] ?? 'la destinació') . ' té activitats adequades per a les edats dels infants i un trajecte assumible.',
+            'days' => $plan,
+            'lodging' => ['lodging_id' => $lodging, 'reason' => $lodging !== null ? 'Bona relació entre preu i valoració per a famílies.' : 'No hi ha opcions consultades.'],
+            'tips' => ['Reserveu les activitats amb places limitades amb antelació.'],
+        ];
+    }
+}

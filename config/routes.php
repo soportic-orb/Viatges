@@ -22,6 +22,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\Media\PhotoController;
 use App\Http\Controllers\PasswordController;
+use App\Http\Controllers\Planner\ProposalsController;
 use App\Http\Controllers\StyleGuideController;
 use App\Http\Middleware\Authenticate;
 use App\Http\Middleware\RedirectIfAuthenticated;
@@ -83,6 +84,15 @@ return static function (Router $router): void {
                 $r->get('/calendari/{id:\d+}/edita', [CalendarController::class, 'edit'], 'calendar.edit');
                 $r->post('/calendari/{id:\d+}', [CalendarController::class, 'update']);
                 $r->post('/calendari/{id:\d+}/esborra', [CalendarController::class, 'destroy']);
+
+                // Motor de propostes: qualsevol adult membre (decisió Q9).
+                $r->post('/calendari/{id:\d+}/propostes', [ProposalsController::class, 'generate'], 'proposals.generate');
+                $r->get('/propostes', [ProposalsController::class, 'index'], 'proposals');
+                $r->get('/propostes/execucions/{id:\d+}', [ProposalsController::class, 'run'], 'proposals.run');
+                $r->get('/propostes/execucions/{id:\d+}/estat', [ProposalsController::class, 'runState']);
+                $r->get('/propostes/{id:\d+}', [ProposalsController::class, 'show'], 'proposals.show');
+                $r->get('/propostes/{id:\d+}/estat', [ProposalsController::class, 'composeState']);
+                $r->post('/propostes/{id:\d+}/composa', [ProposalsController::class, 'compose']);
 
                 // Configuració de la família: només family_admin.
                 $r->group('/familia', [RequireFamilyAdmin::class], static function (Router $r): void {

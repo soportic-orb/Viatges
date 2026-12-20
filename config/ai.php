@@ -9,5 +9,7 @@ declare(strict_types=1);
 return [
     'tasks' => [
         'photo_pick' => ['model' => 'fast', 'effort' => 'low', 'max_tokens' => 400],
+        'discover_destinations' => ['model' => 'fast', 'effort' => 'low', 'max_tokens' => 4000],
+        'compose_plan' => ['model' => 'main', 'effort' => 'medium', 'max_tokens' => 6000],
     ],
 ];

@@ -43,7 +43,7 @@ final class FamilySqlScanTest extends TestCase
         }
         self::assertNotSame('', $sql);
         foreach (FamilyTables::ALL as $table) {
-            if (!preg_match('/CREATE TABLE\s+`?' . preg_quote($table) . '`?\s*\((.*?)\)\s*ENGINE/is', $sql, $m)) {
+            if (!preg_match('/CREATE TABLE\s+(?:IF NOT EXISTS\s+)?`?' . preg_quote($table) . '`?\s*\((.*?)\)\s*ENGINE/is', $sql, $m)) {
                 continue; // La taula encara no existeix (es crea en fases posteriors).
             }
             self::assertMatchesRegularExpression('/\bfamily_id\b[^,]*NOT NULL/i', $m[1], $table);
