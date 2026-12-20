@@ -21,6 +21,7 @@ final class ContrastTest extends TestCase
         ['accent-ink', 'bg'], ['accent-ink', 'surface'],
         ['#FFFFFF', 'accent-btn'], ['#FFFFFF', 'accent-btn-hover'], ['#FFFFFF', 'brand'], ['#FFFFFF', 'brand-hover'],
         ['on-dark', 'dark'], ['on-dark-soft', 'dark'], ['on-dark-accent', 'dark'],
+        ['danger', 'surface'], ['danger', 'bg'],
     ];
 
     /** @return array<string, array{string}> */

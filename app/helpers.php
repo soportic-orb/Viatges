@@ -56,3 +56,41 @@ if (!function_exists('format_eur')) {
         return number_format($cents / 100, $decimals ? 2 : 0, ',', '.') . "\u{00A0}€";
     }
 }
+
+if (!function_exists('old')) {
+    /** Valor enviat abans d'un error de validació. */
+    function old(string $key, mixed $default = ''): mixed
+    {
+        $old = \App\Core\Session::getFlash('_old', []);
+        return is_array($old) && array_key_exists($key, $old) ? $old[$key] : $default;
+    }
+}
+
+if (!function_exists('field_error')) {
+    /** Primer error de validació d'un camp, o null. */
+    function field_error(string $key): ?string
+    {
+        $errors = \App\Core\Session::getFlash('_errors', []);
+        return is_array($errors) && isset($errors[$key]) ? (string) $errors[$key] : null;
+    }
+}
+
+if (!function_exists('url')) {
+    /** URL d'una ruta amb nom. */
+    function url(string $name, array $params = []): string
+    {
+        return \App\Core\App::router()->url($name, $params);
+    }
+}
+
+if (!function_exists('format_datetime')) {
+    /** Data i hora (UTC a la BD) en hora local: 20/12/2026 14:05. */
+    function format_datetime(?string $utc): string
+    {
+        if ($utc === null || $utc === '') {
+            return '';
+        }
+        $dt = new \DateTimeImmutable($utc, new \DateTimeZone('UTC'));
+        return $dt->setTimezone(new \DateTimeZone(date_default_timezone_get()))->format('d/m/Y H:i');
+    }
+}

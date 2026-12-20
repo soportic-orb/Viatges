@@ -34,7 +34,8 @@ app/
   Core/            Router, Request, Response, View, Session, Csrf, Auth, Db, Config, Migrator, Mailer, Logger, Validator
   Http/
     Controllers/   Auth/, Admin/, Family/, Planner/, Sharing/, Media/
-    Middleware/    Auth, RequireRole, ActiveFamily, Csrf, Maintenance, RateLimit
+    Middleware/    StartSession, VerifyCsrf, SecurityHeaders, CheckMaintenance, Authenticate,
+                   RequireFamily (família activa), RequireFamilyAdmin, RequireSuperadmin
   Repositories/    FamilyScopedRepository (base) i repositoris concrets
   Services/        Engine/, Pricing/, Quota/, Cache/, Sharing/, Photos/, Gdpr/, Ota/
   Providers/       Flights/, Hotels/, Availability/, Routes/, Fuel/, Places/, Wiki/, Photos/, Ai/

@@ -20,6 +20,7 @@
   <a href="#contingut" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn-primary">Salta al contingut</a>
   <?= $view->partial('partials.header') ?>
   <main id="contingut" class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <?= $view->partial('partials.flash') ?>
     <?= $view->section('content') ?>
   </main>
   <?= $view->partial('partials.footer') ?>

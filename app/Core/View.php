@@ -40,7 +40,10 @@ final class View
         while ($this->layout !== null) {
             $layout = $this->layout;
             $this->layout = null;
-            $this->sections['content'] ??= $content;
+            // Layouts niats: la sortida de cada nivell és el contingut del següent.
+            if (trim($content) !== '' || !isset($this->sections['content'])) {
+                $this->sections['content'] = $content;
+            }
             $content = $this->renderFile($layout, array_merge($data, $this->layoutData));
         }
         return $content;

@@ -55,14 +55,21 @@ Node **no** és necessari: el CSS compilat es versiona.
    php bin/install.php
    ```
 
-   L'instal·lador comprova els requisits, crea el `.env` (permisos `0600`, amb `APP_KEY` generada), executa les migracions i fa una comprovació de salut.
+   L'instal·lador comprova els requisits, crea el `.env` (permisos `0600`, amb `APP_KEY` generada), executa les migracions, **crea el primer superadmin** (correu, nom i contrasenya que tries tu; l'entrada no es mostra per pantalla) i fa una comprovació de salut. La resta d'usuaris s'hi incorporen per invitació des del panell.
 
-7. **Comprova** que `https://viatges.soportic.es/salut` respon `{"status":"ok", ...}` i que la pàgina principal mostra la guia d'estil.
+7. **Comprova** que `https://viatges.soportic.es/salut` respon `{"status":"ok", ...}` i que pots entrar a `/entrar` amb el superadmin.
 
-8. **Crons** (*Cron Jobs* del lloc). A F0 encara no n'hi ha cap d'imprescindible; a partir de F4 caldran aquests (vegeu `PLAN.md` §11):
+8. **SMTP**: omple les claus `MAIL_*` del `.env`. Sense `MAIL_HOST`, els correus (invitacions, restabliment de contrasenya) no s'envien i s'escriuen a `storage/logs/mail-*.log`.
+
+9. **Crons** (*Cron Jobs* del lloc). Des de F1 cal el worker cada minut (executa, entre d'altres, les actualitzacions llançades des del panell):
 
    ```
    * * * * *   php /home/USUARI/htdocs/viatges.soportic.es/bin/worker.php
+   ```
+
+   A partir de F4 s'hi afegirà la còpia diària (vegeu `PLAN.md` §11):
+
+   ```
    0 2 * * *   php /home/USUARI/htdocs/viatges.soportic.es/bin/backup.php --rotate
    ```
 
@@ -82,7 +89,7 @@ Seqüència: mode manteniment → còpia de la BD (`storage/backups/`) → `git 
 
 L'OTA es nega a actualitzar si hi ha canvis locals al codi del servidor: no editis fitxers directament al servidor.
 
-A partir de F1 també es podrà llançar des del panell de superadmin.
+També es pot llançar des del panell: **Administració → Actualitzacions** (cal confirmar la contrasenya). El panell només crea una feina a la cua; l'executa el worker del cron al cap de menys d'un minut, i l'historial i el progrés es veuen a la mateixa pàgina.
 
 ### Publicar una versió nova (desenvolupament)
 

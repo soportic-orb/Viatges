@@ -14,6 +14,12 @@ final class Session
         if (session_status() === PHP_SESSION_ACTIVE) {
             return;
         }
+        if (PHP_SAPI === 'cli') {
+            // Tests i scripts: sessió en memòria (sense cookies ni BD).
+            $_SESSION ??= [];
+            self::ageFlash();
+            return;
+        }
         $lifetime = (int) Config::get('app.session.lifetime', 1209600);
         session_set_save_handler(new DatabaseSessionHandler($lifetime), true);
         ini_set('session.use_strict_mode', '1');
@@ -52,6 +58,8 @@ final class Session
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
         }
+        // El token CSRF es renova amb la sessió.
+        unset($_SESSION['_csrf']);
     }
 
     public static function destroy(): void
@@ -71,6 +79,14 @@ final class Session
     public static function getFlash(string $key, mixed $default = null): mixed
     {
         return $_SESSION['_flash']['old'][$key] ?? $default;
+    }
+
+    /** Errors de validació i valors antics per tornar a mostrar un formulari. */
+    public static function flashInput(array $errors, array $old): void
+    {
+        unset($old['password'], $old['password_confirmation'], $old['current_password'], $old['_token']);
+        self::flash('_errors', $errors);
+        self::flash('_old', $old);
     }
 
     private static function ageFlash(): void

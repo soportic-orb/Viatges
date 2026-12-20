@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 /**
  * Primera instal·lació: comprova requisits, crea el .env de manera interactiva,
- * executa les migracions i fa una comprovació de salut.
- * (La creació del primer superadmin s'hi afegeix a F1.)
+ * executa les migracions, crea el primer superadmin i fa una comprovació de salut.
+ * La contrasenya del superadmin s'escriu al terminal (no es mostra ni es desa enlloc més).
  *
  * Ús: php bin/install.php
  */
@@ -108,7 +108,39 @@ $migrator = new Migrator(Db::connection(), Config::basePath('database/migrations
 $done = $migrator->migrate(fn (string $l) => print('  ' . $l . PHP_EOL));
 echo '  ' . count($done) . " aplicades.\n";
 
-// 4. Salut.
+// 4. Primer superadmin.
+$users = new \App\Repositories\UserRepository();
+if ($users->countActiveSuperadmins() === 0) {
+    echo "\nPrimer superadmin\n";
+    do {
+        $email = mb_strtolower(ask('Correu'));
+    } while (filter_var($email, FILTER_VALIDATE_EMAIL) === false && print("  Correu no vàlid.\n"));
+    $name = ask('Nom', 'Administrador');
+    while (true) {
+        $password = ask('Contrasenya (mínim ' . \App\Services\Auth\PasswordPolicy::MIN . ' caràcters)', '', true);
+        $problem = \App\Services\Auth\PasswordPolicy::check($password, $email);
+        if ($problem !== null) {
+            echo '  ' . $problem . PHP_EOL;
+            continue;
+        }
+        if (ask('Repeteix la contrasenya', '', true) !== $password) {
+            echo "  No coincideixen.\n";
+            continue;
+        }
+        break;
+    }
+    if ($users->findByEmail($email) !== null) {
+        echo "  Ja existeix un usuari amb aquest correu: no el modifico.\n";
+    } else {
+        $id = $users->create($email, $name, $password, true);
+        \App\Core\Db::query("INSERT INTO audit_log (user_id, action, target_type, target_id) VALUES (?, 'user.created_by_installer', 'user', ?)", [$id, $id]);
+        echo "  Superadmin creat. Entra a " . Config::get('app.url') . "/entrar\n";
+    }
+} else {
+    echo "\nJa hi ha un superadmin actiu.\n";
+}
+
+// 5. Salut.
 $result = (new HealthCheck())->run();
 echo "\nComprovació de salut: " . ($result['ok'] ? 'correcta' : 'amb errors') . "\n";
 foreach ($result['checks'] as $name => $check) {

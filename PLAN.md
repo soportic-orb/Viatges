@@ -334,7 +334,7 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 
 ### F1 — Usuaris i famílies
 - Autenticació (entrar, sortir, recuperar), límit d'intents, invitacions per correu (72 h).
-- Rols, `family_user`, selector de família, middleware `ActiveFamily` i `RequireRole`.
+- Rols, `family_user`, selector de família, middleware `RequireFamily`, `RequireFamilyAdmin` i `RequireSuperadmin` (el límit d'intents és el servei `Auth/RateLimiter`).
 - `FamilyScopedRepository` + `FamilyContext` + test estàtic d'SQL.
 - Panell superadmin: famílies (crear, editar, desactivar), usuaris, invitacions, i **actualitzacions OTA** (llistat de tags, llançar l'actualització com a feina, veure el log). `audit_log`.
 - Creació del primer superadmin a `bin/install.php`.
