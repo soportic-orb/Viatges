@@ -220,6 +220,36 @@ final class EngineTest extends HttpTestCase
         $this->assertSame(2.8, $discover['origin']['approx_lon']);
     }
 
+    public function testLocalitzaLaPoblacioDeSortidaSiNoTeCoordenades(): void
+    {
+        // Com si s'hagués desat quan el geocodificador no estava configurat.
+        Db::query('UPDATE preferences SET origin_lat = NULL, origin_lon = NULL');
+        $this->assertStringContainsString('Encara no s', $this->get('/familia/preferencies')->body);
+
+        $runId = $this->generate();
+        $this->drain();
+
+        $run = Db::first('SELECT * FROM proposal_runs WHERE id = ?', [$runId]);
+        $this->assertSame('done', $run['status']);
+        $this->assertStringNotContainsString('Barcelona', (string) $run['notice']);
+        $prefs = Db::first('SELECT origin_lat, origin_lon FROM preferences');
+        $this->assertNotNull($prefs['origin_lat'], 'les coordenades es desen per a les properes execucions');
+        $this->assertStringNotContainsString('Encara no s', $this->get('/familia/preferencies')->body);
+    }
+
+    public function testPoblacioQueNoEsTrobaDonaUnAvisPropi(): void
+    {
+        Db::query("UPDATE preferences SET origin_place = 'Llocinexistent', origin_lat = NULL, origin_lon = NULL");
+        $runId = $this->generate();
+        $this->drain();
+
+        $run = Db::first('SELECT * FROM proposal_runs WHERE id = ?', [$runId]);
+        $this->assertStringContainsString('No s\'ha pogut localitzar la població de sortida', (string) $run['notice']);
+        $this->assertStringNotContainsString('No teniu població de sortida', (string) $run['notice']);
+        $this->assertSame(0, (int) Db::first("SELECT COUNT(*) n FROM cache_places WHERE source = 'mock_geocode' AND query LIKE '%llocinexistent%'")['n'],
+            'una geocodificació sense resultats no es desa a la memòria cau');
+    }
+
     public function testQuotaEsgotadaDonaPreusEstimats(): void
     {
         Db::query("UPDATE api_quotas SET monthly_limit = 0 WHERE provider = 'serpapi'");

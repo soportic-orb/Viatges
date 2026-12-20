@@ -35,6 +35,8 @@ final class ProviderGateway
      * @param array<mixed> $query Consulta normalitzada
      * @param callable(): array<mixed> $fetcher Fa la crida real i retorna dades normalitzades
      * @param (callable(array<mixed>): ?int)|null $minPrice Preu mínim de la resposta, per a l'històric
+     * @param (callable(array<mixed>): bool)|null $cacheable Si retorna false, la resposta no es desa a la
+     *        memòria cau (p. ex. una geocodificació sense resultats, que s'ha de poder tornar a provar)
      */
     public function fetch(
         string $scope,
@@ -45,6 +47,7 @@ final class ProviderGateway
         callable $fetcher,
         CallContext $ctx,
         ?callable $minPrice = null,
+        ?callable $cacheable = null,
     ): ProviderResult {
         $hash = SharedCache::hash($source, $query);
         $cached = $this->cache->get($scope, $source, $hash);
@@ -71,7 +74,9 @@ final class ProviderGateway
         }
         $ms = (int) ((hrtime(true) - $started) / 1_000_000);
 
-        $this->cache->put($scope, $source, $hash, $query, $data, $ttl, $minPrice !== null ? $minPrice($data) : null);
+        if ($cacheable === null || $cacheable($data)) {
+            $this->cache->put($scope, $source, $hash, $query, $data, $ttl, $minPrice !== null ? $minPrice($data) : null);
+        }
         UsageRecorder::record($provider, $source, $ctx->familyId, $ctx->purpose, false, 'ok', $ms);
         return new ProviderResult($data, false, false, new \DateTimeImmutable('now', new \DateTimeZone('UTC')));
     }

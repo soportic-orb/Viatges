@@ -97,6 +97,30 @@ final class DashboardTest extends HttpTestCase
         $this->assertStringContainsString('/propostes/' . $rows[0]['id'], $this->get('/escapades', ['preu' => '7'])->body);
     }
 
+    public function testCalendariDeTresMesosMostraLesPropostesDelPeriode(): void
+    {
+        $this->proposals();
+        $window = Db::first('SELECT * FROM availability_windows');
+        $id = (int) $window['id'];
+        $count = (int) Db::first('SELECT COUNT(*) n FROM proposals')['n'];
+
+        $body = $this->get('/')->body;
+        $this->assertStringContainsString('id="calendari-propostes"', $body);
+        $this->assertMatchesRegularExpression('#href="/\?mes=\d{4}-\d{2}&amp;finestra=' . $id . '\#periode"[^>]*class="[^"]*cal-getaway#', $body);
+        $this->assertStringContainsString(tn(':n proposta', ':n propostes', $count), $body);
+        $this->assertStringNotContainsString('id="periode-finestra-', $body, 'sense triar cap període no es mostra el bloc');
+
+        $month = substr((string) $window['starts_on'], 0, 7);
+        $body = $this->get('/', ['finestra' => (string) $id])->body;
+        $this->assertStringContainsString('id="periode-finestra-' . $id . '"', $body);
+        $this->assertStringContainsString('aria-current="true"', $body);
+        $this->assertStringContainsString('href="/?mes=' . $month . '&amp;finestra=' . $id . '#periode"', $body, 'la graella comença al mes del període triat');
+
+        // Un mes fora de rang o una finestra que no és de la família no trenquen la pàgina.
+        $this->assertSame(200, $this->get('/', ['mes' => '1999-01', 'finestra' => '999999'])->status);
+        $this->assertStringNotContainsString('id="periode-finestra-', $this->get('/', ['finestra' => '999999'])->body);
+    }
+
     public function testGuardaDescartaIRecupera(): void
     {
         $id = (int) $this->proposals()[0]['id'];

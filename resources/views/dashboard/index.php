@@ -7,6 +7,9 @@
 /** @var list<array<string, mixed>> $saved */
 /** @var list<array<string, mixed>> $trips */
 /** @var list<array<string, mixed>> $getaways */
+/** @var array<string, mixed> $grid */
+/** @var array<string, mixed>|null $selected */
+/** @var string $today */
 $view->extends('layouts.app', ['title' => t('Inici')]);
 $daysTo = $next !== null ? (int) (new DateTimeImmutable('today'))->diff(new DateTimeImmutable((string) $next['window']['starts_on']))->days : null;
 ?>
@@ -47,6 +50,8 @@ $daysTo = $next !== null ? (int) (new DateTimeImmutable('today'))->diff(new Date
     </ul>
   </section>
 <?php endif; ?>
+
+<?= $view->partial('dashboard._calendar', ['grid' => $grid, 'selected' => $selected, 'today' => $today]) ?>
 
 <?php if ($saved !== []): ?>
   <section class="mt-10" aria-labelledby="guardades">

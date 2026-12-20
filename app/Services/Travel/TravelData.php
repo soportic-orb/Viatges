@@ -68,7 +68,8 @@ final class TravelData
         $p = Providers::routes();
         $text = trim(preg_replace('/\s+/', ' ', $text) ?? '');
         return $this->gateway->fetch('places', $p->geocodeSource(), $p->geocodeQuotaProvider(), ['text' => mb_strtolower($text)],
-            self::ttl('geocode'), fn (): array => ['results' => $p->geocode($text)], $ctx);
+            self::ttl('geocode'), fn (): array => ['results' => $p->geocode($text)], $ctx,
+            cacheable: static fn (array $data): bool => ($data['results'] ?? []) !== []);
     }
 
     public function places(PlacesQuery $query, CallContext $ctx): ProviderResult

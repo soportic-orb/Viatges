@@ -218,6 +218,9 @@
   .cal-day.cal-getaway, .cal-swatch.cal-getaway { @apply bg-accent-btn/15 text-accent-ink hover:bg-accent-btn/25; }
   button.cal-day.is-selected, .cal-swatch.cal-selected { @apply bg-brand text-white hover:bg-brand-hover; }
   .cal-day.is-today.cal-trip, button.cal-day.is-today.is-selected { @apply text-white; }
+  .cal-day.cal-empty, .cal-swatch.cal-empty { @apply bg-surface-alt text-ink hover:bg-line; }
+  .cal-swatch.cal-empty { @apply ring-1 ring-line; }
+  .cal-day.is-current { @apply font-bold underline decoration-2 underline-offset-4; }
   .cal-swatch { @apply inline-block size-4 rounded-full; }
   .cal-holiday-dot { @apply absolute bottom-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-current; }
   .cal-holiday-dot.is-legend { @apply relative bottom-auto left-auto inline-block translate-x-0 bg-ink-soft; }

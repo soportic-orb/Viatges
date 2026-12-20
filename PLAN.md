@@ -484,6 +484,16 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
   - Sense JavaScript, la graella es pot consultar i el formulari complet continua funcionant.
   - **OTA**: sense migracions ni claus noves de `.env`; CSS compilat i JS versionats.
 
+### Després de F8 — Calendari a l'inici i població de sortida (0.5.0)
+- Demanat per l'usuari el 20-12-2026: a la pàgina principal, un calendari de 3 mesos amb les propostes; en tocar-lo es veuen les propostes del període.
+  - `dashboard/_calendar.php`: mateixa graella navegable que el calendari (`App\Services\Calendar\MonthGrid`, compartida amb `CalendarController`), amb `?mes=AAAA-MM&finestra=ID`. Els períodes amb propostes es pinten pel tipus (viatge o escapada) i els que encara no en tenen, en gris. Cada dia del període és un enllaç (sense JavaScript) que mostra a sota el bloc de la finestra amb les seves targetes o el botó per generar-ne. Una finestra que no és de la família s'ignora.
+- Error reportat el 20-12-2026: en generar propostes, «No teniu població de sortida» tot i tenir-la. Causa: les coordenades només es calculaven en desar les preferències; si es van desar quan el geocodificador no estava configurat, la població quedava sense coordenades.
+  - El motor (`Engine::locateOrigin`) la localitza en generar propostes i desa les coordenades; si no es troba, l'avís diu que no s'ha pogut localitzar (diferent de no tenir-ne).
+  - Les geocodificacions sense resultat ja no es desen a la memòria cau compartida (`ProviderGateway::fetch(..., cacheable:)`).
+  - Les preferències avisen si la població encara no s'ha pogut localitzar.
+- Quan Claude retorna una sortida no vàlida, es registra el motiu d'aturada (`stop_reason`) i els tokens de sortida al registre `providers`, per diagnosticar errors com el del pla dia a dia.
+- **OTA**: sense migracions ni claus noves de `.env`; CSS compilat versionat.
+
 ---
 
 ## 13. Decisions preses

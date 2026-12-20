@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Repositories\Family\AvailabilityWindowRepository;
 use App\Repositories\Family\FamilyHolidayRepository;
 use App\Repositories\HolidayRepository;
+use App\Services\Calendar\MonthGrid;
 use App\Services\Calendar\WeekendPlanner;
 use DateTimeImmutable;
 
@@ -25,9 +26,6 @@ final class CalendarController extends Controller
     public const MAX_WINDOW_DAYS = 60;
     public const MAX_WEEKEND_RANGE_DAYS = 366;
     /** Mesos visibles a la graella i fins on es pot avançar (des del mes actual). */
-    public const GRID_MONTHS = 3;
-    public const GRID_MAX_MONTHS = 24;
-
     public function __construct(
         private readonly AvailabilityWindowRepository $windows = new AvailabilityWindowRepository(),
         private readonly FamilyHolidayRepository $localHolidays = new FamilyHolidayRepository(),
@@ -45,21 +43,17 @@ final class CalendarController extends Controller
             ? $this->windows->between($today->modify('-2 years')->format('Y-m-d'), $today->modify('-1 day')->format('Y-m-d'))
             : $this->windows->between($from, '9999-12-31');
         // Graella de 3 mesos navegable (?mes=AAAA-MM), des del mes actual fins a 2 anys endavant.
-        $firstMonth = $today->modify('first day of this month');
-        $lastStart = $firstMonth->modify('+' . (self::GRID_MAX_MONTHS - self::GRID_MONTHS) . ' months');
-        $gridStart = $this->monthParam($request->query('mes')) ?? $firstMonth;
-        $gridStart = $gridStart < $firstMonth ? $firstMonth : ($gridStart > $lastStart ? $lastStart : $gridStart);
-        $gridEnd = $gridStart->modify('+' . self::GRID_MONTHS . ' months -1 day');
-        $gridWindows = $this->windows->between($gridStart->format('Y-m-d'), $gridEnd->format('Y-m-d'));
+        $range = MonthGrid::range($request->query('mes'));
+        $gridWindows = $this->windows->between($range['start']->format('Y-m-d'), $range['end']->format('Y-m-d'));
         return $this->view('calendar.index', [
             'title' => t('Calendari'),
             'grid' => [
-                'start' => $gridStart,
-                'months' => self::GRID_MONTHS,
-                'prev' => $gridStart > $firstMonth ? $gridStart->modify('-' . self::GRID_MONTHS . ' months') : null,
-                'next' => $gridStart < $lastStart ? $gridStart->modify('+' . self::GRID_MONTHS . ' months') : null,
-                'windows' => $this->windowsByDate($gridWindows, $gridStart, $gridEnd),
-                'holidays' => $this->holidayMap($gridStart->format('Y-m-d'), $gridEnd->format('Y-m-d')),
+                'start' => $range['start'],
+                'months' => $range['months'],
+                'prev' => $range['prev'],
+                'next' => $range['next'],
+                'windows' => MonthGrid::windowsByDate($gridWindows, $range['start'], $range['end']),
+                'holidays' => $this->holidayMap($range['start']->format('Y-m-d'), $range['end']->format('Y-m-d')),
             ],
             'past' => $past,
             'windows' => $windows,
@@ -84,7 +78,7 @@ final class CalendarController extends Controller
         $data['created_by'] = Auth::id();
         $this->windows->insert($data);
         // Des de la graella, es torna als mateixos mesos.
-        $month = $this->monthParam($request->input('mes'));
+        $month = MonthGrid::monthParam($request->input('mes'));
         $back = $month !== null ? '/calendari?mes=' . $month->format('Y-m') . '#graella' : '/calendari';
         return $this->redirect($back, t('S\'ha afegit la finestra al calendari.'));
     }
@@ -186,35 +180,6 @@ final class CalendarController extends Controller
         $holiday = $this->localHolidays->find($this->intParam($request->param('id'))) ?? $this->notFound();
         $this->localHolidays->delete((int) $holiday['id']);
         return $this->redirect('/calendari#festius', t('S\'ha esborrat el festiu local.'));
-    }
-
-    /** Primer dia del mes indicat com a AAAA-MM, o null si no és vàlid. */
-    private function monthParam(mixed $value): ?DateTimeImmutable
-    {
-        if (!is_string($value) || preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $value) !== 1) {
-            return null;
-        }
-        return new DateTimeImmutable($value . '-01');
-    }
-
-    /**
-     * Finestra que ocupa cada dia de la graella, amb la posició dins la finestra (per arrodonir-ne els extrems).
-     *
-     * @param list<array<string, mixed>> $windows
-     * @return array<string, array{id: int, kind: string, first: bool, last: bool}>
-     */
-    private function windowsByDate(array $windows, DateTimeImmutable $from, DateTimeImmutable $to): array
-    {
-        $map = [];
-        foreach ($windows as $w) {
-            $start = new DateTimeImmutable((string) $w['starts_on']);
-            $end = new DateTimeImmutable((string) $w['ends_on']);
-            for ($d = max($start, $from); $d <= min($end, $to); $d = $d->modify('+1 day')) {
-                $key = $d->format('Y-m-d');
-                $map[$key] = ['id' => (int) $w['id'], 'kind' => (string) $w['kind'], 'first' => $d == $start, 'last' => $d == $end];
-            }
-        }
-        return $map;
     }
 
     /** @return array<string, mixed> */

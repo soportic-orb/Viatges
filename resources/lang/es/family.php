@@ -317,4 +317,5 @@ return [
     'Selecció' => 'Selección',
     'Més opcions' => 'Más opciones',
     'Desfés la selecció' => 'Deshaz la selección',
+    'Encara no s\'ha pogut localitzar la població de sortida. Reviseu-ne el nom i deseu les preferències; mentrestant, els trajectes es calculen des de Barcelona.' => 'Todavía no se ha podido localizar la población de salida. Revisad el nombre y guardad las preferencias; mientras tanto, los trayectos se calculan desde Barcelona.',
 ];
