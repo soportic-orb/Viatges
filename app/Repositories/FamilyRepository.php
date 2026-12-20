@@ -34,6 +34,28 @@ final class FamilyRepository
         return Db::all('SELECT id, name FROM families WHERE is_active = 1 ORDER BY name');
     }
 
+    /**
+     * Famílies a les quals es pot compartir (actives, sense la pròpia), amb el nom visible en compartir.
+     *
+     * @return array<int, string> id => nom visible
+     */
+    public function shareTargets(int $exceptFamilyId): array
+    {
+        $out = [];
+        foreach (Db::all("SELECT id, COALESCE(NULLIF(share_display_name, ''), name) AS label FROM families
+                          WHERE is_active = 1 AND id <> ? ORDER BY label", [$exceptFamilyId]) as $f) {
+            $out[(int) $f['id']] = (string) $f['label'];
+        }
+        return $out;
+    }
+
+    /** Nom visible en compartir d'una família. */
+    public function displayName(int $familyId): string
+    {
+        $f = Db::first("SELECT COALESCE(NULLIF(share_display_name, ''), name) AS label FROM families WHERE id = ?", [$familyId]);
+        return (string) ($f['label'] ?? '');
+    }
+
     public function create(string $name, ?string $shareName): int
     {
         Db::query('INSERT INTO families (name, share_display_name) VALUES (?, ?)', [$name, $shareName]);

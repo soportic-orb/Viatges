@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Planner;
 
 use App\Core\Auth;
+use App\Core\FamilyContext;
 use App\Core\Request;
 use App\Core\Response;
 use App\Http\Controllers\Controller;
@@ -12,10 +13,13 @@ use App\Repositories\Family\AvailabilityWindowRepository;
 use App\Repositories\Family\ProposalItemRepository;
 use App\Repositories\Family\ProposalRepository;
 use App\Repositories\Family\ProposalRunRepository;
+use App\Repositories\Family\ShareRepository;
+use App\Repositories\FamilyRepository;
 use App\Services\Engine\ComposeService;
 use App\Services\Engine\Engine;
 use App\Services\Engine\ProposalPresenter;
 use App\Services\Engine\Scorer;
+use App\Services\Sharing\SharedAccess;
 
 /**
  * Generació de propostes i progrés (qualsevol adult membre, decisió Q9). El tauler i el detall
@@ -155,11 +159,24 @@ final class ProposalsController extends Controller
         }
         $items = $this->items->forProposal($id);
         $stored = json_decode((string) ($p['score_breakdown'] ?? 'null'), true) ?: [];
+        $ctx = FamilyContext::require();
+        $access = new SharedAccess();
+        $shares = [];
+        foreach ((new ShareRepository())->activeForProposal($id) as $row) {
+            $owned = $access->findOwned((int) $row['id']);
+            if ($owned !== null) {
+                $shares[] = $owned + ['thread' => $access->thread($owned)];
+            }
+        }
         return $this->view('proposals.show', [
             'title' => (string) $p['destination_name'],
             'p' => $p,
             'card' => ProposalPresenter::card($p, $items),
             'items' => $items,
+            'shares' => $shares,
+            'isAdmin' => $ctx->isAdmin(),
+            'shareTargets' => $ctx->isAdmin() ? (new FamilyRepository())->shareTargets($ctx->familyId) : [],
+            'origin' => $p['origin_family_id'] !== null ? (new FamilyRepository())->displayName((int) $p['origin_family_id']) : null,
             'composition' => json_decode((string) ($p['composition'] ?? 'null'), true),
             // MySQL reordena les claus dels objectes JSON: es mostren en l'ordre de Scorer::LABELS.
             'breakdown' => array_filter(array_map(

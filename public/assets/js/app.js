@@ -24,6 +24,17 @@ document.addEventListener('alpine:init', function () {
   });
 
   // Demana confirmació abans d'enviar un formulari destructiu (text a data-message).
+  // Finestra modal amb <dialog> natiu (focus atrapat i tecla Esc del navegador).
+  // Ús: x-data="modal", un botó amb @click="show" i un <dialog x-ref="dialog"> amb un botó @click="hide".
+  Alpine.data('modal', function () {
+    return {
+      // data-open="1": s'obre en carregar (p. ex. per mostrar un error de validació del formulari).
+      init: function () { if (this.$el.dataset.open === '1') { this.$refs.dialog.showModal(); } },
+      show: function () { this.$refs.dialog.showModal(); },
+      hide: function () { this.$refs.dialog.close(); }
+    };
+  });
+
   Alpine.data('confirmSubmit', function () {
     return {
       confirm: function (event) {

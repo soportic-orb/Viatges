@@ -35,6 +35,7 @@ final class Engine
     /** fase => [percentatge en començar-la, etiqueta per a la interfície] */
     public const PHASES = [
         'discover' => [5, 'Buscant destinacions per a les vostres dates'],
+        'clone' => [5, 'Preparant la vostra versió de la proposta'],
         'prefilter' => [25, 'Comprovant els trajectes'],
         'price' => [45, 'Consultant preus de transport i allotjament'],
         'score' => [70, 'Buscant activitats i puntuant'],
@@ -80,6 +81,30 @@ final class Engine
         return $runId;
     }
 
+    /**
+     * Execució per recalcular una proposta compartida (clonar): un sol candidat conegut, sense
+     * descoberta amb Claude. El resultat es desa com a proposta guardada, amb referència a l'original.
+     *
+     * @param array<string, mixed> $candidate Mateix format que els candidats de la descoberta
+     * @param array{share_id: int, source_proposal_id: int, origin_family_id: int} $source
+     */
+    public function startClone(int $windowId, ?int $userId, array $candidate, array $source): ?int
+    {
+        if ((new AvailabilityWindowRepository())->find($windowId) === null) {
+            return null;
+        }
+        $runId = $this->runs->insert([
+            'availability_window_id' => $windowId,
+            'status' => 'pending',
+            'phase' => 'clone',
+            'progress' => 0,
+            'requested_by' => $userId,
+            'state' => json_encode(['clone' => $source, 'candidates' => [$candidate]], JSON_UNESCAPED_UNICODE),
+        ]);
+        $this->queue($runId, 'clone');
+        return $runId;
+    }
+
     private function queue(int $runId, string $phase): void
     {
         $familyId = FamilyContext::require()->familyId;
@@ -104,6 +129,7 @@ final class Engine
         try {
             [$state, $next, $notice] = match ($phase) {
                 'discover' => $this->discover($run, $state, $ctx),
+                'clone' => $this->cloneProfile($run, $state),
                 'prefilter' => $this->prefilter($state, $ctx),
                 'price' => $this->price($state, $ctx),
                 'score' => $this->score($state, $ctx),
@@ -139,20 +165,9 @@ final class Engine
     /** @return array{0: array<string, mixed>, 1: ?string, 2: ?string} */
     private function discover(array $run, array $state, CallContext $ctx): array
     {
-        $window = (new AvailabilityWindowRepository())->find((int) $run['availability_window_id']);
-        if ($window === null) {
-            return [$state, 'failed', 'La finestra del calendari ja no existeix.'];
-        }
-        $profile = EngineProfile::build($window);
-        $notice = null;
-        if ($profile['trip']['origin_lat'] === null) {
-            [$profile['trip']['origin_lat'], $profile['trip']['origin_lon']] = self::DEFAULT_ORIGIN;
-            $profile['ai']['origin']['approx_lat'] = round(self::DEFAULT_ORIGIN[0], 1);
-            $profile['ai']['origin']['approx_lon'] = round(self::DEFAULT_ORIGIN[1], 1);
-            $notice = 'No teniu població de sortida a les preferències: els trajectes es calculen des de Barcelona.';
-        }
-        if ($profile['ai']['transport_modes'] === []) {
-            return [$state, 'failed', 'No hi ha cap transport permès per a aquestes dates (reviseu els transports i els vehicles).'];
+        [$profile, $notice, $error] = $this->profileFor($run);
+        if ($profile === null) {
+            return [$state, 'failed', $error];
         }
 
         $input = $profile['ai'] + ['candidates_wanted' => (int) Config::get('engine.discover_count', 12)];
@@ -189,6 +204,42 @@ final class Engine
         return [$state, $candidates === [] ? 'failed' : 'prefilter', $candidates === [] ? 'No s\'ha trobat cap destinació nova per a aquestes dates.' : $notice];
     }
 
+    /**
+     * Perfil de la família per a la finestra de l'execució.
+     *
+     * @return array{0: ?array<string, mixed>, 1: ?string, 2: ?string} [perfil, avís, error]
+     */
+    private function profileFor(array $run): array
+    {
+        $window = (new AvailabilityWindowRepository())->find((int) $run['availability_window_id']);
+        if ($window === null) {
+            return [null, null, 'La finestra del calendari ja no existeix.'];
+        }
+        $profile = EngineProfile::build($window);
+        $notice = null;
+        if ($profile['trip']['origin_lat'] === null) {
+            [$profile['trip']['origin_lat'], $profile['trip']['origin_lon']] = self::DEFAULT_ORIGIN;
+            $profile['ai']['origin']['approx_lat'] = round(self::DEFAULT_ORIGIN[0], 1);
+            $profile['ai']['origin']['approx_lon'] = round(self::DEFAULT_ORIGIN[1], 1);
+            $notice = 'No teniu població de sortida a les preferències: els trajectes es calculen des de Barcelona.';
+        }
+        if ($profile['ai']['transport_modes'] === []) {
+            return [null, null, 'No hi ha cap transport permès per a aquestes dates (reviseu els transports i els vehicles).'];
+        }
+        return [$profile, $notice, null];
+    }
+
+    /** Clonar: el candidat ja és conegut; només cal el perfil de la família que clona. */
+    private function cloneProfile(array $run, array $state): array
+    {
+        [$profile, $notice, $error] = $this->profileFor($run);
+        if ($profile === null) {
+            return [$state, 'failed', $error];
+        }
+        $state['profile'] = $profile;
+        return [$state, 'prefilter', $notice];
+    }
+
     // ---------------------------------------------------------------- 2. Pre-filtre (ORS / estimació)
 
     /** @return array{0: array<string, mixed>, 1: ?string, 2: ?string} */
@@ -221,7 +272,9 @@ final class Engine
         usort($kept, static fn (array $a, array $b): int => $b['prescore'] <=> $a['prescore']);
         $state['candidates'] = array_slice($kept, 0, max(1, (int) Config::get('engine.priced_candidates', 5)));
         if ($kept === []) {
-            return [$state, 'failed', 'Cap destinació no encaixa amb el temps màxim de trajecte i els transports permesos.'];
+            return [$state, 'failed', isset($state['clone'])
+                ? 'Aquesta destinació no encaixa amb el vostre temps màxim de trajecte ni amb els transports que teniu permesos per a aquestes dates.'
+                : 'Cap destinació no encaixa amb el temps màxim de trajecte i els transports permesos.'];
         }
         return [$state, 'price', null];
     }
@@ -469,9 +522,13 @@ final class Engine
         $ai = $state['profile']['ai'];
         $activityRepo = new \App\Repositories\ActivityRepository();
         Db::transaction(function () use ($runId, $run, $state, $ai, $activityRepo): void {
-            // Les propostes noves (no guardades) d'execucions anteriors de la mateixa finestra se substitueixen.
-            $this->proposals->deleteUnsavedForWindow((int) $run['availability_window_id'], $runId);
-            $kept = $this->proposals->keysForDates($ai['starts_on'], $ai['ends_on']);
+            $clone = $state['clone'] ?? null;
+            // Les propostes noves (no guardades) d'execucions anteriors de la mateixa finestra se substitueixen
+            // (un clon no toca les propostes que ja hi havia).
+            if ($clone === null) {
+                $this->proposals->deleteUnsavedForWindow((int) $run['availability_window_id'], $runId);
+            }
+            $kept = $clone === null ? $this->proposals->keysForDates($ai['starts_on'], $ai['ends_on']) : [];
             foreach ($state['candidates'] as $c) {
                 if (in_array($c['key'], $kept, true)) {
                     continue; // ja hi ha una proposta guardada d'aquesta destinació per a les mateixes dates
@@ -494,7 +551,10 @@ final class Engine
                     'total_cents' => $c['total_cents'],
                     'total_is_estimate' => $c['is_estimate'],
                     'photo_id' => $c['photo_id'],
-                    'status' => 'new',
+                    // Un clon es desa guardat: és una proposta que la família ha triat expressament.
+                    'status' => $clone !== null ? 'saved' : 'new',
+                    'source_proposal_id' => $clone['source_proposal_id'] ?? null,
+                    'origin_family_id' => $clone['origin_family_id'] ?? null,
                 ]);
                 $t = $c['transport'];
                 $this->items->insert([

@@ -21,6 +21,7 @@ use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\Media\PhotoController;
 use App\Http\Controllers\PasswordController;
+use App\Http\Controllers\Sharing\SharingController;
 use App\Http\Controllers\Planner\ActivitiesController;
 use App\Http\Controllers\Planner\DashboardController;
 use App\Http\Controllers\Planner\ProposalsController;
@@ -105,6 +106,17 @@ return static function (Router $router): void {
                 $r->post('/activitats/{id:\d+}/amaga', [ActivitiesController::class, 'hide']);
                 $r->post('/activitats/{id:\d+}/mostra', [ActivitiesController::class, 'show']);
                 $r->post('/activitats/propies/{id:\d+}/esborra', [ActivitiesController::class, 'destroy']);
+
+                // Compartir entre famílies (vegeu App\Services\Sharing\SharedAccess).
+                $r->get('/compartits', [SharingController::class, 'index'], 'sharing');
+                $r->get('/compartits/{id:\d+}', [SharingController::class, 'show'], 'sharing.show');
+                $r->post('/compartits/{id:\d+}/clona', [SharingController::class, 'clone']);
+                $r->post('/comparticions/{id:\d+}/comentaris', [SharingController::class, 'comment']);
+                $r->post('/comentaris/{id:\d+}/esborra', [SharingController::class, 'deleteComment']);
+                $r->group('', [RequireFamilyAdmin::class], static function (Router $r): void {
+                    $r->post('/propostes/{id:\d+}/comparteix', [SharingController::class, 'share'], 'sharing.create');
+                    $r->post('/comparticions/{id:\d+}/revoca', [SharingController::class, 'revoke']);
+                });
 
                 // Configuració de la família: només family_admin.
                 $r->group('/familia', [RequireFamilyAdmin::class], static function (Router $r): void {

@@ -409,6 +409,15 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - Modal de compartir, safata «Compartits amb nosaltres», veure, clonar i recalcular, comentaris, revocar.
 - **Tests**: projecció pública sense dades privades; revocació efectiva; aïllament mantingut.
 
+- **Notes d'implementació (20-12-2026)**:
+  - Migració `007_sharing`: `shares` (`family_id` = família propietària, `proposal_id`, `target_family_id` NULL = totes, permisos, `revoked_at`) i `comments` (`family_id` = família de l'autor, `share_id` = fil). `resource_type` només admet `proposal` en v1.
+  - `App\Services\Sharing\SharedAccess` és l'única classe fora dels repositoris de família que llegeix dades d'una altra família (exempció explícita al test estàtic). Comprova sempre compartició activa, no revocada, dirigida a la família activa o a totes, i família propietària activa.
+  - Projecció pública: destinació, tipus, durada (mai dates), mode de transport (sense durada ni títol, que revelarien l'origen), allotjaments (sense enllaç de reserva, que porta les dates), activitats, títols dels dies i preus marcats «de referència de la família X». No hi surten els textos de Claude (per què, resums dels dies, consells), perquè s'han escrit amb les edats dels infants.
+  - Compartir i revocar: només `family_admin`, amb `audit_log` (`share.created`, `share.updated`, `share.revoked`, `share.cloned`). Compartir una proposta la guarda, perquè no s'esborri en tornar a generar propostes de la finestra. Tornar a compartir amb la mateixa família n'actualitza els permisos.
+  - Comentaris per fil (una conversa per compartició). Els autors de l'altra família surten només amb el nom visible de la família, mai amb el nom de l'usuari. Només l'autor esborra el seu comentari. Sense avisos per correu (F7).
+  - Clonar: execució del motor amb un sol candidat (fase `clone` en lloc de `discover`, sense crida a Claude), sobre una finestra pròpia; la proposta resultant es desa guardada amb `source_proposal_id` i `origin_family_id`, i el pla dia a dia es redacta en obrir-la. No esborra les propostes que ja hi havia a la finestra.
+  - Navegació: nova entrada «Compartits». El menú d'escriptori es mostra des de 1024 px i el selector de família des de 1280 px (abans, al menú desplegable).
+
 ### F7 — Seguiment
 - Guardats, vigilància de preus (diària, amb reserva de quota), històric, alertes per correu, escapades del divendres, viatges fets.
 
@@ -434,6 +443,9 @@ Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):
 11. **Correus**: només en català; remitent configurable a `.env` (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`).
 
 12. **Overpass** (validada el 20-12-2026, opció a): Viatges es considera ús no comercial (sense ingressos) i fa servir la instància principal (`https://overpass-api.de/api/interpreter`) amb un ritme molt baix i memòria cau de 30 dies. Si la política o l'ús canvien, n'hi ha prou de canviar `OVERPASS_URL`.
+
+14. **Destinatari d'una compartició** (validada el 20-12-2026): desplegable amb les famílies actives (nom visible en compartir, `share_display_name`, o el nom si no n'hi ha), més l'opció «Totes les famílies».
+15. **Dates d'un clon** (validada el 20-12-2026): la família que clona tria una finestra pròpia del calendari (primer les de durada semblant) i es recalculen transport, allotjament i activitats amb les seves dades.
 
 Preguntes obertes:
 

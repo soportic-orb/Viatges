@@ -13,6 +13,7 @@ $nav = $ctx !== null ? [
     ['/escapades', 'Escapades', 'map-2'],
     ['/activitats', 'Activitats', 'ticket'],
     ['/calendari', 'Calendari', 'calendar'],
+    ['/compartits', 'Compartits', 'share'],
     ['/familia', 'Família', 'users'],
 ] : [];
 ?>
@@ -22,7 +23,7 @@ $nav = $ctx !== null ? [
       <span class="size-2.5 rounded-full bg-blue" aria-hidden="true"></span>
       Viatges
     </a>
-    <nav aria-label="Navegació principal" class="hidden items-center gap-1 md:flex">
+    <nav aria-label="Navegació principal" class="hidden items-center gap-1 lg:flex">
       <?php foreach ($nav as [$href, $label]): ?>
         <a href="<?= e($href) ?>" class="btn text-ink hover:bg-surface-alt aria-[current=page]:bg-surface-alt aria-[current=page]:text-accent-ink"<?= $isCurrent($href) ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>
       <?php endforeach; ?>
@@ -32,7 +33,7 @@ $nav = $ctx !== null ? [
     </nav>
     <div class="flex items-center gap-2">
       <?php if ($ctx !== null && count($families) > 1): ?>
-        <form method="post" action="/familia/activa" class="hidden items-center gap-2 lg:flex">
+        <form method="post" action="/familia/activa" class="hidden items-center gap-2 xl:flex">
           <?= csrf_field() ?>
           <label for="familia-activa" class="sr-only">Família activa</label>
           <select id="familia-activa" name="family_id" class="field-select min-w-40">
@@ -43,7 +44,7 @@ $nav = $ctx !== null ? [
           <button type="submit" class="btn-ghost">Canvia</button>
         </form>
       <?php elseif ($ctx !== null): ?>
-        <span class="hidden text-sm font-semibold text-ink-soft lg:inline"><?= e($ctx->familyName) ?></span>
+        <span class="hidden text-sm font-semibold text-ink-soft xl:inline"><?= e($ctx->familyName) ?></span>
       <?php endif; ?>
       <div x-data="themeToggle">
         <button type="button" class="btn-ghost w-11 px-0" x-on:click="toggle" x-bind:aria-label="label" x-bind:aria-pressed="dark" aria-label="Canvia el tema">
@@ -52,18 +53,18 @@ $nav = $ctx !== null ? [
         </button>
       </div>
       <?php if ($user !== null): ?>
-        <form method="post" action="/sortir" class="hidden md:block">
+        <form method="post" action="/sortir" class="hidden lg:block">
           <?= csrf_field() ?>
           <button type="submit" class="btn-ghost w-11 px-0" aria-label="Tanca la sessió (<?= e($user['name']) ?>)"><?= icon('logout') ?></button>
         </form>
-        <button type="button" class="btn-ghost w-11 px-0 md:hidden" x-on:click="toggle" x-bind:aria-expanded="open" aria-controls="menu-mobil" aria-label="Menú">
+        <button type="button" class="btn-ghost w-11 px-0 xl:hidden" x-on:click="toggle" x-bind:aria-expanded="open" aria-controls="menu-mobil" aria-label="Menú">
           <?= icon('menu-2') ?>
         </button>
       <?php endif; ?>
     </div>
   </div>
   <?php if ($user !== null): ?>
-    <div id="menu-mobil" class="border-t border-line md:hidden" x-show="open" x-cloak>
+    <div id="menu-mobil" class="border-t border-line xl:hidden" x-show="open" x-cloak>
       <nav aria-label="Navegació principal (mòbil)" class="mx-auto max-w-7xl px-4 py-2">
         <ul class="flex flex-col">
           <?php foreach ($nav as [$href, $label, $ic]): ?>

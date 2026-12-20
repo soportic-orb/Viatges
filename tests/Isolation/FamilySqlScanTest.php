@@ -16,7 +16,9 @@ final class FamilySqlScanTest extends TestCase
     public function testNomesElsRepositorisDeFamiliaConsultenTaulesDeFamilia(): void
     {
         $root = dirname(__DIR__, 2) . '/app';
-        $allowed = [$root . '/Repositories/FamilyScopedRepository.php', $root . '/Repositories/FamilyTables.php'];
+        // SharedAccess és l'única via per llegir dades d'una altra família (comparticions, PLAN §2.2).
+        $allowed = [$root . '/Repositories/FamilyScopedRepository.php', $root . '/Repositories/FamilyTables.php',
+            $root . '/Services/Sharing/SharedAccess.php'];
         $tables = implode('|', array_map('preg_quote', FamilyTables::ALL));
         $pattern = '/\b(FROM|JOIN|INTO|UPDATE|TABLE)\s+`?(' . $tables . ')`?\b/i';
 

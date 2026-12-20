@@ -5,6 +5,10 @@
 /** @var list<array<string, mixed>> $items */
 /** @var array<string, mixed>|null $composition */
 /** @var array<string, array{value: float, weight: int, label: string}> $breakdown */
+/** @var list<array<string, mixed>> $shares */
+/** @var bool $isAdmin */
+/** @var array<int, string> $shareTargets */
+/** @var string|null $origin */
 use App\Services\Engine\ProposalPresenter;
 
 $view->extends('layouts.app', ['title' => (string) $p['destination_name']]);
@@ -179,6 +183,74 @@ $priceLine = static function (array $it): string {
           <?php endforeach; ?>
         </ul>
         <p class="mt-2 text-xs text-ink-soft">Dades de llocs: <?= e($byKind['activity'][0]['data']['attribution'] ?? '© OpenStreetMap contributors (ODbL)') ?></p>
+      <?php endif; ?>
+    </section>
+
+    <section class="mt-10" aria-labelledby="compartir" x-data="modal" data-open="<?= field_error('target') ? '1' : '0' ?>">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="compartir" class="section-title">Compartir amb altres famílies</h2>
+        <?php if ($isAdmin && $shareTargets !== [] && $p['status'] !== 'discarded'): ?>
+          <button type="button" class="btn-primary" @click="show"><?= icon('share', 'size-4') ?>Comparteix</button>
+        <?php endif; ?>
+      </div>
+      <?php if ($origin !== null): ?>
+        <p class="mt-2 text-sm text-ink-soft">És una còpia d'una proposta compartida per <?= e($origin) ?>, recalculada amb les vostres dades.</p>
+      <?php endif; ?>
+      <?php if ($shares === []): ?>
+        <p class="mt-3 text-ink-soft">
+          No l'heu compartida amb ningú.
+          <?php if (!$isAdmin): ?>Només els administradors de la família la poden compartir.<?php endif; ?>
+        </p>
+      <?php else: ?>
+        <ul class="mt-4 grid gap-4">
+          <?php foreach ($shares as $sh): ?>
+            <li class="panel" id="fil-<?= e($sh['id']) ?>">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p class="kicker">Compartida amb</p>
+                  <h3 class="mt-1 text-lg font-semibold"><?= e($sh['target_family_id'] === null ? 'Totes les famílies' : $sh['target_name']) ?></h3>
+                  <p class="text-sm text-ink-soft">
+                    Poden veure-la<?= $sh['can_clone'] ? ', clonar-la' : '' ?><?= $sh['can_comment'] ? ' i comentar-la' : '' ?>.
+                  </p>
+                </div>
+                <?php if ($isAdmin): ?>
+                  <form method="post" action="/comparticions/<?= e($sh['id']) ?>/revoca" x-data="confirmSubmit"
+                    data-message="Vols deixar de compartir-la? L'altra família hi perdrà l'accés de seguida." @submit="confirm">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="back" value="<?= e($self) ?>">
+                    <button type="submit" class="btn-ghost text-sm"><?= icon('x', 'size-4') ?>Deixa de compartir<span class="sr-only"> amb <?= e($sh['target_name'] ?? 'totes les famílies') ?></span></button>
+                  </form>
+                <?php endif; ?>
+              </div>
+              <h4 class="mt-4 text-base font-semibold">Comentaris</h4>
+              <?= $view->partial('sharing._thread', ['thread' => $sh['thread'], 'shareId' => $sh['id'], 'canPost' => true, 'back' => $self . '#fil-' . $sh['id']]) ?>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      <?php endif; ?>
+
+      <?php if ($isAdmin && $shareTargets !== []): ?>
+        <dialog x-ref="dialog" class="m-auto w-[min(32rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-black/50" aria-labelledby="titol-compartir">
+          <form method="post" action="<?= e($self) ?>/comparteix" class="grid gap-4 p-6">
+            <?= csrf_field() ?>
+            <div class="flex items-start justify-between gap-3">
+              <h2 id="titol-compartir" class="text-xl">Comparteix <em><?= e($p['destination_name']) ?></em></h2>
+              <button type="button" class="btn-ghost w-11 shrink-0 px-0" @click="hide" aria-label="Tanca"><?= icon('x', 'size-5') ?></button>
+            </div>
+            <?= $view->partial('components.select', ['name' => 'target', 'label' => 'Amb quina família', 'required' => true, 'empty' => 'Tria una família',
+                'options' => ['totes' => 'Totes les famílies'] + $shareTargets]) ?>
+            <fieldset class="fieldset">
+              <legend class="field-label">Què hi poden fer, a més de veure-la</legend>
+              <label class="check"><input type="checkbox" name="can_clone" value="1" checked> Clonar-la i recalcular-la per a la seva família</label>
+              <label class="check"><input type="checkbox" name="can_comment" value="1" checked> Comentar-la</label>
+            </fieldset>
+            <p class="text-sm text-ink-soft">Veuran la destinació, la durada, el transport, els allotjaments, les activitats i els vostres preus com a referència. Mai les dates, els viatgers, les edats, el calendari ni el pressupost.</p>
+            <div class="flex flex-wrap gap-2">
+              <button type="submit" class="btn-primary"><?= icon('share', 'size-4') ?>Comparteix</button>
+              <button type="button" class="btn-ghost" @click="hide">Cancel·la</button>
+            </div>
+          </form>
+        </dialog>
       <?php endif; ?>
     </section>
   </div>

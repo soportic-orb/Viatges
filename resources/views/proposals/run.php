@@ -25,7 +25,10 @@ $view->extends('layouts.app', ['title' => 'Propostes']);
   <div class="panel mt-6">
     <h2 class="flex items-center gap-2 text-xl"><?= icon('alert-triangle') ?>No s'han pogut preparar</h2>
     <p class="mt-2 text-ink-soft"><?= e($status['label']) ?></p>
-    <?php if ($window !== null): ?>
+    <?php $clone = \App\Repositories\Family\ProposalRunRepository::state($run)['clone'] ?? null; ?>
+    <?php if ($clone !== null): ?>
+      <a href="/compartits/<?= e($clone['share_id']) ?>" class="btn-ghost mt-4"><?= icon('chevron-right', 'size-4') ?>Torna a la proposta compartida</a>
+    <?php elseif ($window !== null): ?>
       <form method="post" action="/calendari/<?= e($window['id']) ?>/propostes" class="mt-4">
         <?= csrf_field() ?>
         <button type="submit" class="btn-primary"><?= icon('refresh', 'size-4') ?>Torna-ho a provar</button>
