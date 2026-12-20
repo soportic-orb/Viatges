@@ -42,7 +42,7 @@ Node **no** és necessari: el CSS compilat es versiona.
    ```
 
    ```bash
-   cd ~/htdocs/viatges.soportic.es && git checkout v0.3.1
+   cd ~/htdocs/viatges.soportic.es && git checkout v0.3.2
    ```
 
 6. **Dependències i instal·lació**:
@@ -123,16 +123,9 @@ També es pot llançar des del panell: **Administració → Actualitzacions** (c
 
 ### Publicar una versió nova (desenvolupament)
 
-1. Actualitza `VERSION` (p. ex. `0.2.0`) i, si cal, compila el CSS amb `bin/tailwind.sh`.
-2. Fes commit i crea el tag:
-
-   ```bash
-   git tag v0.2.0
-   ```
-
-   ```bash
-   git push origin main --tags
-   ```
+1. A la branca de treball, actualitza `VERSION` (p. ex. `0.3.2`) i, si cal, compila el CSS amb `bin/tailwind.sh`.
+2. Obre la PR cap a `main` i fusiona-la.
+3. El workflow **Release** (`.github/workflows/release.yml`) crea sol el tag `vX.Y.Z` i la release de GitHub, amb les notes de les PR. Si el tag ja existeix, no fa res. També es pot llançar a mà des de la pestanya *Actions*.
 
 ## Desenvolupament local
 
