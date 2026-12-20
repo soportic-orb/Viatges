@@ -8,7 +8,8 @@ use App\Core\Mailer;
 
 /**
  * Envia un correu des de la cua (avisos que no han de fer esperar la petició web).
- * Payload: to, subject, template (dins de resources/views/emails/), data.
+ * Payload: to, subject (text en català amb :paràmetres), subject_params, template (dins de resources/views/emails/),
+ * data i locale (idioma del destinatari).
  */
 final class SendMailJob implements Job
 {
@@ -21,7 +22,8 @@ final class SendMailJob implements Job
             throw new \InvalidArgumentException("Plantilla de correu no permesa: {$template}");
         }
         $subject = (string) ($payload['subject'] ?? 'Viatges');
-        $ok = Mailer::send((string) $payload['to'], $subject, $template, (array) ($payload['data'] ?? []) + ['subject' => $subject]);
+        $ok = Mailer::send((string) $payload['to'], $subject, $template, (array) ($payload['data'] ?? []),
+            isset($payload['locale']) ? (string) $payload['locale'] : null, (array) ($payload['subject_params'] ?? []));
         if (!$ok) {
             throw new \RuntimeException('No s\'ha pogut enviar el correu.');
         }

@@ -49,8 +49,67 @@ if (!function_exists('csrf_field')) {
     }
 }
 
+if (!function_exists('t')) {
+    /**
+     * Text de la interfície en l'idioma actiu. La clau és el text en català (vegeu App\Core\Lang).
+     *
+     * @param array<string, scalar|null> $params
+     */
+    function t(string $text, array $params = []): string
+    {
+        return \App\Core\Lang::get($text, $params);
+    }
+}
+
+if (!function_exists('tn')) {
+    /**
+     * Singular o plural: tn(':n nit', ':n nits', $n).
+     *
+     * @param array<string, scalar|null> $params
+     */
+    function tn(string $singular, string $plural, int $n, array $params = []): string
+    {
+        return \App\Core\Lang::choice($singular, $plural, $n, $params);
+    }
+}
+
+if (!function_exists('th')) {
+    /**
+     * Com t(), però per a text amb marques: escapa el text traduït i hi insereix els paràmetres tal
+     * qual. Els paràmetres han de ser HTML ja escapat, p. ex. ['family' => '<strong>' . e($nom) . '</strong>'].
+     *
+     * @param array<string, string> $html
+     */
+    function th(string $text, array $html = []): string
+    {
+        $escaped = e(\App\Core\Lang::get($text));
+        if ($html === []) {
+            return $escaped;
+        }
+        uksort($html, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+        $replace = [];
+        foreach ($html as $key => $value) {
+            $replace[':' . $key] = $value;
+        }
+        return strtr($escaped, $replace);
+    }
+}
+
+if (!function_exists('catalog')) {
+    /**
+     * Catàleg de config/catalog.php (valor => etiqueta) amb les etiquetes en l'idioma actiu.
+     *
+     * @return array<string|int, string>
+     */
+    function catalog(string $key): array
+    {
+        return array_map(static fn (mixed $label): mixed => is_string($label) ? \App\Core\Lang::get($label) : $label,
+            (array) Config::get('catalog.' . $key, []));
+    }
+}
+
 if (!function_exists('format_eur')) {
-    /** Formata cèntims com a euros en català: 1.234 € o 1.234,50 €. */
+    /** Formata cèntims com a euros (mateix format en català i castellà): 1.234 € o 1.234,50 €. */
     function format_eur(int $cents, bool $decimals = false): string
     {
         return number_format($cents / 100, $decimals ? 2 : 0, ',', '.') . "\u{00A0}€";
@@ -115,15 +174,20 @@ if (!function_exists('json_list')) {
 }
 
 if (!function_exists('format_date')) {
-    /** Data ISO (Y-m-d) en format català curt: «dv. 3 d'abr. 2026». */
+    /** Data ISO (Y-m-d) en format curt de l'idioma actiu: «dv. 3 d'abr. 2026» / «vie. 3 abr. 2026». */
     function format_date(string $isoDate, bool $withWeekday = true): string
     {
         $d = DateTimeImmutable::createFromFormat('!Y-m-d', substr($isoDate, 0, 10));
         if ($d === false) {
             return $isoDate;
         }
-        $days = ['dg.', 'dl.', 'dt.', 'dc.', 'dj.', 'dv.', 'ds.'];
-        $months = ['de gen.', 'de febr.', 'de març', 'd\'abr.', 'de maig', 'de juny', 'de jul.', 'd\'ag.', 'de set.', 'd\'oct.', 'de nov.', 'de des.'];
+        if (\App\Core\Lang::locale() === 'es') {
+            $days = ['dom.', 'lun.', 'mar.', 'mié.', 'jue.', 'vie.', 'sáb.'];
+            $months = ['ene.', 'feb.', 'mar.', 'abr.', 'may.', 'jun.', 'jul.', 'ago.', 'sept.', 'oct.', 'nov.', 'dic.'];
+        } else {
+            $days = ['dg.', 'dl.', 'dt.', 'dc.', 'dj.', 'dv.', 'ds.'];
+            $months = ['de gen.', 'de febr.', 'de març', 'd\'abr.', 'de maig', 'de juny', 'de jul.', 'd\'ag.', 'de set.', 'd\'oct.', 'de nov.', 'de des.'];
+        }
         $text = $d->format('j') . ' ' . $months[(int) $d->format('n') - 1] . ' ' . $d->format('Y');
         return $withWeekday ? $days[(int) $d->format('w')] . ' ' . $text : $text;
     }

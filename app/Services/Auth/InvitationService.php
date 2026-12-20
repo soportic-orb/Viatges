@@ -64,7 +64,7 @@ final class InvitationService
                 'familyName' => $family['name'] ?? null,
                 'superadmin' => $superadmin,
                 'url' => Config::get('app.url') . '/entrar',
-            ]);
+            ], (string) ($existing['locale'] ?? 'ca'));
             return ['type' => 'added', 'id' => $userId];
         }
 

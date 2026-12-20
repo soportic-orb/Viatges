@@ -67,9 +67,9 @@ abstract class Controller
         return array_values(array_filter(array_keys($allowed), static fn ($k): bool => in_array((string) $k, $values, true)));
     }
 
-    /** @return array<string, string> Catàleg de config/catalog.php */
+    /** @return array<string, string> Catàleg de config/catalog.php, amb les etiquetes en l'idioma actiu */
     protected function catalog(string $key): array
     {
-        return (array) \App\Core\Config::get('catalog.' . $key, []);
+        return catalog($key);
     }
 }

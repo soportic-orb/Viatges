@@ -207,13 +207,13 @@ final class SharedAccess
             return 0;
         }
         $recipients = Db::all(
-            'SELECT u.id, u.name, u.email FROM family_user fu JOIN users u ON u.id = fu.user_id AND u.is_active = 1
+            'SELECT u.id, u.name, u.email, u.locale FROM family_user fu JOIN users u ON u.id = fu.user_id AND u.is_active = 1
              JOIN families f ON f.id = fu.family_id AND f.is_active = 1 WHERE fu.family_id = ?',
             [(int) $row['target_family_id']]
         );
         $url = \App\Core\Config::get('app.url') . '/compartits/' . (int) $row['id'];
         foreach ($recipients as $u) {
-            self::queueMail((string) $u['email'], $row['owner_name'] . ' us ha compartit un viatge', 'share-received', [
+            self::queueMail($u, ':family us ha compartit un viatge', ['family' => (string) $row['owner_name']], 'share-received', [
                 'name' => (string) $u['name'], 'ownerName' => (string) $row['owner_name'], 'destination' => (string) $row['destination_name'],
                 'nights' => (int) $row['nights'], 'canClone' => (bool) $row['can_clone'], 'url' => $url,
             ]);
@@ -244,20 +244,20 @@ final class SharedAccess
         }
         $member = 'JOIN family_user fu ON fu.user_id = u.id AND fu.family_id = %s JOIN families fam ON fam.id = fu.family_id AND fam.is_active = 1';
         if ($me !== $ownerId) {
-            $recipients = Db::all('SELECT u.id, u.name, u.email FROM users u ' . sprintf($member, '?') . ' WHERE u.id = ? AND u.is_active = 1',
+            $recipients = Db::all('SELECT u.id, u.name, u.email, u.locale FROM users u ' . sprintf($member, '?') . ' WHERE u.id = ? AND u.is_active = 1',
                 [$ownerId, (int) $meta['created_by']]);
             if ($recipients === []) {
-                $recipients = Db::all('SELECT u.id, u.name, u.email FROM users u ' . sprintf($member, '?') . " WHERE u.is_active = 1 AND fu.role = 'family_admin'", [$ownerId]);
+                $recipients = Db::all('SELECT u.id, u.name, u.email, u.locale FROM users u ' . sprintf($member, '?') . " WHERE u.is_active = 1 AND fu.role = 'family_admin'", [$ownerId]);
             }
             $url = \App\Core\Config::get('app.url') . '/propostes/' . (int) $share['proposal_id'] . '#compartir';
         } else {
             $recipients = Db::all(
-                'SELECT DISTINCT u.id, u.name, u.email FROM comments c JOIN users u ON u.id = c.user_id AND u.is_active = 1 ' . sprintf($member, 'c.family_id') . '
+                'SELECT DISTINCT u.id, u.name, u.email, u.locale FROM comments c JOIN users u ON u.id = c.user_id AND u.is_active = 1 ' . sprintf($member, 'c.family_id') . '
                  WHERE c.share_id = ? AND c.family_id <> ?',
                 [$share['id'], $ownerId]
             );
             if ($recipients === [] && $meta['target_family_id'] !== null) {
-                $recipients = Db::all('SELECT u.id, u.name, u.email FROM users u ' . sprintf($member, '?') . " WHERE u.is_active = 1 AND fu.role = 'family_admin'",
+                $recipients = Db::all('SELECT u.id, u.name, u.email, u.locale FROM users u ' . sprintf($member, '?') . " WHERE u.is_active = 1 AND fu.role = 'family_admin'",
                     [(int) $meta['target_family_id']]);
             }
             $url = \App\Core\Config::get('app.url') . '/compartits/' . (int) $share['id'];
@@ -268,7 +268,7 @@ final class SharedAccess
             if ($userId !== null && (int) $u['id'] === $userId) {
                 continue;
             }
-            self::queueMail((string) $u['email'], 'Comentari nou: ' . $meta['destination_name'], 'comment-received', [
+            self::queueMail($u, 'Comentari nou: :destination', ['destination' => (string) $meta['destination_name']], 'comment-received', [
                 'name' => (string) $u['name'], 'authorName' => (string) $meta['author_family'], 'destination' => (string) $meta['destination_name'],
                 'excerpt' => $excerpt, 'url' => $url,
             ]);
@@ -277,10 +277,15 @@ final class SharedAccess
         return $sent;
     }
 
-    /** @param array<string, mixed> $data */
-    private static function queueMail(string $to, string $subject, string $template, array $data): void
+    /**
+     * @param array<string, mixed> $user Destinatari (email, locale)
+     * @param array<string, scalar> $subjectParams
+     * @param array<string, mixed> $data
+     */
+    private static function queueMail(array $user, string $subject, array $subjectParams, string $template, array $data): void
     {
-        \App\Services\Queue\Queue::push('mail.send', ['to' => $to, 'subject' => $subject, 'template' => $template, 'data' => $data], null, 3);
+        \App\Services\Queue\Queue::push('mail.send', ['to' => (string) $user['email'], 'subject' => $subject, 'subject_params' => $subjectParams,
+            'template' => $template, 'data' => $data, 'locale' => (string) ($user['locale'] ?? 'ca')], null, 3);
     }
 
     /** Esborra un comentari propi (de l'usuari) d'un fil al qual la família té accés. */

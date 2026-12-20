@@ -173,7 +173,7 @@ final class PriceWatchService
             $lastAlert = $w['last_alert_cents'] !== null ? (int) $w['last_alert_cents'] : null;
             // Baixada: com a mínim el llindar respecte de la referència i, si ja s'ha avisat, per sota de l'últim avís.
             if ($fresh && $baseline > 0 && $total <= $limit && ($lastAlert === null || $total < $lastAlert)) {
-                if ($this->send($w, 'Ha baixat el preu: ' . $p['destination_name'], 'price-drop', [
+                if ($this->send($w, 'Ha baixat el preu: :destination', 'price-drop', [
                     'destination' => $p['destination_name'], 'startsOn' => $p['starts_on'], 'endsOn' => $p['ends_on'],
                     'baseline' => $baseline, 'total' => $total, 'pct' => (int) round(($baseline - $total) * 100 / $baseline),
                     'threshold' => (int) $w['threshold_pct'], 'url' => $url,
@@ -183,7 +183,7 @@ final class PriceWatchService
                 }
             }
             if ($unavailableName !== null && $w['unavailable_alerted_at'] === null) {
-                if ($this->send($w, 'Allotjament no disponible: ' . $p['destination_name'], 'lodging-unavailable', [
+                if ($this->send($w, 'Allotjament no disponible: :destination', 'lodging-unavailable', [
                     'destination' => $p['destination_name'], 'startsOn' => $p['starts_on'], 'endsOn' => $p['ends_on'],
                     'lodging' => $unavailableName, 'url' => $url,
                 ])) {
@@ -201,7 +201,8 @@ final class PriceWatchService
     /** @param array<string, mixed> $w */
     private function send(array $w, string $subject, string $template, array $data): bool
     {
-        $ok = Mailer::send((string) $w['email'], $subject, $template, $data + ['name' => $w['user_name'], 'subject' => $subject]);
+        $ok = Mailer::send((string) $w['email'], $subject, $template, $data + ['name' => $w['user_name']],
+            (string) ($w['locale'] ?? 'ca'), ['destination' => (string) $data['destination']]);
         if ($ok) {
             Logger::info('Avís de preu enviat', ['proposal_id' => (int) $w['proposal_id'], 'kind' => $template, 'user_id' => (int) $w['user_id']]);
         }

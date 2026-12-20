@@ -71,6 +71,18 @@ final class Request
         return array_merge($this->query, $this->body);
     }
 
+    /** Valor d'una galeta (de la capçalera Cookie). */
+    public function cookie(string $name): ?string
+    {
+        foreach (explode(';', (string) $this->header('cookie', '')) as $pair) {
+            [$key, $value] = array_pad(explode('=', trim($pair), 2), 2, '');
+            if ($key === $name) {
+                return urldecode($value);
+            }
+        }
+        return null;
+    }
+
     public function header(string $name, ?string $default = null): ?string
     {
         return $this->headers[strtolower($name)] ?? $default;

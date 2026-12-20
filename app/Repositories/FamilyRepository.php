@@ -104,7 +104,7 @@ final class FamilyRepository
     public function members(int $familyId): array
     {
         return Db::all(
-            'SELECT u.id, u.name, u.email, u.is_active, fu.role FROM family_user fu JOIN users u ON u.id = fu.user_id
+            'SELECT u.id, u.name, u.email, u.locale, u.is_active, fu.role FROM family_user fu JOIN users u ON u.id = fu.user_id
              WHERE fu.family_id = ? ORDER BY fu.role, u.name',
             [$familyId]
         );

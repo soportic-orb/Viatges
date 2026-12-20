@@ -62,6 +62,8 @@ final class App
     public static function handle(Request $request): Response
     {
         self::$currentPath = $request->path;
+        // Idioma del visitant; StartSession el substitueix pel de l'usuari si ha entrat.
+        Lang::set(Lang::detect($request));
         $core = function (Request $request): Response {
             $match = self::router()->match($request->method, $request->path);
             if ($match === null) {

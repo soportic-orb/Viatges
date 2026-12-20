@@ -23,11 +23,12 @@ final class UserRepository
         return Db::first('SELECT * FROM users WHERE email = ?', [mb_strtolower(trim($email))]);
     }
 
+    /** L'idioma del compte nou és el que fa servir la persona en crear-lo. */
     public function create(string $email, string $name, string $password, bool $superadmin = false): int
     {
         Db::query(
-            'INSERT INTO users (email, name, password_hash, is_superadmin) VALUES (?, ?, ?, ?)',
-            [mb_strtolower(trim($email)), $name, self::hash($password), $superadmin ? 1 : 0]
+            'INSERT INTO users (email, name, locale, password_hash, is_superadmin) VALUES (?, ?, ?, ?, ?)',
+            [mb_strtolower(trim($email)), $name, \App\Core\Lang::locale(), self::hash($password), $superadmin ? 1 : 0]
         );
         return (int) Db::connection()->lastInsertId();
     }
@@ -35,6 +36,11 @@ final class UserRepository
     public function updatePassword(int $id, string $password): void
     {
         Db::query('UPDATE users SET password_hash = ? WHERE id = ?', [self::hash($password), $id]);
+    }
+
+    public function setLocale(int $id, string $locale): void
+    {
+        Db::query('UPDATE users SET locale = ? WHERE id = ?', [\App\Core\Lang::normalize($locale) ?? \App\Core\Lang::DEFAULT, $id]);
     }
 
     public function updateHash(int $id, string $hash): void

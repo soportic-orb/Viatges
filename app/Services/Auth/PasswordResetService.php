@@ -38,7 +38,7 @@ final class PasswordResetService
             'name' => $user['name'],
             'url' => Config::get('app.url') . '/contrasenya/restablir/' . $token,
             'minutes' => self::TTL_MINUTES,
-        ]);
+        ], (string) ($user['locale'] ?? 'ca'));
     }
 
     public function isValid(string $token): bool

@@ -5,7 +5,8 @@ document.addEventListener('alpine:init', function () {
   Alpine.data('themeToggle', function () {
     return {
       dark: document.documentElement.classList.contains('dark'),
-      get label() { return this.dark ? 'Activa el mode clar' : 'Activa el mode fosc'; },
+      // Textos traduïts a data-label-dark / data-label-light (vegeu partials/header.php).
+      get label() { return this.dark ? (this.$el.dataset.labelDark || 'Activa el mode clar') : (this.$el.dataset.labelLight || 'Activa el mode fosc'); },
       toggle: function () {
         this.dark = !this.dark;
         document.documentElement.classList.toggle('dark', this.dark);

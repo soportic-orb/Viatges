@@ -29,9 +29,19 @@ final class Mailer
     /**
      * Envia un correu a partir d'una plantilla de resources/views/emails/.
      *
+     * L'assumpte és el text en català (amb :paràmetres) i es tradueix, igual que la plantilla, a l'idioma
+     * del destinatari ($locale; si és null, l'idioma actiu).
+     *
      * @param array<string, mixed> $data
+     * @param array<string, scalar|null> $subjectParams
      */
-    public static function send(string $to, string $subject, string $template, array $data = []): bool
+    public static function send(string $to, string $subject, string $template, array $data = [], ?string $locale = null, array $subjectParams = []): bool
+    {
+        return (bool) Lang::with($locale, static fn (): bool => self::deliver($to, Lang::get($subject, $subjectParams), $template, $data));
+    }
+
+    /** @param array<string, mixed> $data */
+    private static function deliver(string $to, string $subject, string $template, array $data): bool
     {
         $html = View::make()->render('emails.' . $template, $data + ['subject' => $subject]);
         $text = trim(html_entity_decode(strip_tags((string) preg_replace('/<(br|\/p|\/h1|\/li)>/i', "\n", $html)), ENT_QUOTES, 'UTF-8'));

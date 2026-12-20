@@ -19,6 +19,7 @@ use App\Http\Controllers\Family\TravelersController;
 use App\Http\Controllers\FamilyController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Media\PhotoController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\Sharing\SharingController;
@@ -50,6 +51,8 @@ return static function (Router $router): void {
     $router->get('/salut', [HealthController::class, 'show'], 'health');
 
     $router->group('', [StartSession::class, VerifyCsrf::class], static function (Router $r): void {
+        // Idioma de la interfície (visitants i usuaris).
+        $r->post('/idioma', [LocaleController::class, 'switch'], 'locale');
         // Visitants.
         $r->group('', [RedirectIfAuthenticated::class], static function (Router $r): void {
             $r->get('/entrar', [AuthController::class, 'showLogin'], 'login');

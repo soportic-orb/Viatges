@@ -41,7 +41,7 @@ final class PriceWatchRepository extends FamilyScopedRepository
     public function activeForProposal(int $proposalId): array
     {
         return Db::all(
-            'SELECT w.*, u.email, u.name AS user_name FROM price_watches w JOIN users u ON u.id = w.user_id AND u.is_active = 1
+            'SELECT w.*, u.email, u.name AS user_name, u.locale FROM price_watches w JOIN users u ON u.id = w.user_id AND u.is_active = 1
              WHERE w.family_id = ? AND w.proposal_id = ? AND w.is_active = 1 ORDER BY w.id',
             [$this->familyId(), $proposalId]
         );

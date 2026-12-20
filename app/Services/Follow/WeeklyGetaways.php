@@ -103,7 +103,9 @@ final class WeeklyGetaways
             }
             Queue::push('mail.send', [
                 'to' => (string) $m['email'],
-                'subject' => 'Idees per a l\'escapada del ' . format_date((string) $first['starts_on'], false),
+                'subject' => 'Idees per a l\'escapada del :date',
+                'subject_params' => ['date' => \App\Core\Lang::with((string) $m['locale'], static fn (): string => format_date((string) $first['starts_on'], false))],
+                'locale' => (string) $m['locale'],
                 'template' => 'weekly-getaways',
                 'data' => ['name' => (string) $m['name'], 'startsOn' => (string) $first['starts_on'], 'endsOn' => (string) $first['ends_on'],
                     'proposals' => $list, 'url' => $base . '/escapades'],

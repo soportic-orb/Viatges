@@ -437,7 +437,7 @@ final class Engine
         $opt = $c['modes'][$mode];
         $adults = (int) $ai['travellers']['adults'];
         $ages = (array) $ai['travellers']['children_ages'];
-        $labels = (array) Config::get('catalog.transport_modes', []);
+        $labels = catalog('transport_modes');
         $base = ['mode' => $mode, 'minutes' => $opt['minutes'], 'distance_m' => $opt['distance_m'], 'stages' => $opt['stages'] ?? 1];
 
         if ($mode === 'car' || $mode === 'campervan') {

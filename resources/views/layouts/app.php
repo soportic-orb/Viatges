@@ -3,7 +3,7 @@
 /** @var string|null $title */
 ?>
 <!DOCTYPE html>
-<html lang="ca">
+<html lang="<?= e(\App\Core\Lang::locale()) ?>">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,7 +17,7 @@
   <script src="<?= e(asset('assets/js/alpine-csp.min.js')) ?>" defer></script>
 </head>
 <body class="min-h-screen">
-  <a href="#contingut" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn-primary">Salta al contingut</a>
+  <a href="#contingut" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn-primary"><?= e(t('Salta al contingut')) ?></a>
   <?= $view->partial('partials.header') ?>
   <main id="contingut" class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
     <?= $view->partial('partials.flash') ?>

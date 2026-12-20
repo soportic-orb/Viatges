@@ -16,7 +16,7 @@ final class ProposalPresenter
 
     public static function modeLabel(string $mode): string
     {
-        return (string) (Config::get('catalog.transport_modes', [])[$mode] ?? $mode);
+        return (string) (catalog('transport_modes')[$mode] ?? $mode);
     }
 
     public static function dates(array $p): string
