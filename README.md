@@ -42,7 +42,7 @@ Node **no** és necessari: el CSS compilat es versiona.
    ```
 
    ```bash
-   cd ~/htdocs/viatges.soportic.es && git checkout v0.3.2
+   cd ~/htdocs/viatges.soportic.es && git checkout v0.3.3
    ```
 
 6. **Dependències i instal·lació**:
@@ -115,7 +115,7 @@ php bin/ota.php --list
 php bin/ota.php --ref=v0.2.0
 ```
 
-Seqüència: mode manteniment → còpia de la BD (`storage/backups/`) → `git checkout` del tag → `composer install` si ha canviat `composer.lock` → migracions → comprovació de salut → fi del manteniment. Si falla qualsevol pas, es torna al codi anterior i es restaura la BD (també s'eliminen les taules creades per la migració fallida). El registre queda a `storage/logs/ota-*.log` i a la taula `updates_log`.
+Seqüència: mode manteniment → còpia de la BD (`storage/backups/`) → `git checkout` del tag → `composer install` si ha canviat `composer.lock` o si a `vendor/` hi falta algun paquet → migracions → comprovació de salut → fi del manteniment. Si falla qualsevol pas, es torna al codi anterior i es restaura la BD (també s'eliminen les taules creades per la migració fallida). El registre queda a `storage/logs/ota-*.log` i a la taula `updates_log`.
 
 L'OTA es nega a actualitzar si hi ha canvis locals al codi del servidor: no editis fitxers directament al servidor.
 
