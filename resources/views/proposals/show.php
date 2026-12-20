@@ -272,7 +272,16 @@ $priceLine = static function (array $it): string {
                 <?php endif; ?>
               </div>
               <h4 class="mt-4 text-base font-semibold"><?= e(t('Comentaris')) ?></h4>
-              <?= $view->partial('sharing._thread', ['thread' => $sh['thread'], 'shareId' => $sh['id'], 'canPost' => true, 'back' => $self . '#fil-' . $sh['id']]) ?>
+              <?php if ($sh['threads'] === []): ?>
+                <p class="mt-3 text-sm text-ink-soft"><?= e(t('Encara no hi ha comentaris. Cada família que la vegi conversarà només amb vosaltres.')) ?></p>
+              <?php endif; ?>
+              <?php foreach ($sh['threads'] as $th): ?>
+                <?php if ($sh['target_family_id'] === null): ?>
+                  <h5 class="mt-5 text-sm font-semibold"><?= e(t('Conversa amb :family', ['family' => $th['family_name']])) ?></h5>
+                <?php endif; ?>
+                <?= $view->partial('sharing._thread', ['thread' => $th['comments'], 'shareId' => $sh['id'], 'threadFamily' => $th['family_id'],
+                    'canPost' => $th['can_post'], 'back' => $self . '#fil-' . $sh['id']]) ?>
+              <?php endforeach; ?>
             </li>
           <?php endforeach; ?>
         </ul>

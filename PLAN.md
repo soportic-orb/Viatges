@@ -461,6 +461,7 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
     - El correu de recuperació de contrasenya s'envia des de la cua (el token es genera dins la feina i no es desa a la cua): la resposta triga igual tant si el correu existeix com si no. Arriba en menys d'un minut.
     - Només s'accepten enllaços `http(s)` de les dades d'OpenStreetMap; la redirecció després d'iniciar sessió només admet camins interns.
     - `/salut` reaprofita el resultat de la comprovació durant 30 segons.
+  - **Comentaris de les comparticions** (decisió 19): cada família destinatària conversa només amb la propietària. Migració `011_comment_threads.sql`: `comments.thread_family_id` (família no propietària de la conversa, amb els comentaris existents assignats). En una compartició dirigida hi ha una sola conversa; amb totes les famílies, la propietària veu una conversa per família que hi ha escrit i respon dins de cada una (no en pot obrir cap: espera que la família escrigui primer). Els avisos per correu només van a la família de la conversa. Els missatges antics de la propietària adreçats a totes les famílies es continuen mostrant a totes.
   - **Revisió de rendiment**: les targetes del tauler, de les escapades, de les execucions i de **Guardats** carreguen les línies, les fotos, les vigilàncies i l'historial de preus de totes les propostes alhora (abans, una consulta per targeta); la safata de comparticions mostra les 100 més recents; índexs nous a `login_attempts(attempted_at)` i `jobs(type, status)`.
   - **OTA**: la migració 010 és idempotent; les claus noves de `.env` (`BACKUP_KEEP_DAYS`, `BACKUP_MAX_AGE_HOURS`) tenen valor per defecte; la tasca de còpia nocturna l'encua el worker, de manera que no cal cap cron nou.
 
@@ -490,6 +491,8 @@ Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):
 
 17. **Còpies de seguretat** (validada el 20-12-2026): diàries, només la BD, conservades 14 dies.
 18. **Esborrat RGPD** (validada el 20-12-2026): immediat, sense període de gràcia; els comptes que es queden sense cap família s'esborren també.
+
+19. **Comentaris en comparticions amb totes les famílies** (validada el 20-12-2026): converses privades entre la propietària i cada família, no un fil comú.
 
 Preguntes obertes:
 

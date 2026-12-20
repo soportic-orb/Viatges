@@ -153,48 +153,128 @@ final class SharedAccess
     }
 
     /**
-     * Fil de comentaris d'una compartició. Els autors de la família activa surten amb el seu nom;
-     * els de l'altra família, només amb el nom visible de la família.
+     * Conversa de comentaris d'una compartició. Cada família destinatària conversa només amb la
+     * propietària: la destinatària veu la seva conversa; la propietària, la conversa amb $threadFamily.
+     * Els autors de la família activa surten amb el seu nom; els de l'altra, amb el nom visible de la família.
      *
-     * @param array<string, mixed> $share
+     * @param array<string, mixed> $share find() o findOwned()
+     * @param int|null $threadFamily Només per a la propietària: família de la conversa (null = missatges
+     *                               antics adreçats a totes les famílies)
      * @return list<array{id: int, body: string, author: string, mine: bool, own_family: bool, created_at: string}>
      */
-    public function thread(array $share): array
+    public function thread(array $share, ?int $threadFamily = null): array
     {
+        $me = $this->familyId();
+        if ((int) $share['family_id'] === $me) {
+            $filter = $threadFamily === null ? 'c.thread_family_id IS NULL' : 'c.thread_family_id = ?';
+            $params = $threadFamily === null ? [] : [$threadFamily];
+        } else {
+            // Destinatària: la seva conversa i els missatges antics de la propietària per a totes les famílies.
+            $filter = '(c.thread_family_id = ? OR (c.thread_family_id IS NULL AND c.family_id = ?))';
+            $params = [$me, (int) $share['family_id']];
+        }
         $rows = Db::all(
             "SELECT c.id, c.family_id, c.user_id, c.body, c.created_at, u.name AS user_name,
                     COALESCE(NULLIF(f.share_display_name, ''), f.name) AS family_name
              FROM comments c JOIN families f ON f.id = c.family_id LEFT JOIN users u ON u.id = c.user_id
-             WHERE c.share_id = ? AND c.proposal_id = ? ORDER BY c.created_at, c.id",
-            [$share['id'], $share['proposal_id']]
+             WHERE c.share_id = ? AND c.proposal_id = ? AND {$filter} ORDER BY c.created_at, c.id",
+            array_merge([$share['id'], $share['proposal_id']], $params)
         );
-        $me = $this->familyId();
         $userId = \App\Core\Auth::id();
         return array_map(static fn (array $r): array => [
             'id' => (int) $r['id'],
             'body' => (string) $r['body'],
             'own_family' => (int) $r['family_id'] === $me,
-            'mine' => $userId !== null && (int) $r['user_id'] === $userId,
+            // Només es pot esborrar des de la família amb què es va escriure.
+            'mine' => $userId !== null && (int) $r['user_id'] === $userId && (int) $r['family_id'] === $me,
             'author' => (int) $r['family_id'] === $me ? (string) ($r['user_name'] ?? t('Usuari eliminat')) : (string) $r['family_name'],
             'created_at' => (string) $r['created_at'],
         ], $rows);
     }
 
     /**
-     * Afegeix un comentari al fil d'una compartició (el comentari és de la família activa).
+     * Converses d'una compartició pròpia, una per família destinatària. En una compartició dirigida
+     * n'hi ha sempre una (la propietària hi pot escriure primer); amb totes les famílies, una per
+     * cada família que ha comentat (la propietària respon dins de cada una).
+     *
+     * @param array<string, mixed> $share findOwned()
+     * @return list<array{family_id: ?int, family_name: string, comments: list<array<string, mixed>>, can_post: bool}>
+     */
+    public function ownerThreads(array $share): array
+    {
+        if ((int) $share['family_id'] !== $this->familyId()) {
+            return [];
+        }
+        $families = [];
+        foreach ($this->threadFamilies($share) as $id => $name) {
+            $families[] = ['family_id' => $id, 'family_name' => $name, 'can_post' => true];
+        }
+        if ($share['target_family_id'] === null && Db::first(
+            'SELECT 1 FROM comments WHERE share_id = ? AND thread_family_id IS NULL LIMIT 1', [$share['id']]) !== null) {
+            $families[] = ['family_id' => null, 'family_name' => t('Totes les famílies (missatges anteriors)'), 'can_post' => false];
+        }
+        return array_map(fn (array $f): array => $f + ['comments' => $this->thread($share, $f['family_id'])], $families);
+    }
+
+    /**
+     * Famílies amb qui la propietària pot conversar en una compartició: la destinatària, o les que
+     * ja hi han comentat si és per a totes.
+     *
+     * @param array<string, mixed> $share
+     * @return array<int, string> id => nom visible
+     */
+    private function threadFamilies(array $share): array
+    {
+        $rows = $share['target_family_id'] !== null
+            ? Db::all("SELECT f.id, COALESCE(NULLIF(f.share_display_name, ''), f.name) AS name FROM families f WHERE f.id = ?", [(int) $share['target_family_id']])
+            : Db::all(
+                "SELECT f.id, COALESCE(NULLIF(f.share_display_name, ''), f.name) AS name
+                 FROM families f WHERE f.is_active = 1 AND f.id IN (SELECT c.thread_family_id FROM comments c WHERE c.share_id = ? AND c.family_id = c.thread_family_id)
+                 ORDER BY name",
+                [$share['id']]
+            );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(int) $r['id']] = (string) $r['name'];
+        }
+        return $out;
+    }
+
+    /**
+     * Família de la conversa on escriu la família activa: la seva, si és destinatària; si és la
+     * propietària, $threadFamily (ha de ser una família amb qui pot conversar).
+     *
+     * @param array<string, mixed> $share
+     */
+    public function threadFamilyFor(array $share, ?int $threadFamily): int
+    {
+        if ((int) $share['family_id'] !== $this->familyId()) {
+            return $this->familyId();
+        }
+        $allowed = $this->threadFamilies($share);
+        $threadFamily ??= $share['target_family_id'] !== null ? (int) $share['target_family_id'] : null;
+        if ($threadFamily === null || !isset($allowed[$threadFamily])) {
+            throw new \DomainException(t('Aquesta conversa no existeix.'));
+        }
+        return $threadFamily;
+    }
+
+    /**
+     * Afegeix un comentari a la conversa d'una compartició (el comentari és de la família activa).
      * La família destinatària només pot comentar si la compartició ho permet.
      *
      * @param array<string, mixed> $share find() o findOwned()
+     * @param int|null $threadFamily Per a la propietària: família de la conversa
      */
-    public function comment(array $share, string $body, ?int $userId): int
+    public function comment(array $share, string $body, ?int $userId, ?int $threadFamily = null): int
     {
         $isOwner = (int) $share['family_id'] === $this->familyId();
         if (!$isOwner && !$share['can_comment']) {
             throw new \DomainException(t('Aquesta compartició no admet comentaris.'));
         }
         Db::query(
-            'INSERT INTO comments (family_id, proposal_id, share_id, user_id, body) VALUES (?, ?, ?, ?, ?)',
-            [$this->familyId(), $share['proposal_id'], $share['id'], $userId, $body]
+            'INSERT INTO comments (family_id, proposal_id, share_id, thread_family_id, user_id, body) VALUES (?, ?, ?, ?, ?, ?)',
+            [$this->familyId(), $share['proposal_id'], $share['id'], $this->threadFamilyFor($share, $threadFamily), $userId, $body]
         );
         return (int) Db::connection()->lastInsertId();
     }
@@ -237,7 +317,7 @@ final class SharedAccess
      *
      * @param array<string, mixed> $share find() o findOwned()
      */
-    public function notifyComment(array $share, string $body, ?int $userId): int
+    public function notifyComment(array $share, string $body, ?int $userId, ?int $threadFamily = null): int
     {
         $me = $this->familyId();
         $ownerId = (int) $share['family_id'];
@@ -259,14 +339,16 @@ final class SharedAccess
             }
             $url = \App\Core\Config::get('app.url') . '/propostes/' . (int) $share['proposal_id'] . '#compartir';
         } else {
+            // Només la família d'aquesta conversa: qui hi ha comentat o, si encara ningú, els seus administradors.
+            $thread = $this->threadFamilyFor($share, $threadFamily);
             $recipients = Db::all(
                 'SELECT DISTINCT u.id, u.name, u.email, u.locale FROM comments c JOIN users u ON u.id = c.user_id AND u.is_active = 1 ' . sprintf($member, 'c.family_id') . '
-                 WHERE c.share_id = ? AND c.family_id <> ?',
-                [$share['id'], $ownerId]
+                 WHERE c.share_id = ? AND c.family_id = ? AND c.thread_family_id = ?',
+                [$share['id'], $thread, $thread]
             );
-            if ($recipients === [] && $meta['target_family_id'] !== null) {
+            if ($recipients === []) {
                 $recipients = Db::all('SELECT u.id, u.name, u.email, u.locale FROM users u ' . sprintf($member, '?') . " WHERE u.is_active = 1 AND fu.role = 'family_admin'",
-                    [(int) $meta['target_family_id']]);
+                    [$thread]);
             }
             $url = \App\Core\Config::get('app.url') . '/compartits/' . (int) $share['id'];
         }

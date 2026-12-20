@@ -164,7 +164,7 @@ final class ProposalsController extends Controller
         foreach ((new ShareRepository())->activeForProposal($id) as $row) {
             $owned = $access->findOwned((int) $row['id']);
             if ($owned !== null) {
-                $shares[] = $owned + ['thread' => $access->thread($owned)];
+                $shares[] = $owned + ['threads' => $access->ownerThreads($owned)];
             }
         }
         $follow = null;

@@ -157,4 +157,8 @@ return [
     'viatge' => 'viaje',
     'escapada' => 'escapada',
     'Proposta compartida per :family, recalculada amb les vostres dades.' => 'Propuesta compartida por :family, recalculada con vuestros datos.',
+    'Totes les famílies (missatges anteriors)' => 'Todas las familias (mensajes anteriores)',
+    'Aquesta conversa no existeix.' => 'Esta conversación no existe.',
+    'Encara no hi ha comentaris. Cada família que la vegi conversarà només amb vosaltres.' => 'Todavía no hay comentarios. Cada familia que la vea conversará solo con vosotros.',
+    'Conversa amb :family' => 'Conversación con :family',
 ];

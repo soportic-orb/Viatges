@@ -102,4 +102,48 @@ final class SharingIsolationTest extends HttpTestCase
         $this->loginAs('pere@example.com');
         $this->assertStringNotContainsString('Missatge només per a Soler', $this->get("/compartits/{$vidalShare}")->body);
     }
+
+    public function testAmbTotesLesFamiliesCadaUnaConversaNomesAmbLaPropietaria(): void
+    {
+        $shareId = $this->shareWith('totes');
+        \App\Core\Mailer::fake();
+
+        $this->loginAs('pere@example.com');
+        $this->post("/comparticions/{$shareId}/comentaris", ['body' => 'Pregunta privada dels Vidal']);
+        $this->logout();
+        $this->loginAs('jordi@example.com');
+        $this->post("/comparticions/{$shareId}/comentaris", ['body' => 'Dubte dels Puig']);
+        $page = $this->get("/compartits/{$shareId}")->body;
+        $this->assertStringContainsString('Dubte dels Puig', $page);
+        $this->assertStringNotContainsString('Pregunta privada dels Vidal', $page);
+        $this->logout();
+
+        // La propietària veu les dues converses per separat i respon només als Vidal.
+        $this->loginAs('anna@example.com');
+        $owner = $this->get("/propostes/{$this->proposal}")->body;
+        $this->assertStringContainsString('Conversa amb Els Vidal', $owner);
+        $this->assertStringContainsString('Conversa amb Família Puig', $owner);
+        Db::query('DELETE FROM jobs');
+        $this->assertRedirect($this->post("/comparticions/{$shareId}/comentaris", ['body' => 'Resposta només per als Vidal', 'family' => (string) $this->vidal]),
+            "/propostes/{$this->proposal}#fil-{$shareId}");
+        $mails = array_map(static fn (array $j): string => (string) json_decode((string) $j['payload'], true)['to'], Db::all("SELECT payload FROM jobs WHERE type = 'mail.send'"));
+        $this->assertSame(['pere@example.com'], $mails, 'L\'avís només va a la família de la conversa');
+        // No pot obrir una conversa amb una família que no hi ha escrit, ni deixar-se la família.
+        $this->assertSame(404, $this->post("/comparticions/{$shareId}/comentaris", ['body' => 'x', 'family' => (string) $this->soler])->status);
+        $this->assertSame(404, $this->post("/comparticions/{$shareId}/comentaris", ['body' => 'x'])->status);
+        $this->logout();
+
+        $this->loginAs('jordi@example.com');
+        $this->assertStringNotContainsString('Resposta només per als Vidal', $this->get("/compartits/{$shareId}")->body);
+        // Un family manipulat per una destinatària s'ignora: el comentari va a la seva pròpia conversa.
+        $this->post("/comparticions/{$shareId}/comentaris", ['body' => 'Intent dels Puig', 'family' => (string) $this->vidal]);
+        $this->assertSame($this->puig, (int) Db::first("SELECT thread_family_id FROM comments WHERE body = 'Intent dels Puig'")['thread_family_id']);
+        $this->logout();
+
+        $this->loginAs('pere@example.com');
+        $vidal = $this->get("/compartits/{$shareId}")->body;
+        $this->assertStringContainsString('Resposta només per als Vidal', $vidal);
+        $this->assertStringNotContainsString('Dubte dels Puig', $vidal);
+        $this->assertStringNotContainsString('Intent dels Puig', $vidal);
+    }
 }

@@ -4,6 +4,7 @@
  *
  * @var list<array{id: int, body: string, author: string, mine: bool, own_family: bool, created_at: string}> $thread
  * @var int $shareId
+ * @var int|null $threadFamily Família de la conversa (només a la vista de la propietària)
  * @var bool $canPost
  * @var string $back Camí de tornada després d'esborrar un comentari
  * @var string $headingId
@@ -34,7 +35,8 @@
 <?php if ($canPost): ?>
   <form method="post" action="/comparticions/<?= e($shareId) ?>/comentaris" class="mt-4">
     <?= csrf_field() ?>
-    <?php $id = 'comentari-' . $shareId; $err = field_error('body'); ?>
+    <?php $family = $threadFamily ?? null; $id = 'comentari-' . $shareId . ($family !== null ? '-' . $family : ''); $err = field_error('body'); ?>
+    <?php if ($family !== null): ?><input type="hidden" name="family" value="<?= e($family) ?>"><?php endif; ?>
     <label for="<?= e($id) ?>" class="field-label"><?= e(t('Afegeix un comentari')) ?></label>
     <textarea id="<?= e($id) ?>" name="body" rows="3" maxlength="2000" required class="field-input py-2"
       <?php if ($err): ?>aria-invalid="true" aria-describedby="<?= e($id) ?>-error"<?php endif; ?>><?= e(old('body')) ?></textarea>

@@ -119,8 +119,14 @@ final class SharingController extends Controller
             return $this->invalid($back, $v->errors(), $request->all());
         }
         $body = (string) $v->validated()['body'];
-        $this->access->comment($share, $body, Auth::id());
-        $this->access->notifyComment($share, $body, Auth::id());
+        // La propietària respon dins de la conversa d'una família concreta.
+        $family = $owned !== null && $request->input('family') !== null && $request->input('family') !== '' ? $this->intParam((string) $request->input('family')) : null;
+        try {
+            $this->access->comment($share, $body, Auth::id(), $family);
+        } catch (\DomainException) {
+            $this->notFound();
+        }
+        $this->access->notifyComment($share, $body, Auth::id(), $family);
         return $this->redirect($back, t('S\'ha publicat el comentari.'));
     }
 
