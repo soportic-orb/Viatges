@@ -9,12 +9,13 @@ $items = [
     ['/admin/usuaris', 'Usuaris', 'user'],
     ['/admin/invitacions', 'Invitacions', 'bell'],
     ['/admin/festius', 'Festius', 'calendar'],
+    ['/admin/consum', 'Consum i quotes', 'coin-euro'],
     ['/admin/actualitzacions', 'Actualitzacions', 'refresh'],
     ['/admin/registre', 'Registre', 'clock'],
 ];
 ?>
-<div class="grid gap-8 lg:grid-cols-[220px_1fr]">
-  <nav aria-label="Administració" class="lg:sticky lg:top-6 lg:self-start">
+<div class="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
+  <nav aria-label="Administració" class="min-w-0 lg:sticky lg:top-6 lg:self-start">
     <p class="kicker mb-2">Administració</p>
     <ul class="flex gap-1 overflow-x-auto lg:flex-col">
       <?php foreach ($items as [$href, $label, $ic]):

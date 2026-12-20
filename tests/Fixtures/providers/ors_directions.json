@@ -1,0 +1,47 @@
+{
+ "routes": [
+  {
+   "summary": {
+    "distance": 128734.2,
+    "duration": 5631.9
+   },
+   "bbox": [
+    2.16,
+    41.38,
+    2.83,
+    41.98
+   ],
+   "way_points": [
+    0,
+    812
+   ]
+  }
+ ],
+ "bbox": [
+  2.16,
+  41.38,
+  2.83,
+  41.98
+ ],
+ "metadata": {
+  "attribution": "openrouteservice.org | OpenStreetMap contributors",
+  "service": "routing",
+  "query": {
+   "coordinates": [
+    [
+     2.1686,
+     41.3874
+    ],
+    [
+     2.8214,
+     41.9794
+    ]
+   ],
+   "profile": "driving-car",
+   "format": "json"
+  },
+  "engine": {
+   "version": "9.1.0"
+  }
+ }
+}

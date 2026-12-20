@@ -48,7 +48,7 @@ public/index.php
 
 - Taula `jobs`: `type`, `payload` (JSON), `family_id` (nullable), `status` (`pending|running|done|failed`), `priority`, `attempts`, `max_attempts`, `available_at`, `reserved_at`, `reserved_by`, `progress` (0–100), `progress_label`, `error`, `result` (JSON).
 - `bin/worker.php` (cron cada minut): agafa feines amb `SELECT … FOR UPDATE SKIP LOCKED`, funciona com a màxim ~55 s per no solapar-se, i fa reintents amb espera exponencial. Les feines encallades (`running` > 10 min) es tornen a posar en cua.
-- `bin/schedule.php` (cron cada minut també, o crons separats; vegeu §11): encua les tasques periòdiques (alertes de preu, escapades del divendres, carburants, neteja, fotos pendents, còpies).
+- Tasques periòdiques: les encua `Services/Schedule/Scheduler`, que el mateix worker crida a cada execució (hores locals, última execució desada a `settings`). Així una actualització que afegeixi tasques no demana cap cron nou (requisit OTA, §14). `bin/schedule.php <tasca>` les encua a mà.
 - El progrés es mostra a la interfície amb Alpine fent *polling* a `/feines/{id}/estat` cada 2–3 s.
 
 ### 2.4 Proveïdors externs
@@ -305,11 +305,7 @@ Requisits: responsive real (mòbil primer), AA, focus visible, objectius ≥ 44 
 - Requisits PHP: `pdo_mysql`, `mbstring`, `intl`, `curl`, `gd` (amb WebP), `zip`, `sodium`, `json`, `openssl`.
 - **Crons** (usuari del lloc):
   - `* * * * * php bin/worker.php` — cua de feines;
-  - `0 7 * * * php bin/schedule.php price-alerts` — alertes de preu;
-  - `0 8 * * 5 php bin/schedule.php weekly-getaways` — escapades del divendres;
-  - `30 6 * * * php bin/schedule.php fuel-prices` — carburants;
-  - `15 3 * * * php bin/schedule.php cleanup` — neteja de memòria cau i feines antigues;
-  - `0 2 * * * php bin/backup.php --rotate` — còpia diària de la BD amb rotació (p. ex. 7 diàries + 4 setmanals).
+  - només aquest: les tasques periòdiques (carburants 6:30, neteja 3:15 i, en fases següents, alertes de preu, escapades del divendres i còpies) les decideix el `Scheduler` dins del worker (§2.3).
 - `bin/install.php`: comprova requisits, crea `.env` interactivament (genera `APP_KEY`), executa migracions i crea el primer `superadmin` (amb invitació o contrasenya entrada per terminal, mai mostrada).
 - **OTA** (`Services/Ota` + `bin/ota.php`): manteniment ON → còpia de la BD (`mysqldump`) → `git fetch` + checkout del tag/branca (es desa la referència anterior) → `composer install --no-dev` si cal (Q3) → migracions → *health check* (`/salut`: BD, migracions, escriptura a `storage/`) → manteniment OFF. Si falla qualsevol pas: checkout de la referència anterior + restauració de la BD + manteniment OFF. Tot a `updates_log` i `storage/logs/ota-*.log`. Des del panell s'executa en segon pla i es mostra el progrés.
 - `README.md` amb passos de desplegament i obtenció de claus (SerpApi, LiteAPI, ORS, Unsplash, Openverse, Anthropic, SMTP).
@@ -357,6 +353,26 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - Implementacions reals, una a una i consultant documentació: SerpApi (vols, hotels), ORS, carburants (ES, FR), Overpass, Wikivoyage, LiteAPI, fotos (Unsplash, Openverse, Commons) amb atribució.
 - Client de Claude amb sortida estructurada, validació i registre de cost.
 - **Tests**: mocks deterministes; quota esgotada → mode estimat; memòria cau compartida entre famílies (una sola crida); contractes de normalització amb respostes reals desades com a *fixtures*.
+- **Notes d'implementació (20-12-2026)**:
+  - Documentació consultada el 20-12-2026:
+    - SerpApi: https://serpapi.com/google-flights-api i https://serpapi.com/google-hotels-api (pla gratuït: 250 cerques/mes, 50/h; les cerques idèntiques en 1 h i les que fallen no compten).
+    - LiteAPI v3.0: https://docs.liteapi.travel/reference (`GET /data/hotels`, `POST /hotels/rates`, capçalera `X-API-Key`).
+    - openrouteservice: https://openrouteservice.org/dev/#/api-docs. **Canvi de domini**: des del 24-11-2026 `api.openrouteservice.org` retorna 410 i el servei és a `api.heigit.org` (`/openrouteservice/v2/directions/{perfil}` i `/pelias/v1/search`); fonts: https://ask.openrouteservice.org/t/deprecating-api-openrouteservice-org-in-favour-of-api-heigit-org/7912 i https://ask.openrouteservice.org/t/url-api-openrouteservice-org-removed/8189. Els URL són configurables (`ORS_DIRECTIONS_URL`, `ORS_GEOCODE_URL`). Els límits del pla gratuït no s'han pogut confirmar; s'han posat 2.000 rutes/dia i 1.000 geocodificacions/dia (editables).
+    - Carburants ES: https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/help (el servei retornava 503 aquell dia: el connector és segons l'estructura coneguda i s'ha de confirmar amb una resposta real). FR: https://data.economie.gouv.fr/explore/dataset/prix-des-carburants-en-france-flux-instantane-v2/ (Licence Ouverte 2.0; resposta real desada com a fixture).
+    - Overpass: https://wiki.openstreetmap.org/wiki/Overpass_API i https://dev.overpass-api.de/overpass-doc/. Vegeu Q12 sobre la política d'ús de la instància principal.
+    - Wikivoyage / MediaWiki: https://www.mediawiki.org/wiki/API:Main_page, https://www.mediawiki.org/wiki/Extension:TextExtracts i la política de User-Agent https://foundation.wikimedia.org/wiki/Policy:User-Agent_policy. **No existeix ca.wikivoyage.org**: es consulta l'edició castellana i, si no hi ha article, l'anglesa (CC BY-SA 4.0, amb enllaç a la font).
+    - Unsplash: https://unsplash.com/documentation i les directrius d'API (hotlinking obligatori, `download_location`, atribució amb `utm_source`/`utm_medium=referral`; 50 peticions/h en mode demo, 1.000/h en producció).
+    - Openverse: esquema OpenAPI de https://api.openverse.org/v1/ (paràmetres `license`, `aspect_ratio`, `size`; token OAuth amb `client_credentials` a `/v1/auth_tokens/token/`).
+    - Wikimedia Commons: https://www.mediawiki.org/wiki/API:Imageinfo i https://commons.wikimedia.org/wiki/Commons:Credit_line.
+    - Claude: guia de l'API de Missatges i de l'SDK oficial de PHP (`anthropic-ai/sdk` 1.23): sortida estructurada amb `output_config.format`, memòria cau de prompts i, per a Sonnet i Opus, *fallback* del servidor quan el model rebutja la petició (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`; es pot desactivar amb `CLAUDE_SERVER_FALLBACKS=false`). Haiku no en té.
+  - Desviacions respecte de §8:
+    - Les quatre taules `cache_*` tenen el mateix esquema (`source`, `query_hash`, `query`, `response`, `min_price_cents`, `fetched_at`, `expires_at`; únic per `source` + `query_hash`). Les rutes guarden distància i durada dins `response`. La geocodificació i Wikivoyage van a `cache_places`.
+    - `api_usage.cost_micro_usd` en lloc de `cost_cents` (les crides a Haiku costen fraccions de cèntim) i columna `error`. `api_quotas` té límits per hora, dia i mes.
+    - La taula `activities` es crea a F4 (motor), que és qui l'alimenta. `family_photo_pins` es crea ara; la lògica de fixar fotos arriba a F5 amb la interfície.
+  - Fixtures: la de França és una resposta real; la resta segueixen l'estructura de la documentació perquè no hi ha claus o l'entorn rebia 429/503 (detall a `tests/Fixtures/providers/README.md`). Quan hi hagi claus, cal substituir-les per respostes reals.
+  - Mode simulat per defecte (`PROVIDER_X=mock`): dades realistes i deterministes; els mocks també passen per memòria cau, quotes i registre.
+  - Dependències: s'ha afegit `anthropic-ai/sdk` + `guzzlehttp/guzzle` (decisió Q2). `phpmailer/phpmailer` passa de 6.9 a 7.5 per 8 avisos de seguretat de `composer audit` (enviament SMTP verificat).
+  - La geocodificació de la població de sortida es fa en desar les preferències (només el text de la població; memòria cau de 180 dies).
 
 ### F4 — Motor
 - Cua de feines i worker; fases de descoberta, pre-filtre, preus, puntuació, fotos i composició; progrés a la interfície.
@@ -394,6 +410,11 @@ Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):
 9. **Permisos**: el calendari i la generació de propostes, qualsevol adult membre; les preferències i els membres, només el family_admin.
 10. **OTA**: per **tags `vX.Y.Z`** de la branca principal, amb *deploy key* de només lectura si el repositori és privat.
 11. **Correus**: només en català; remitent configurable a `.env` (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`).
+
+Preguntes obertes (F3, pendents de validació):
+
+12. **Overpass**: la política d'ús de `overpass-api.de` diu que l'ús en aplicacions i webs comercials va en contra de la política «en gairebé tots els casos». Opcions: (a) Viatges es considera ús no comercial (sense ingressos) i es fa servir la principal amb un ritme molt baix i memòria cau de 30 dies; (b) una altra instància pública; (c) instal·lar-ne una de pròpia. El connector agafa la instància d'`OVERPASS_URL`.
+13. **Unsplash**: nom de l'aplicació registrada per al `utm_source` (`UNSPLASH_APP_NAME`, per defecte `viatges_soportic`).
 
 ## 14. Requisit transversal: actualitzable per OTA des del primer dia
 

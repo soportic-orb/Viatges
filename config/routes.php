@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\FamiliesController;
 use App\Http\Controllers\Admin\HolidaysController;
 use App\Http\Controllers\Admin\InvitationsController;
+use App\Http\Controllers\Admin\QuotasController;
 use App\Http\Controllers\Admin\UpdatesController;
 use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\AuthController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\FamilyController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\Media\PhotoController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\StyleGuideController;
 use App\Http\Middleware\Authenticate;
@@ -62,6 +64,9 @@ return static function (Router $router): void {
             $r->post('/sortir', [AuthController::class, 'logout'], 'logout');
             $r->get('/sense-familia', [AuthController::class, 'noFamily'], 'no-family');
             $r->post('/familia/activa', [FamilyController::class, 'switch'], 'family.switch');
+
+            // Còpies locals de fotos de destinació (dades compartides, sense dades privades).
+            $r->get('/media/fotos/{id:\d+}', [PhotoController::class, 'show'], 'media.photo');
 
             // Amb família activa.
             $r->group('', [RequireFamily::class], static function (Router $r): void {
@@ -128,6 +133,10 @@ return static function (Router $router): void {
                 $r->get('/festius', [HolidaysController::class, 'index'], 'admin.holidays');
                 $r->post('/festius', [HolidaysController::class, 'store']);
                 $r->post('/festius/{id:\d+}/esborra', [HolidaysController::class, 'destroy']);
+
+                $r->get('/consum', [QuotasController::class, 'index'], 'admin.quotas');
+                $r->post('/consum/peatges', [QuotasController::class, 'updateToll']);
+                $r->post('/consum/{provider:[a-z_]+}', [QuotasController::class, 'update']);
 
                 $r->get('/actualitzacions', [UpdatesController::class, 'index'], 'admin.updates');
                 $r->post('/actualitzacions', [UpdatesController::class, 'store']);

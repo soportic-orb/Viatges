@@ -1,0 +1,165 @@
+{
+ "search_metadata": {
+  "id": "6765a1b2c3",
+  "status": "Success",
+  "google_flights_url": "https://www.google.com/travel/flights?hl=es&gl=es&curr=EUR"
+ },
+ "search_parameters": {
+  "engine": "google_flights",
+  "departure_id": "BCN",
+  "arrival_id": "LIS",
+  "outbound_date": "2027-03-26",
+  "return_date": "2027-03-30",
+  "currency": "EUR",
+  "hl": "es",
+  "gl": "es",
+  "adults": 2,
+  "children": 2
+ },
+ "best_flights": [
+  {
+   "flights": [
+    {
+     "departure_airport": {
+      "name": "Aeropuerto Josep Tarradellas Barcelona-El Prat",
+      "id": "BCN",
+      "time": "2027-03-26 07:05"
+     },
+     "arrival_airport": {
+      "name": "Aeropuerto Humberto Delgado",
+      "id": "LIS",
+      "time": "2027-03-26 08:10"
+     },
+     "duration": 125,
+     "airplane": "Airbus A320",
+     "airline": "Vueling",
+     "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/VY.png",
+     "travel_class": "Turista",
+     "flight_number": "VY 8460",
+     "legroom": "73 cm",
+     "extensions": [
+      "Espacio medio para las piernas (73 cm)"
+     ]
+    }
+   ],
+   "total_duration": 125,
+   "carbon_emissions": {
+    "this_flight": 92000,
+    "typical_for_this_route": 95000,
+    "difference_percent": -3
+   },
+   "price": 412,
+   "type": "Ida y vuelta",
+   "airline_logo": "https://www.gstatic.com/flights/airline_logos/70px/VY.png",
+   "departure_token": "WyJDalJJ..."
+  },
+  {
+   "flights": [
+    {
+     "departure_airport": {
+      "name": "Aeropuerto Josep Tarradellas Barcelona-El Prat",
+      "id": "BCN",
+      "time": "2027-03-26 12:40"
+     },
+     "arrival_airport": {
+      "name": "Aeropuerto Humberto Delgado",
+      "id": "LIS",
+      "time": "2027-03-26 13:50"
+     },
+     "duration": 130,
+     "airline": "TAP Air Portugal",
+     "flight_number": "TP 1033",
+     "travel_class": "Turista"
+    }
+   ],
+   "total_duration": 130,
+   "price": 468,
+   "type": "Ida y vuelta",
+   "departure_token": "WyJDalJJ2..."
+  }
+ ],
+ "other_flights": [
+  {
+   "flights": [
+    {
+     "departure_airport": {
+      "name": "Aeropuerto Josep Tarradellas Barcelona-El Prat",
+      "id": "BCN",
+      "time": "2027-03-26 06:00"
+     },
+     "arrival_airport": {
+      "name": "Aeropuerto Adolfo Suárez Madrid-Barajas",
+      "id": "MAD",
+      "time": "2027-03-26 07:20"
+     },
+     "duration": 80,
+     "airline": "Iberia",
+     "flight_number": "IB 1501"
+    },
+    {
+     "departure_airport": {
+      "name": "Aeropuerto Adolfo Suárez Madrid-Barajas",
+      "id": "MAD",
+      "time": "2027-03-26 09:05"
+     },
+     "arrival_airport": {
+      "name": "Aeropuerto Humberto Delgado",
+      "id": "LIS",
+      "time": "2027-03-26 09:25"
+     },
+     "duration": 80,
+     "airline": "Iberia",
+     "flight_number": "IB 3102"
+    }
+   ],
+   "layovers": [
+    {
+     "duration": 105,
+     "name": "Aeropuerto Adolfo Suárez Madrid-Barajas",
+     "id": "MAD"
+    }
+   ],
+   "total_duration": 265,
+   "price": 398,
+   "type": "Ida y vuelta"
+  },
+  {
+   "flights": [],
+   "price": 120,
+   "type": "Ida y vuelta"
+  },
+  {
+   "flights": [
+    {
+     "departure_airport": {
+      "id": "BCN",
+      "time": "2027-03-26 20:00"
+     },
+     "arrival_airport": {
+      "id": "LIS",
+      "time": "2027-03-26 21:05"
+     },
+     "duration": 125,
+     "airline": "Ryanair",
+     "flight_number": "FR 7311"
+    }
+   ],
+   "total_duration": 125,
+   "type": "Ida y vuelta"
+  }
+ ],
+ "price_insights": {
+  "lowest_price": 398,
+  "price_level": "typical",
+  "typical_price_range": [
+   380,
+   620
+  ],
+  "price_history": [
+   [
+    1734044400,
+    430
+   ]
+  ]
+ }
+}

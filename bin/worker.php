@@ -33,6 +33,13 @@ $start = time();
 $handlers = Config::get('jobs', []);
 Queue::releaseStale();
 
+// Tasques periòdiques (carburants, neteja…): les decideix el Scheduler, sense crons addicionals.
+try {
+    (new \App\Services\Schedule\Scheduler())->tick();
+} catch (\Throwable $e) {
+    Logger::error('Scheduler: ' . $e->getMessage());
+}
+
 while (time() - $start < $maxSeconds) {
     if (Maintenance::isActive()) {
         break;

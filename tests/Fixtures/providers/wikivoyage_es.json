@@ -1,0 +1,28 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "normalized": [
+   {
+    "fromencoded": false,
+    "from": "girona",
+    "to": "Girona"
+   }
+  ],
+  "pages": [
+   {
+    "pageid": 4218,
+    "ns": 0,
+    "title": "Girona",
+    "contentmodel": "wikitext",
+    "pagelanguage": "es",
+    "touched": "2026-10-02T08:12:44Z",
+    "lastrevid": 812345,
+    "length": 18244,
+    "fullurl": "https://es.wikivoyage.org/wiki/Girona",
+    "editurl": "https://es.wikivoyage.org/w/index.php?title=Girona&action=edit",
+    "canonicalurl": "https://es.wikivoyage.org/wiki/Girona",
+    "extract": "Girona es una ciudad de Cataluña, capital de la provincia homónima, conocida por su barrio judío y sus murallas medievales."
+   }
+  ]
+ }
+}

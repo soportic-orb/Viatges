@@ -61,17 +61,27 @@ Node **no** és necessari: el CSS compilat es versiona.
 
 8. **SMTP**: omple les claus `MAIL_*` del `.env`. Sense `MAIL_HOST`, els correus (invitacions, restabliment de contrasenya) no s'envien i s'escriuen a `storage/logs/mail-*.log`.
 
-9. **Crons** (*Cron Jobs* del lloc). Des de F1 cal el worker cada minut (executa, entre d'altres, les actualitzacions llançades des del panell):
+9. **Cron** (*Cron Jobs* del lloc). Només cal el worker cada minut:
 
    ```
    * * * * *   php /home/USUARI/htdocs/viatges.soportic.es/bin/worker.php
    ```
 
-   A partir de F4 s'hi afegirà la còpia diària (vegeu `PLAN.md` §11):
+   El worker executa les feines de la cua (actualitzacions llançades des del panell, propostes…) i també encua les tasques periòdiques (preus del carburant a les 6:30, neteja de la memòria cau a les 3:15 i, en fases següents, alertes i còpies). Per això una actualització mai demana crons nous. Per llançar-ne una a mà: `php bin/schedule.php fuel-prices`.
 
-   ```
-   0 2 * * *   php /home/USUARI/htdocs/viatges.soportic.es/bin/backup.php --rotate
-   ```
+10. **Proveïdors externs** (opcional; per defecte tot funciona en mode simulat, `PROVIDER_X=mock`). Per activar-ne un, posa la clau al `.env` i canvia el seu `PROVIDER_X` a `real`:
+
+   | Àmbit | `.env` | On s'obté la clau |
+   |---|---|---|
+   | Vols i hotels | `PROVIDER_FLIGHTS`, `PROVIDER_HOTELS`, `SERPAPI_KEY` | serpapi.com (pla gratuït: 250 cerques/mes) |
+   | Disponibilitat real | `PROVIDER_AVAILABILITY`, `LITEAPI_KEY` | liteapi.travel (la clau de proves comença per `sand_`) |
+   | Rutes i geocodificació | `PROVIDER_ROUTES`, `ORS_API_KEY` | openrouteservice.org (HeiGIT) |
+   | Carburant (ES, FR) | `PROVIDER_FUEL` | Sense clau (dades obertes oficials) |
+   | Llocs i Wikivoyage | `PROVIDER_PLACES`, `OVERPASS_URL` | Sense clau (vegeu `PLAN.md` §13, Q12) |
+   | Fotos | `PROVIDER_PHOTOS`, `UNSPLASH_ACCESS_KEY`, `UNSPLASH_APP_NAME`, `OPENVERSE_CLIENT_ID`, `OPENVERSE_CLIENT_SECRET` | unsplash.com/developers; api.openverse.org (registre opcional) |
+   | Claude | `PROVIDER_AI`, `ANTHROPIC_API_KEY` | console.anthropic.com |
+
+   Les quotes, el consum del mes (també el cost estimat de Claude), els preus del carburant i la taula de peatges es veuen i s'editen a **Administració → Consum i quotes**. Si una quota s'esgota o un proveïdor falla, l'aplicació continua amb l'última dada coneguda marcada com a «preu estimat».
 
 ## Actualitzacions (OTA)
 

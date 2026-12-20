@@ -8,7 +8,10 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Validator;
 use App\Http\Controllers\Controller;
+use App\Core\FamilyContext;
 use App\Repositories\Family\PreferencesRepository;
+use App\Services\Providers\CallContext;
+use App\Services\Travel\TravelData;
 
 /**
  * Preferències de la família (només family_admin): origen, pressupost, tipus de viatge,
@@ -67,13 +70,27 @@ final class PreferencesController extends Controller
         $c = $v->validated();
         $existing = $this->preferences->current();
         $place = $c['origin_place'];
+        [$lat, $lon] = [$existing['origin_lat'] ?? null, $existing['origin_lon'] ?? null];
+        $notice = null;
+        if ($place === null) {
+            [$lat, $lon] = [null, null];
+        } elseif ($place !== ($existing['origin_place'] ?? null) || $lat === null) {
+            // Geocodificació un sol cop (memòria cau compartida): només el text de la població, cap altra dada.
+            $result = (new TravelData())->geocode((string) $place, new CallContext(FamilyContext::require()->familyId, 'config'));
+            $first = $result->data['results'][0] ?? null;
+            [$lat, $lon] = is_array($first) ? [$first['lat'], $first['lon']] : [null, null];
+            if ($first === null) {
+                $notice = $result->isEstimate
+                    ? ' Ara no s\'ha pogut localitzar la població; es tornarà a provar en desar de nou.'
+                    : ' No s\'ha trobat la població: reviseu-ne el nom.';
+            }
+        }
         $this->preferences->save([
             'origin_airports' => $airports,
             'origin_station' => $c['origin_station'],
             'origin_place' => $place,
-            // Les coordenades es calculen (geocodificació) quan canvia la població; fins a F3, buides.
-            'origin_lat' => $place === ($existing['origin_place'] ?? null) ? ($existing['origin_lat'] ?? null) : null,
-            'origin_lon' => $place === ($existing['origin_place'] ?? null) ? ($existing['origin_lon'] ?? null) : null,
+            'origin_lat' => $lat,
+            'origin_lon' => $lon,
             'budget_per_night_cents' => (int) $c['budget_per_night'] * 100,
             'getaway_max_cents' => (int) $c['getaway_max'] * 100,
             'trip_max_travel_minutes' => (int) round((float) $c['trip_max_travel_hours'] * 60),
@@ -87,6 +104,6 @@ final class PreferencesController extends Controller
             'getaway_scope' => $this->pickList($request->input('getaway_scope'), $this->catalog('getaway_scope')),
             'getaway_weekly_email' => (bool) $c['getaway_weekly_email'],
         ]);
-        return $this->redirect('/familia/preferencies', 'S\'han desat les preferències.');
+        return $this->redirect('/familia/preferencies', 'S\'han desat les preferències.' . ($notice ?? ''));
     }
 }

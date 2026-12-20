@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Providers;
+
+use App\Core\Config;
+use App\Providers as P;
+
+/**
+ * Tria la implementació de cada àmbit segons .env (`PROVIDER_X=mock|real`).
+ * Els tests poden substituir-ne qualsevol amb fake().
+ */
+final class Providers
+{
+    private const MAP = [
+        'flights' => ['mock' => P\Flights\MockFlightProvider::class, 'real' => P\Flights\SerpApiFlightProvider::class],
+        'hotels' => ['mock' => P\Hotels\MockHotelProvider::class, 'real' => P\Hotels\SerpApiHotelProvider::class],
+        'availability' => ['mock' => P\Availability\MockAvailabilityProvider::class, 'real' => P\Availability\LiteApiAvailabilityProvider::class],
+        'routes' => ['mock' => P\Routes\MockRouteProvider::class, 'real' => P\Routes\OrsRouteProvider::class],
+        'fuel' => ['mock' => P\Fuel\MockFuelProvider::class, 'real' => P\Fuel\OpenDataFuelProvider::class],
+        'places' => ['mock' => P\Places\MockPlacesProvider::class, 'real' => P\Places\OverpassPlacesProvider::class],
+        'wiki' => ['mock' => P\Wiki\MockWikiProvider::class, 'real' => P\Wiki\WikivoyageProvider::class],
+    ];
+
+    private const PHOTOS = [
+        'unsplash' => P\Photos\UnsplashPhotoProvider::class,
+        'openverse' => P\Photos\OpenversePhotoProvider::class,
+        'commons' => P\Photos\CommonsPhotoProvider::class,
+    ];
+
+    /** @var array<string, object|array<object>> */
+    private static array $fakes = [];
+
+    /** @param object|list<object>|null $instance Per a «photos», la llista ordenada de proveïdors. */
+    public static function fake(string $area, object|array|null $instance): void
+    {
+        if ($instance === null) {
+            unset(self::$fakes[$area]);
+        } else {
+            self::$fakes[$area] = $instance;
+        }
+    }
+
+    public static function reset(): void
+    {
+        self::$fakes = [];
+    }
+
+    public static function isReal(string $area): bool
+    {
+        return in_array((string) Config::get("providers.drivers.{$area}", 'mock'), ['real', 'serpapi', 'liteapi', 'ors', 'overpass', 'wikivoyage'], true);
+    }
+
+    private static function make(string $area): object
+    {
+        if (isset(self::$fakes[$area])) {
+            return self::$fakes[$area];
+        }
+        $class = self::MAP[$area][self::isReal($area) ? 'real' : 'mock'];
+        return new $class();
+    }
+
+    public static function flights(): P\Flights\FlightProvider
+    {
+        return self::make('flights');
+    }
+
+    public static function hotels(): P\Hotels\HotelProvider
+    {
+        return self::make('hotels');
+    }
+
+    public static function availability(): P\Availability\AvailabilityProvider
+    {
+        return self::make('availability');
+    }
+
+    public static function routes(): P\Routes\RouteProvider
+    {
+        return self::make('routes');
+    }
+
+    public static function fuel(): P\Fuel\FuelProvider
+    {
+        return self::make('fuel');
+    }
+
+    public static function places(): P\Places\PlacesProvider
+    {
+        return self::make('places');
+    }
+
+    public static function wiki(): P\Wiki\WikiProvider
+    {
+        return self::make('wiki');
+    }
+
+    /** @return list<P\Photos\PhotoProvider> En l'ordre de preferència. */
+    public static function photos(): array
+    {
+        if (isset(self::$fakes['photos'])) {
+            return (array) self::$fakes['photos'];
+        }
+        if (!self::isReal('photos')) {
+            return [new P\Photos\MockPhotoProvider()];
+        }
+        $list = [];
+        foreach ((array) Config::get('providers.photos.order', array_keys(self::PHOTOS)) as $name) {
+            if (isset(self::PHOTOS[$name]) && ($name !== 'unsplash' || Config::get('providers.unsplash.key', '') !== '')) {
+                $class = self::PHOTOS[$name];
+                $list[] = new $class();
+            }
+        }
+        return $list;
+    }
+}
