@@ -80,4 +80,10 @@ return [
     'Desa els canvis' => 'Guarda los cambios',
     'Desa la configuració' => 'Guarda la configuración',
     "Aquest és un correu de prova enviat des del panell d'administració de Viatges. Si el reps, la configuració del servidor de correu funciona." => 'Este es un correo de prueba enviado desde el panel de administración de Viatges. Si lo recibes, la configuración del servidor de correo funciona.',
+    'La clau és vàlida, però el model :model no existeix o el compte no hi té accés. Revisa :env al fitxer .env.' => 'La clave es válida, pero el modelo :model no existe o la cuenta no tiene acceso. Revisa :env en el archivo .env.',
+    'sense connexió amb api.anthropic.com (revisa el tallafoc o el DNS del servidor)' => 'sin conexión con api.anthropic.com (revisa el cortafuegos o el DNS del servidor)',
+    'HTTP 401, la clau no és vàlida o està revocada' => 'HTTP 401, la clave no es válida o está revocada',
+    "HTTP 403, el compte o l'espai de treball no té permís" => 'HTTP 403, la cuenta o el espacio de trabajo no tiene permiso',
+    "HTTP 429, massa peticions: torna-ho a provar d'aquí a una estona" => 'HTTP 429, demasiadas peticiones: vuelve a probarlo dentro de un rato',
+    "HTTP :status, el servei d'Anthropic no respon ara mateix" => 'HTTP :status, el servicio de Anthropic no responde ahora mismo',
 ];

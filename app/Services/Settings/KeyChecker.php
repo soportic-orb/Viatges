@@ -8,6 +8,7 @@ use Anthropic\Client;
 use Anthropic\Core\Exceptions\APIConnectionException;
 use Anthropic\Core\Exceptions\APIStatusException;
 use App\Core\Config;
+use App\Core\Logger;
 use App\Providers\Http\HttpClient;
 use App\Providers\ProviderException;
 use App\Services\Providers\CallContext;
@@ -17,7 +18,8 @@ use App\Services\Quota\UsageRecorder;
 /**
  * Prova des del panell que la clau desada d'un servei funciona, amb la crida més barata possible
  * (documentació consultada el 20-12-2026, vegeu PLAN.md):
- *  - Claude: consulta del model ràpid configurat (Models API, sense tokens).
+ *  - Claude: llista de models (valida la clau) i consulta de cada model configurat (Models API,
+ *    sense tokens), per distingir una clau incorrecta d'un model que no existeix.
  *  - SerpApi: Account API (account.json), que no compta com a cerca.
  *  - LiteAPI: llista de països (/data/countries).
  *  - OpenRouteService: una geocodificació (compta 1 de la quota diària).
@@ -66,22 +68,55 @@ final class KeyChecker
             return ['ok' => false, 'message' => t('La quota d\'aquest servei està esgotada: torna-ho a provar més tard.')];
         }
         $started = hrtime(true);
+        $full = null;
         try {
             $error = self::$fake !== null ? (self::$fake)($service) : $this->call($service);
+        } catch (ModelUnavailable $e) {
+            // La clau és bona: el que falla és el nom d'un model configurat.
+            $error = 'HTTP 404 ' . $e->model;
+            $full = t('La clau és vàlida, però el model :model no existeix o el compte no hi té accés. Revisa :env al fitxer .env.',
+                ['model' => $e->model, 'env' => $e->env]);
         } catch (ProviderException $e) {
             $error = $e->getMessage();
         } catch (APIStatusException $e) {
-            $error = sprintf('HTTP %s de api.anthropic.com', $e->status ?? '?');
+            $error = self::describeStatus($e->status);
         } catch (APIConnectionException) {
-            $error = 'Sense connexió amb api.anthropic.com';
+            $error = t('sense connexió amb api.anthropic.com (revisa el tallafoc o el DNS del servidor)');
         } catch (\Throwable $e) {
+            // Error inesperat: el detall va al registre (sense la clau) i a la pantalla només la classe.
             $error = (new \ReflectionClass($e))->getShortName();
+            Logger::error('Error en provar una clau', ['service' => $service, 'error' => self::redact($e->getMessage(), $service)]);
         }
         $ms = (int) ((hrtime(true) - $started) / 1_000_000);
         UsageRecorder::record($quota, 'key_check', null, CallContext::PURPOSE_SYSTEM, false, $error === null ? 'ok' : 'error', $ms, $error);
-        return $error === null
-            ? ['ok' => true, 'message' => t('La clau funciona.')]
-            : ['ok' => false, 'message' => t('La clau no funciona: :error', ['error' => $error])];
+        if ($error === null) {
+            return ['ok' => true, 'message' => t('La clau funciona.')];
+        }
+        return ['ok' => false, 'message' => $full ?? t('La clau no funciona: :error', ['error' => $error])];
+    }
+
+    /** Motiu llegible d'un codi HTTP d'Anthropic. */
+    private static function describeStatus(?int $status): string
+    {
+        return match (true) {
+            $status === 401 => t('HTTP 401, la clau no és vàlida o està revocada'),
+            $status === 403 => t('HTTP 403, el compte o l\'espai de treball no té permís'),
+            $status === 429 => t('HTTP 429, massa peticions: torna-ho a provar d\'aquí a una estona'),
+            $status !== null && $status >= 500 => t('HTTP :status, el servei d\'Anthropic no respon ara mateix', ['status' => $status]),
+            default => sprintf('HTTP %s de api.anthropic.com', $status ?? '?'),
+        };
+    }
+
+    /** Treu les claus configurades d'un text abans de registrar-lo. */
+    private static function redact(string $text, string $service): string
+    {
+        foreach (self::SERVICES[$service]['fields'] as $field) {
+            $secret = (string) SettingsStore::value($field);
+            if ($secret !== '') {
+                $text = str_replace($secret, '***', $text);
+            }
+        }
+        return mb_substr($text, 0, 500);
     }
 
     /** @return string|null null si va bé, o el motiu */
@@ -90,7 +125,22 @@ final class KeyChecker
         switch ($service) {
             case 'claude':
                 $client = new Client(apiKey: (string) SettingsStore::value('ai_key'), requestOptions: ['timeout' => 15.0, 'maxRetries' => 0]);
-                $client->models->retrieve((string) Config::get('providers.ai.models.fast'));
+                // Primer la clau (no depèn de cap model); després, cada model configurat.
+                $client->models->list(limit: 1);
+                foreach (['fast' => 'CLAUDE_MODEL_FAST', 'main' => 'CLAUDE_MODEL_MAIN', 'deep' => 'CLAUDE_MODEL_DEEP'] as $tier => $env) {
+                    $model = (string) Config::get("providers.ai.models.{$tier}");
+                    if ($model === '') {
+                        continue;
+                    }
+                    try {
+                        $client->models->retrieve($model);
+                    } catch (APIStatusException $e) {
+                        if ($e->status === 404) {
+                            throw new ModelUnavailable($model, $env);
+                        }
+                        throw $e;
+                    }
+                }
                 return null;
             case 'serpapi':
                 $data = $this->http->getJson('https://serpapi.com/account.json', ['api_key' => (string) SettingsStore::value('serpapi_key')], [], 10.0);
