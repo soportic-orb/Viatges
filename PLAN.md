@@ -450,6 +450,19 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 
 ### F8 — Operació
 - Revisió final de l'OTA, còpies de seguretat programades, tauler de consum, exportació i esborrat RGPD, revisió de seguretat i de rendiment.
+- Implementació:
+  - **Còpies de seguretat** (decisió 17): tasca programada `db-backup` cada nit a les 2:40 (feina `backup.db`), només la BD, `mysqldump` comprimit a `storage/backups/daily-AAAAMMDD-HHMMSS.sql.gz` (permisos `0640`). Es conserven `BACKUP_KEEP_DAYS` dies (14), sempre com a mínim la més recent; les còpies prèvies a una OTA (`db-*-pre-ota.sql.gz`) tenen la seva pròpia retenció (10). `bin/backup.php` fa una còpia manual, `--list` les llista i `--restore=<fitxer>` restaura (manteniment, còpia de seguretat prèvia, restauració, migracions pendents; si falla, torna enrere). El panell (**Administració → Còpies de seguretat**) les llista i en pot demanar una de manual, però **no permet descarregar-les** (contenen les dades privades de totes les famílies). La comprovació de salut avisa si l'última còpia té més de `BACKUP_MAX_AGE_HOURS` hores (36).
+  - **RGPD** (decisió 18): a **Família → Exportar o esborrar les dades**, el family_admin pot descarregar un ZIP (`familia.json` amb els membres, `registre.json` amb el registre d'auditoria de la família, `dades/<taula>.json` de cada taula de família i un `LLEGEIX-ME.txt`) i esborrar la família. Les dues accions demanen la contrasenya; l'esborrat demana, a més, escriure el nom de la família. L'esborrat és immediat i definitiu (transacció): desvincula els clons que altres famílies han fet de les seves propostes, anonimitza el registre d'auditoria, esborra la família (en cascada, totes les taules de família) i els comptes que es queden sense cap família (no els superadmins), amb les seves sessions i intents d'accés, i la carpeta `storage/uploads/{id}`. Queda una entrada `family.deleted` sense dades personals. Les còpies de seguretat antigues caduquen soles en 14 dies.
+  - **Tauler de consum**: a més de les quotes i del cost de Claude per model, mostra el cost de Claude per família del mes (les 20 que més gasten), el resum per proveïdor (crides, respostes de la memòria cau, preus estimats, quotes esgotades i errors) i l'evolució dels últims 6 mesos.
+  - **Revisió de seguretat** (correccions):
+    - Claude també té quota (migració `010_operations.sql`): 300 crides/hora, 1.500/dia i 400/mes per família, editables al panell. Si s'esgota, la proposta es mostra sense el text redactat, com quan Claude falla.
+    - El superadmin no es pot afegir a si mateix a una família que ja té membres (ho ha de fer un administrador de la família); sí a una família nova i buida, per posar-la en marxa.
+    - El bloqueig per intents fallits es compta per correu + IP (5 en 15 minuts), amb un límit global de 50 per correu: ningú pot bloquejar el compte d'una altra persona des de fora.
+    - El correu de recuperació de contrasenya s'envia des de la cua (el token es genera dins la feina i no es desa a la cua): la resposta triga igual tant si el correu existeix com si no. Arriba en menys d'un minut.
+    - Només s'accepten enllaços `http(s)` de les dades d'OpenStreetMap; la redirecció després d'iniciar sessió només admet camins interns.
+    - `/salut` reaprofita el resultat de la comprovació durant 30 segons.
+  - **Revisió de rendiment**: les targetes del tauler, de les escapades, de les execucions i de **Guardats** carreguen les línies, les fotos, les vigilàncies i l'historial de preus de totes les propostes alhora (abans, una consulta per targeta); la safata de comparticions mostra les 100 més recents; índexs nous a `login_attempts(attempted_at)` i `jobs(type, status)`.
+  - **OTA**: la migració 010 és idempotent; les claus noves de `.env` (`BACKUP_KEEP_DAYS`, `BACKUP_MAX_AGE_HOURS`) tenen valor per defecte; la tasca de còpia nocturna l'encua el worker, de manera que no cal cap cron nou.
 
 ---
 
@@ -474,6 +487,9 @@ Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):
 14. **Destinatari d'una compartició** (validada el 20-12-2026): desplegable amb les famílies actives (nom visible en compartir, `share_display_name`, o el nom si no n'hi ha), més l'opció «Totes les famílies».
 15. **Dates d'un clon** (validada el 20-12-2026): la família que clona tria una finestra pròpia del calendari (primer les de durada semblant) i es recalculen transport, allotjament i activitats amb les seves dades.
 16. **Idiomes** (decidida per l'usuari el 20-12-2026, durant F7): la plataforma és bilingüe **català / castellà**. Cada usuari tria l'idioma amb un selector a la capçalera (també abans d'iniciar sessió) i es desa al seu perfil; tota la interfície, els avisos, els missatges de validació, les pàgines d'error i els correus es mostren en l'idioma de l'usuari. Claude redacta els seus textos (per què encaixa, resums dels dies, consells) **en tots dos idiomes** dins la mateixa sortida JSON, i cada usuari veu la versió del seu idioma (gairebé el doble de tokens de sortida en la redacció, acceptat). Es fa com a fase pròpia (**F7 bis**) **després de validar la F7**; mentrestant la F7 es lliura en català. Els comentaris del codi, els commits i la documentació continuen en català.
+
+17. **Còpies de seguretat** (validada el 20-12-2026): diàries, només la BD, conservades 14 dies.
+18. **Esborrat RGPD** (validada el 20-12-2026): immediat, sense període de gràcia; els comptes que es queden sense cap família s'esborren també.
 
 Preguntes obertes:
 

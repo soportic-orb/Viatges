@@ -67,7 +67,7 @@ Node **no** és necessari: el CSS compilat es versiona.
    * * * * *   php /home/USUARI/htdocs/viatges.soportic.es/bin/worker.php
    ```
 
-   El worker executa les feines de la cua (actualitzacions llançades des del panell, propostes…) i també encua les tasques periòdiques (preus del carburant a les 6:30, neteja de la memòria cau a les 3:15 i, en fases següents, alertes i còpies). Per això una actualització mai demana crons nous. Per llançar-ne una a mà: `php bin/schedule.php fuel-prices`.
+   El worker executa les feines de la cua (actualitzacions llançades des del panell, propostes…) i també encua les tasques periòdiques (còpia de seguretat de la BD a les 2:40, neteja de la memòria cau a les 3:15, preus del carburant a les 6:30, vigilància de preus a les 7:10 i escapades del divendres a les 8:05). Per això una actualització mai demana crons nous. Per llançar-ne una a mà: `php bin/schedule.php fuel-prices`.
 
 10. **Proveïdors externs** (opcional; per defecte tot funciona en mode simulat, `PROVIDER_X=mock`). Per activar-ne un, posa la clau al `.env` i canvia el seu `PROVIDER_X` a `real`:
 
@@ -82,6 +82,26 @@ Node **no** és necessari: el CSS compilat es versiona.
    | Claude | `PROVIDER_AI`, `ANTHROPIC_API_KEY` | console.anthropic.com |
 
    Les quotes, el consum del mes (també el cost estimat de Claude), els preus del carburant i la taula de peatges es veuen i s'editen a **Administració → Consum i quotes**. Si una quota s'esgota o un proveïdor falla, l'aplicació continua amb l'última dada coneguda marcada com a «preu estimat».
+
+## Còpies de seguretat
+
+El worker fa cada nit (2:40) una còpia de la BD a `storage/backups/daily-*.sql.gz` i conserva les dels últims 14 dies (`BACKUP_KEEP_DAYS`). Els fitxers d'usuari (`storage/uploads`, `storage/photos`) i el `.env` no hi són: inclou `storage/` i el `.env` a les còpies del servidor de CloudPanel si els vols conservar.
+
+```bash
+php bin/backup.php --list
+```
+
+```bash
+php bin/backup.php
+```
+
+Per restaurar-ne una (activa el manteniment, fa abans una còpia de seguretat de l'estat actual i aplica les migracions pendents en acabar):
+
+```bash
+php bin/backup.php --restore=daily-20261220-024000.sql.gz
+```
+
+Les còpies es veuen a **Administració → Còpies de seguretat**, on també se'n pot demanar una de manual. No es poden descarregar des del web: contenen les dades de totes les famílies.
 
 ## Actualitzacions (OTA)
 
