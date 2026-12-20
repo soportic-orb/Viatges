@@ -10,6 +10,7 @@
 /** @var string $today */
 /** @var string $weekendTo */
 /** @var array<int, array<string, mixed>> $runs Última execució del motor per finestra */
+/** @var array<string, mixed> $grid Graella de 3 mesos (vegeu CalendarController::index) */
 $view->extends('layouts.app', ['title' => t('Calendari')]);
 $monthNames = array_map(static fn (string $m): string => t($m), ['gener', 'febrer', 'març', 'abril', 'maig', 'juny', 'juliol', 'agost', 'setembre', 'octubre', 'novembre', 'desembre']);
 $byMonth = [];
@@ -22,7 +23,9 @@ $days = static fn (array $w): int => (new DateTimeImmutable((string) $w['starts_
 <h1 class="mt-2 text-4xl"><?= th('Quan podeu :em', ['em' => '<em>' . e(t('marxar')) . '</em>']) ?></h1>
 <p class="mt-2 max-w-2xl text-ink-soft"><?= e(t('Marqueu les dates en què podeu viatjar. A partir d\'aquestes finestres es generaran les propostes de viatges i d\'escapades.')) ?></p>
 
-<div class="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+<?= $view->partial('calendar._grid', ['grid' => $grid, 'kinds' => $kinds, 'today' => $today]) ?>
+
+<div class="mt-12 grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
   <section aria-labelledby="finestres">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h2 id="finestres" class="section-title"><?= e($past ? t('Finestres passades') : t('Properes finestres')) ?></h2>

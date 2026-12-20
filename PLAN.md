@@ -476,6 +476,14 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
   - Documentació consultada el 20-12-2026: SerpApi Account API (https://serpapi.com/account-api, `account.json`, no compta com a cerca); LiteAPI (https://docs.nuitee.com/reference/get_data-countries, `GET /v3.0/data/countries` amb `X-API-Key`); Unsplash (https://unsplash.com/documentation, `Authorization: Client-ID`, la cerca compta a les 50/hora del mode demo); Anthropic Models API (`GET /v1/models/{id}`, sense tokens). OpenRouteService i Openverse fan servir els mateixos endpoints que els connectors (vegeu F3).
   - **OTA**: sense migració nova (la taula `settings` ja existia); sense claus noves de `.env`; el `.env` continua sent el valor per defecte.
 
+### Després de F8 — Graella del calendari (0.4.0)
+- Demanat per l'usuari el 20-12-2026: marcar els dies disponibles directament sobre un calendari. Opcions validades: selecció d'un interval (primer i últim dia) i 3 mesos visibles, navegables.
+- Implementació:
+  - A **Calendari**, sobre la llista de finestres, hi ha una graella de 3 mesos (`calendar/_grid.php`), des del mes actual fins a 2 anys endavant, amb `?mes=AAAA-MM` (fora de límits es retalla). Els dies d'una finestra formen una banda (viatge en blau ple, escapada en blau clar) i enllacen a editar-la; els festius porten un punt; els dies passats no es poden triar.
+  - Selecció amb Alpine (`rangePicker`, build CSP): el primer toc marca el primer dia i el segon l'últim (si és anterior, s'intercanvien). Una barra fixa a la part inferior mostra l'interval i el tipus: fins a 4 dies, escapada; més, viatge (es pot canviar). «Afegeix» desa la finestra amb el `POST /calendari` de sempre (mateixa validació al servidor); «Més opcions» passa les dates al formulari complet (tipus de viatge, transports i nota). Si l'interval toca una altra finestra o supera els 60 dies, s'avisa i no es pot desar.
+  - Sense JavaScript, la graella es pot consultar i el formulari complet continua funcionant.
+  - **OTA**: sense migracions ni claus noves de `.env`; CSS compilat i JS versionats.
+
 ---
 
 ## 13. Decisions preses

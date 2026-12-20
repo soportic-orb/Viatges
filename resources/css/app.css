@@ -124,7 +124,7 @@
 /* ---------- Components ---------- */
 /* Base dels botons com a utilitat perquè es pugui reutilitzar amb @apply. */
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold no-underline transition-colors cursor-pointer;
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold no-underline transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50;
 }
 
 @layer components {
@@ -201,4 +201,25 @@
   .swatch-brand { background: var(--brand); }
   .swatch-dark { background: var(--dark); }
   .swatch-on-dark-accent { background: var(--on-dark-accent); }
+}
+
+/* Calendari: graella de dies (vegeu calendar/_grid.php). Viatge = blau ple, escapada = blau clar,
+   selecció = gris fosc. Els dies d'una mateixa finestra formen una banda contínua. */
+@layer components {
+  .cal-day { @apply relative flex h-11 items-center justify-center text-sm tabular-nums text-ink no-underline; }
+  button.cal-day { @apply cursor-pointer rounded-full hover:bg-surface-alt; }
+  .cal-day.is-weekend { @apply font-semibold; }
+  .cal-day.is-today { @apply font-bold text-accent-ink underline decoration-2 underline-offset-4; }
+  .cal-day.is-past { @apply text-ink-soft opacity-50; }
+  .cal-day.is-marked, button.cal-day.is-selected { @apply rounded-none; }
+  .cal-day.is-marked.is-first, button.cal-day.is-selected.is-first { @apply rounded-l-full; }
+  .cal-day.is-marked.is-last, button.cal-day.is-selected.is-last { @apply rounded-r-full; }
+  .cal-day.cal-trip, .cal-swatch.cal-trip { @apply bg-accent-btn text-white hover:bg-accent-btn-hover; }
+  .cal-day.cal-getaway, .cal-swatch.cal-getaway { @apply bg-accent-btn/15 text-accent-ink hover:bg-accent-btn/25; }
+  button.cal-day.is-selected, .cal-swatch.cal-selected { @apply bg-brand text-white hover:bg-brand-hover; }
+  .cal-day.is-today.cal-trip, button.cal-day.is-today.is-selected { @apply text-white; }
+  .cal-swatch { @apply inline-block size-4 rounded-full; }
+  .cal-holiday-dot { @apply absolute bottom-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-current; }
+  .cal-holiday-dot.is-legend { @apply relative bottom-auto left-auto inline-block translate-x-0 bg-ink-soft; }
+  .cal-bar { @apply sticky bottom-3 z-10 mt-4 flex flex-wrap items-center gap-4 rounded-card border border-line bg-surface p-4 shadow-lg; }
 }
