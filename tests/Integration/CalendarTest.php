@@ -25,6 +25,38 @@ final class CalendarTest extends HttpTestCase
         return (new DateTimeImmutable('today'))->modify($modify)->format('Y-m-d');
     }
 
+    public function testGraellaDeTresMesosMarcaLesFinestresIEsNavega(): void
+    {
+        $start = $this->day('+3 days');
+        $end = $this->day('+5 days');
+        $this->post('/calendari', ['starts_on' => $start, 'ends_on' => $end, 'kind' => 'getaway']);
+        $id = (int) Db::first('SELECT id FROM availability_windows')['id'];
+
+        $body = $this->get('/calendari')->body;
+        // Els dies de la finestra enllacen a editar-la; els lliures són botons per seleccionar.
+        self::assertStringContainsString('href="/calendari/' . $id . '/edita" data-date="' . $start . '" data-marked="1"', $body);
+        self::assertStringContainsString('cal-getaway is-first', $body);
+        self::assertStringContainsString('data-date="' . $this->day('+10 days') . '"', $body);
+        self::assertStringContainsString('x-data="rangePicker"', $body);
+        $thisMonth = (new DateTimeImmutable('first day of this month'));
+        self::assertStringNotContainsString('?mes=' . $thisMonth->modify('-3 months')->format('Y-m'), $body, 'No es pot anar a mesos passats');
+        self::assertStringContainsString('?mes=' . $thisMonth->modify('+3 months')->format('Y-m'), $body);
+
+        // Fora de límits, la graella es queda dins del període permès.
+        $far = $this->get('/calendari', ['mes' => '2099-01'])->body;
+        self::assertStringContainsString('?mes=' . $thisMonth->modify('+18 months')->format('Y-m'), $far);
+        self::assertSame(200, $this->get('/calendari', ['mes' => 'bogus'])->status);
+
+        // Des de la graella, després d'afegir es torna als mateixos mesos.
+        $month = $thisMonth->modify('+3 months')->format('Y-m');
+        $this->assertRedirect($this->post('/calendari', [
+            'starts_on' => $this->day('+100 days'), 'ends_on' => $this->day('+102 days'), 'kind' => 'trip', 'mes' => $month,
+        ]), '/calendari?mes=' . $month . '#graella');
+        $this->assertRedirect($this->post('/calendari', [
+            'starts_on' => $this->day('+120 days'), 'ends_on' => $this->day('+121 days'), 'kind' => 'trip', 'mes' => '../x',
+        ]), '/calendari');
+    }
+
     public function testUnMembreAfegeixIEditaFinestres(): void
     {
         self::assertSame(200, $this->get('/calendari')->status);

@@ -86,6 +86,79 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
+  // Calendari: tria d'un interval de dies a la graella (primer clic = primer dia, segon = últim).
+  // Els dies són <button data-date data-label>; els ja marcats són <a data-marked>. Textos traduïts als data-* del contenidor.
+  Alpine.data('rangePicker', function () {
+    return {
+      start: '',
+      end: '',
+      error: '',
+      get hasSelection() { return this.start !== ''; },
+      get waitingEnd() { return this.start !== '' && this.end === ''; },
+      get startsOn() { return this.start; },
+      get endsOn() { return this.end || this.start; },
+      get blocked() { return this.error !== ''; },
+      get pickEndLabel() { return this.$root.dataset.labelPickEnd || ''; },
+      get days() {
+        if (!this.start) { return 0; }
+        return Math.round((Date.parse(this.endsOn) - Date.parse(this.startsOn)) / 86400000) + 1;
+      },
+      label: function (date) {
+        var el = this.$root.querySelector('[data-date="' + date + '"]');
+        return el ? (el.dataset.label || date) : date;
+      },
+      get summary() {
+        if (!this.start) { return ''; }
+        var ds = this.$root.dataset;
+        if (this.days === 1) { return (ds.labelOne || ':date').replace(':date', this.label(this.start)); }
+        return (ds.labelRange || ':from – :to').replace(':from', this.label(this.startsOn)).replace(':to', this.label(this.endsOn)).replace(':n', String(this.days));
+      },
+      pick: function (event) {
+        var btn = event.target.closest('button[data-date]');
+        if (!btn) { return; }
+        var d = btn.dataset.date;
+        if (!this.start || this.end) {
+          this.start = d; this.end = '';
+        } else if (d < this.start) {
+          this.end = this.start; this.start = d;
+        } else {
+          this.end = d === this.start ? '' : d;
+        }
+        this.paint();
+      },
+      clear: function () { this.start = ''; this.end = ''; this.paint(); },
+      paint: function () {
+        var from = this.startsOn, to = this.endsOn, overlap = false;
+        this.$root.querySelectorAll('[data-date]').forEach(function (el) {
+          var inside = from !== '' && el.dataset.date >= from && el.dataset.date <= to;
+          if (el.dataset.marked) { if (inside) { overlap = true; } return; }
+          el.classList.toggle('is-selected', inside);
+          el.classList.toggle('is-first', inside && el.dataset.date === from);
+          el.classList.toggle('is-last', inside && el.dataset.date === to);
+          el.setAttribute('aria-pressed', inside ? 'true' : 'false');
+        });
+        var ds = this.$root.dataset, max = parseInt(ds.maxDays || '60', 10);
+        this.error = overlap ? (ds.errorOverlap || '') : (this.days > max ? (ds.errorLong || '') : '');
+        // Per defecte: fins a 4 dies, escapada; més llarg, viatge.
+        var kind = this.days > 0 && this.days <= 4 ? 'getaway' : 'trip';
+        if (this.$refs['kind_' + kind]) { this.$refs['kind_' + kind].checked = true; }
+      },
+      // Passa les dates (i el tipus) al formulari complet, amb transports, tipus de viatge i nota.
+      moreOptions: function () {
+        var form = document.getElementById('nova-finestra');
+        if (!form) { return; }
+        var s = form.querySelector('[name="starts_on"]'), e = form.querySelector('[name="ends_on"]'), k = form.querySelector('[name="kind"]');
+        var checked = this.$root.querySelector('input[name="kind"]:checked');
+        if (s) { s.value = this.startsOn; }
+        if (e) { e.value = this.endsOn; }
+        if (k && checked) { k.value = checked.value; }
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        var focus = form.querySelector('select, input:not([type=hidden])');
+        if (focus) { focus.focus({ preventScroll: true }); }
+      }
+    };
+  });
+
   // Grup de filtres en forma de píndola (aria-pressed).
   Alpine.data('filterChips', function () {
     return {
