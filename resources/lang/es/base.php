@@ -26,4 +26,5 @@ return [
     'Menú' => 'Menú',
     'Idioma' => 'Idioma',
     'Salta al contingut' => 'Saltar al contenido',
+    'en família' => 'en familia',
 ];

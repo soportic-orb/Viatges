@@ -20,10 +20,7 @@ $nav = $ctx !== null ? [
 ?>
 <header class="border-b border-line bg-surface" x-data="mobileMenu">
   <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-    <a href="/" class="flex min-h-11 items-center gap-2 font-display text-xl font-semibold text-ink no-underline">
-      <span class="size-2.5 rounded-full bg-blue" aria-hidden="true"></span>
-      Viatges
-    </a>
+    <?= $view->partial('partials.logo') ?>
     <nav aria-label="<?= e(t('Navegació principal')) ?>" class="hidden items-center gap-0.5 xl:flex">
       <?php foreach ($nav as [$href, $label]): ?>
         <a href="<?= e($href) ?>" class="btn px-3 text-ink hover:bg-surface-alt aria-[current=page]:bg-surface-alt aria-[current=page]:text-accent-ink"<?= $isCurrent($href) ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>

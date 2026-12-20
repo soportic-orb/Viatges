@@ -6,7 +6,7 @@
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F7F8F9;padding:24px 12px;">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border:1px solid #E0E3E6;border-radius:18px;border-top:4px solid #009FE3;">
-        <tr><td style="padding:28px 28px 8px;font-family:Georgia,serif;font-size:22px;font-weight:bold;">Viatges</td></tr>
+        <tr><td style="padding:28px 28px 8px;font-family:Georgia,serif;font-size:22px;font-weight:bold;">Viatges<div style="font-family:Arial,sans-serif;font-size:13px;font-weight:normal;color:#5B6066;"><?= e(t('en família')) ?></div></td></tr>
         <tr><td style="padding:8px 28px 28px;font-size:16px;line-height:1.55;">
           <?= $view->section('content') ?>
         </td></tr>
