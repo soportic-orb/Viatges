@@ -62,6 +62,14 @@ final class HealthCheck
             'detail' => $notWritable === [] ? t('escrivible') : t('no escrivible: :list', ['list' => implode(', ', $notWritable)]),
         ];
 
+        $missingPackages = \App\Services\Ota\Dependencies::missing(Config::basePath());
+        $checks['dependencies'] = [
+            'ok' => $missingPackages === [],
+            'detail' => $missingPackages === []
+                ? t('totes instal·lades')
+                : t('falten a vendor/ (executa composer install --no-dev): :list', ['list' => implode(', ', $missingPackages)]),
+        ];
+
         $checks['assets'] = [
             'ok' => is_file(Config::basePath('public/assets/css/app.css')) && is_file(Config::basePath('public/assets/icons/sprite.svg')),
             'detail' => t('CSS compilat i icones'),

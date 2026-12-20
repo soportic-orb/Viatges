@@ -521,6 +521,7 @@ Totes les fases han de mantenir el sistema actualitzable amb l'OTA. Per això:
 - **Bloqueig** (`storage/ota.lock`) per evitar dues actualitzacions alhora; el worker no agafa feines mentre hi ha manteniment.
 - **OPcache**: en acabar, l'OTA deixa `storage/opcache-reset.flag`; la primera petició web en fa `opcache_reset()`.
 - El fitxer `VERSION` i el tag han de coincidir; el *health check* ho comprova.
+- Dependències (0.3.3, 20-12-2026): el *health check* compara els paquets de producció de `composer.lock` amb `vendor/composer/installed.json` i avisa dels que falten; l'OTA executa `composer install` si ha canviat el lock **o** si en falta algun. Motiu: un servidor amb un `vendor/` incomplet des de la instal·lació inicial no tenia el SDK de Claude i cap actualització ho corregia.
 - Els tags i les releases els crea sol el workflow `.github/workflows/release.yml` en fusionar a `main` un `VERSION` nou (afegit el 20-12-2026, a petició de l'usuari): no cal cap pas manual a GitHub.
 - **Calendari**: l'OTA per línia d'ordres (`bin/ota.php`) es lliura ja a **F0** (amb tests de l'actualització correcta i del rollback); el botó al panell de superadmin arriba a **F1**; a F8 només s'hi afegeix la revisió final.
 

@@ -131,8 +131,9 @@ final class Updater
                     return $this->git(['rev-parse', '--short', 'HEAD']);
                 });
 
-                // 5. Dependències.
-                if ($this->composerLockHash() !== $lockHashBefore) {
+                // 5. Dependències: si ha canviat composer.lock o si a vendor/ hi falta algun paquet
+                //    (p. ex. una instal·lació inicial incompleta).
+                if ($this->composerLockHash() !== $lockHashBefore || Dependencies::missing($this->basePath) !== []) {
                     $this->composerChanged = true;
                     $this->step('Dependències (composer install)', fn (): string => $this->composerInstall());
                 }
