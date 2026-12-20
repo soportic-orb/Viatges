@@ -7,23 +7,27 @@ namespace App\Services\Auth;
 use App\Core\Db;
 
 /**
- * Límit d'intents (inici de sessió, recuperació de contrasenya) per correu i per IP.
+ * Límit d'intents (inici de sessió, recuperació de contrasenya). El bloqueig per correu es compta
+ * per parella correu + IP, perquè ningú pugui bloquejar el compte d'una altra persona des de fora;
+ * un límit global més alt per correu frena els atacs repartits entre moltes IP.
  */
 final class RateLimiter
 {
     public const WINDOW_MINUTES = 15;
     public const MAX_PER_EMAIL = 5;
     public const MAX_PER_IP = 20;
+    public const MAX_PER_EMAIL_GLOBAL = 50;
 
     public function tooManyAttempts(string $scope, ?string $email, string $ip): bool
     {
         $since = gmdate('Y-m-d H:i:s', time() - self::WINDOW_MINUTES * 60);
         if ($email !== null) {
-            $byEmail = (int) (Db::first(
-                'SELECT COUNT(*) AS n FROM login_attempts WHERE scope = ? AND email = ? AND success = 0 AND attempted_at > ?',
-                [$scope, mb_strtolower($email), $since]
-            )['n'] ?? 0);
-            if ($byEmail >= self::MAX_PER_EMAIL) {
+            $row = Db::first(
+                'SELECT COUNT(*) AS total, SUM(ip = ?) AS from_ip FROM login_attempts
+                 WHERE scope = ? AND email = ? AND success = 0 AND attempted_at > ?',
+                [$ip, $scope, mb_strtolower($email), $since]
+            );
+            if ((int) ($row['from_ip'] ?? 0) >= self::MAX_PER_EMAIL || (int) ($row['total'] ?? 0) >= self::MAX_PER_EMAIL_GLOBAL) {
                 return true;
             }
         }

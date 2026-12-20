@@ -7,6 +7,7 @@ namespace App\Services\Auth;
 use App\Core\Config;
 use App\Core\Db;
 use App\Core\Mailer;
+use App\Services\Queue\Queue;
 use App\Repositories\UserRepository;
 use App\Services\AuditLog;
 
@@ -22,9 +23,23 @@ final class PasswordResetService
     {
     }
 
+    /**
+     * Demana la recuperació. Només posa a la cua una feina amb l'id de l'usuari: la resposta triga
+     * igual tant si el correu existeix com si no, i el token no es desa mai a la cua.
+     */
     public function request(string $email): void
     {
         $user = $this->users->findByEmail($email);
+        if ($user === null || (int) $user['is_active'] !== 1) {
+            return;
+        }
+        Queue::push('auth.password_reset', ['user_id' => (int) $user['id']], null, 2);
+    }
+
+    /** Genera el token i envia el correu (des de la cua). */
+    public function send(int $userId): void
+    {
+        $user = $this->users->find($userId);
         if ($user === null || (int) $user['is_active'] !== 1) {
             return;
         }

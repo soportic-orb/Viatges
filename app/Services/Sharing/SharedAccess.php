@@ -25,6 +25,9 @@ final class SharedAccess
         return FamilyContext::require()->familyId;
     }
 
+    /** Màxim de comparticions rebudes que es mostren a la safata (les més recents). */
+    public const INBOX_LIMIT = 100;
+
     /**
      * Comparticions que la família activa pot veure (no les seves pròpies).
      *
@@ -41,10 +44,13 @@ final class SharedAccess
              JOIN proposals p ON p.id = s.proposal_id AND p.family_id = s.family_id
              WHERE s.revoked_at IS NULL AND s.can_view = 1 AND s.family_id <> ?
                AND (s.target_family_id = ? OR s.target_family_id IS NULL)
-             ORDER BY s.created_at DESC, s.id DESC",
+             ORDER BY s.created_at DESC, s.id DESC
+             LIMIT " . self::INBOX_LIMIT,
             [$this->familyId(), $this->familyId()]
         );
-        return array_map(static fn (array $r): array => self::publicSummary($r), $rows);
+        $photos = (new \App\Repositories\DestinationPhotoRepository())->findMany(array_values(array_filter(array_map(
+            static fn (array $r): ?int => $r['photo_id'] !== null ? (int) $r['photo_id'] : null, $rows))));
+        return array_map(static fn (array $r): array => self::publicSummary($r, $photos), $rows);
     }
 
     /**
@@ -337,7 +343,7 @@ final class SharedAccess
      * @param array<string, mixed> $r
      * @return array<string, mixed>
      */
-    private static function publicSummary(array $r): array
+    private static function publicSummary(array $r, ?array $photos = null): array
     {
         $nights = (int) (new \DateTimeImmutable((string) $r['starts_on']))->diff(new \DateTimeImmutable((string) $r['ends_on']))->days;
         $mode = (string) $r['transport_mode'];
@@ -360,7 +366,8 @@ final class SharedAccess
             'transport_icon' => ProposalPresenter::MODE_ICONS[$mode] ?? 'route-2',
             'total_cents' => (int) $r['total_cents'],
             'is_estimate' => (bool) $r['total_is_estimate'],
-            'photo' => $r['photo_id'] !== null ? (new \App\Repositories\DestinationPhotoRepository())->find((int) $r['photo_id']) : null,
+            'photo' => $r['photo_id'] === null ? null
+                : ($photos !== null ? ($photos[(int) $r['photo_id']] ?? null) : (new \App\Repositories\DestinationPhotoRepository())->find((int) $r['photo_id'])),
         ];
     }
 

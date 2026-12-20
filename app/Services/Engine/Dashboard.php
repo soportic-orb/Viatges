@@ -38,37 +38,40 @@ final class Dashboard
                 continue;
             }
             $run = $runs[(int) $w['id']] ?? null;
-            $cards = [];
+            $props = [];
             foreach ($byDates[$w['starts_on'] . '|' . $w['ends_on']] ?? [] as $p) {
                 if ($p['kind'] !== $w['kind'] || ($maxCents !== null && (int) $p['total_cents'] > $maxCents)) {
                     continue;
                 }
-                $cards[] = $this->card($p);
+                $props[] = $p;
             }
-            $out[] = ['window' => $w, 'run' => $run, 'cards' => $cards,
+            $out[] = ['window' => $w, 'run' => $run, 'cards' => $props,
                 'running' => $run !== null && in_array($run['status'], ['pending', 'running'], true)];
             if (count($out) >= $limitWindows) {
                 break;
             }
         }
+        // Totes les targetes de totes les finestres amb dues consultes (línies i fotos).
+        $cards = [];
+        foreach (ProposalPresenter::cards(array_merge([], ...array_column($out, 'cards')), $this->items) as $card) {
+            $cards[$card['id']] = $card;
+        }
+        foreach ($out as &$group) {
+            $group['cards'] = array_map(static fn (array $p): array => $cards[(int) $p['id']], $group['cards']);
+        }
+        unset($group);
         return $out;
     }
 
     /** @return list<array<string, mixed>> */
     public function saved(): array
     {
-        return array_map(fn (array $p): array => $this->card($p), $this->proposals->saved(date('Y-m-d')));
+        return ProposalPresenter::cards($this->proposals->saved(date('Y-m-d')), $this->items);
     }
 
     /** @return list<array<string, mixed>> */
     public function discarded(): array
     {
-        return array_map(fn (array $p): array => $this->card($p), $this->proposals->discarded());
-    }
-
-    /** @return array<string, mixed> */
-    private function card(array $p): array
-    {
-        return ProposalPresenter::card($p, $this->items->forProposal((int) $p['id']));
+        return ProposalPresenter::cards($this->proposals->discarded(), $this->items);
     }
 }

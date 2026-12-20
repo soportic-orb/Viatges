@@ -85,6 +85,7 @@ final class LocaleTest extends HttpTestCase
         // Qui demana el restabliment navega en català, però el correu va en l'idioma del compte.
         $this->post('/contrasenya/oblidada', ['email' => 'marc@example.com']);
         $this->post('/contrasenya/oblidada', ['email' => 'anna@example.com']);
+        $this->drainQueue();
         $mails = Mailer::sent();
         $byTo = [];
         foreach ($mails as $m) {

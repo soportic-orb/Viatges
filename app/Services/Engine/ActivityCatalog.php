@@ -111,7 +111,8 @@ final class ActivityCatalog
                 'is_free' => isset($place['fee']) && $place['fee'] === false,
                 'lat' => (float) $place['lat'],
                 'lon' => (float) $place['lon'],
-                'url' => $place['website'] ?? null,
+                // També filtra la memòria cau antiga: només enllaços http(s).
+                'url' => preg_match('#^https?://#i', (string) ($place['website'] ?? '')) ? (string) $place['website'] : null,
                 'opening_hours' => $place['opening_hours'] ?? null,
                 'attribution' => (string) ($result->data['attribution'] ?? '© OpenStreetMap contributors (ODbL)'),
             ]);

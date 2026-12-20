@@ -33,24 +33,24 @@ final class HealthCheck
         ));
         $checks['extensions'] = [
             'ok' => $missing === [],
-            'detail' => $missing === [] ? 'totes presents' : 'falten: ' . implode(', ', $missing),
+            'detail' => $missing === [] ? t('totes presents') : t('falten: :list', ['list' => implode(', ', $missing)]),
         ];
 
         try {
             Db::query('SELECT 1');
-            $checks['database'] = ['ok' => true, 'detail' => 'connexió correcta'];
+            $checks['database'] = ['ok' => true, 'detail' => t('connexió correcta')];
             $migrator = new Migrator(Db::connection(), Config::basePath('database/migrations'));
             $pending = $migrator->pending();
             $checks['migrations'] = [
                 'ok' => $pending === [],
-                'detail' => $pending === [] ? 'al dia' : count($pending) . ' pendents',
+                'detail' => $pending === [] ? t('al dia') : tn(':n pendent', ':n pendents', count($pending)),
             ];
             foreach ($migrator->modified() as $file) {
-                $warnings[] = "La migració {$file} ha canviat després d'aplicar-se.";
+                $warnings[] = t('La migració :file ha canviat després d\'aplicar-se.', ['file' => $file]);
             }
         } catch (\Throwable $e) {
-            $checks['database'] = ['ok' => false, 'detail' => 'sense connexió'];
-            $checks['migrations'] = ['ok' => false, 'detail' => 'no comprovades'];
+            $checks['database'] = ['ok' => false, 'detail' => t('sense connexió')];
+            $checks['migrations'] = ['ok' => false, 'detail' => t('no comprovades')];
         }
 
         $notWritable = array_values(array_filter(
@@ -59,26 +59,26 @@ final class HealthCheck
         ));
         $checks['storage'] = [
             'ok' => $notWritable === [],
-            'detail' => $notWritable === [] ? 'escrivible' : 'no escrivible: ' . implode(', ', $notWritable),
+            'detail' => $notWritable === [] ? t('escrivible') : t('no escrivible: :list', ['list' => implode(', ', $notWritable)]),
         ];
 
         $checks['assets'] = [
             'ok' => is_file(Config::basePath('public/assets/css/app.css')) && is_file(Config::basePath('public/assets/icons/sprite.svg')),
-            'detail' => 'CSS compilat i icones',
+            'detail' => t('CSS compilat i icones'),
         ];
 
         $hours = (new \App\Services\Backup\BackupService())->hoursSinceLast();
         if ($hours === null || $hours > (int) Config::get('backup.max_age_hours', 36)) {
             $warnings[] = $hours === null
-                ? 'Encara no hi ha cap còpia de seguretat diària (es fa cada nit a les 2:40 si el worker funciona).'
-                : "L'última còpia de seguretat és de fa {$hours} hores: comprova el cron del worker.";
+                ? t('Encara no hi ha cap còpia de seguretat diària (es fa cada nit a les 2:40 si el worker funciona).')
+                : t('L\'última còpia de seguretat és de fa :n hores: comprova el cron del worker.', ['n' => $hours]);
         }
         if (Config::get('app.key') === '') {
-            $warnings[] = 'APP_KEY no està definida.';
+            $warnings[] = t('APP_KEY no està definida.');
         }
         $missingKeys = $this->missingEnvKeys();
         if ($missingKeys !== []) {
-            $warnings[] = 'Claus de .env.example que no són al .env (s\'usa el valor per defecte): ' . implode(', ', $missingKeys);
+            $warnings[] = t('Claus de .env.example que no són al .env (s\'usa el valor per defecte): :list', ['list' => implode(', ', $missingKeys)]);
         }
 
         $ok = array_reduce($checks, fn (bool $carry, array $c): bool => $carry && $c['ok'], true);

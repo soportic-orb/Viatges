@@ -84,7 +84,7 @@ final class OverpassPlacesProvider implements PlacesProvider
                 'category' => $category,
                 'lat' => round((float) $lat, 6),
                 'lon' => round((float) $lon, 6),
-                'website' => isset($tags['website']) ? (string) $tags['website'] : null,
+                'website' => isset($tags['website']) && preg_match('#^https?://[^\s<>"]+$#i', (string) $tags['website']) ? (string) $tags['website'] : null,
                 'opening_hours' => isset($tags['opening_hours']) ? (string) $tags['opening_hours'] : null,
                 'wikipedia' => isset($tags['wikipedia']) ? (string) $tags['wikipedia'] : null,
                 'fee' => isset($tags['fee']) ? $tags['fee'] === 'yes' : null,

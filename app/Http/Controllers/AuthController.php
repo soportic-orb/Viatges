@@ -41,7 +41,8 @@ final class AuthController extends Controller
         Auth::login($user);
         $intended = Session::get('intended');
         Session::forget('intended');
-        $target = is_string($intended) && str_starts_with($intended, '/') && !str_starts_with($intended, '//') ? $intended : '/';
+        // Només camins interns: res de «//», «/\» ni esquemes que el navegador podria llegir com un altre domini.
+        $target = is_string($intended) && preg_match('#^/(?![/\\\\])[A-Za-z0-9/_\-?=&%.]*$#', $intended) ? $intended : '/';
         if (Session::get('active_family_id') === null && (int) $user['is_superadmin'] === 1 && $target === '/') {
             $target = '/admin';
         }

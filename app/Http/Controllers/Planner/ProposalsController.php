@@ -105,9 +105,7 @@ final class ProposalsController extends Controller
         }
         $cards = [];
         if ($run['status'] === 'done') {
-            foreach ($this->proposals->forRun((int) $run['id']) as $p) {
-                $cards[] = ProposalPresenter::card($p, $this->items->forProposal((int) $p['id']));
-            }
+            $cards = ProposalPresenter::cards($this->proposals->forRun((int) $run['id']), $this->items);
         }
         return $this->view('proposals.run', [
             'title' => t('Propostes en preparació'),

@@ -45,6 +45,12 @@ final class InvitationsController extends Controller
         if (!$v->fails() && $familyId !== null && (new FamilyRepository())->find($familyId) === null) {
             $errors['family_id'] = t('La família no existeix.');
         }
+        // El superadmin no veu dades privades de famílies on no és membre: no es pot afegir ell mateix
+        // a una família que ja té membres. Ho ha de fer un administrador de la família.
+        if ($errors === [] && $familyId !== null && mb_strtolower(trim((string) $data['email'])) === mb_strtolower((string) (Auth::user()['email'] ?? ''))
+            && (new FamilyRepository())->members($familyId) !== []) {
+            $errors['email'] = t('No et pots afegir tu mateix a una família que ja té membres. Demana a un administrador de la família que et convidi.');
+        }
         if ($errors !== []) {
             return $this->invalid('/admin/invitacions', $errors, $request->all());
         }

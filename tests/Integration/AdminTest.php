@@ -94,6 +94,18 @@ final class AdminTest extends HttpTestCase
         $this->assertRedirect($this->get('/familia'), '/admin');
     }
 
+    public function testElSuperadminNoEsPotAfegirAUnaFamiliaAmbMembres(): void
+    {
+        $this->loginAs('root@example.com');
+        $this->assertRedirect($this->post('/admin/invitacions', ['email' => 'ROOT@example.com', 'family_id' => (string) $this->familyId, 'role' => 'family_admin']), '/admin/invitacions');
+        self::assertNull(Db::first('SELECT 1 FROM family_user m JOIN users u ON u.id = m.user_id WHERE u.email = ? AND m.family_id = ?', ['root@example.com', $this->familyId]));
+        self::assertNull(Db::first('SELECT id FROM invitations WHERE email = ?', ['root@example.com']));
+        // A una família nova i buida sí que es pot afegir (per posar-la en marxa).
+        $empty = $this->createFamily('Família buida');
+        $this->post('/admin/invitacions', ['email' => 'root@example.com', 'family_id' => (string) $empty, 'role' => 'family_admin']);
+        self::assertNotNull(Db::first('SELECT 1 FROM family_user m JOIN users u ON u.id = m.user_id WHERE u.email = ? AND m.family_id = ?', ['root@example.com', $empty]));
+    }
+
     public function testLlancarActualitzacioDemanaContrasenyaICreaUnaFeina(): void
     {
         $this->loginAs('root@example.com');

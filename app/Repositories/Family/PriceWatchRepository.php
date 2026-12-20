@@ -37,6 +37,28 @@ final class PriceWatchRepository extends FamilyScopedRepository
         return Db::first('SELECT * FROM price_watches WHERE family_id = ? AND proposal_id = ? AND user_id = ?', [$this->familyId(), $proposalId, $userId]);
     }
 
+    /**
+     * Vigilàncies d'un usuari per a diverses propostes.
+     *
+     * @param list<int> $proposalIds
+     * @return array<int, array<string, mixed>> proposal_id => vigilància
+     */
+    public function forUserMany(array $proposalIds, int $userId): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $proposalIds)));
+        if ($ids === []) {
+            return [];
+        }
+        $out = [];
+        foreach (Db::all(
+            'SELECT * FROM price_watches WHERE family_id = ? AND user_id = ? AND proposal_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')',
+            array_merge([$this->familyId(), $userId], $ids)
+        ) as $row) {
+            $out[(int) $row['proposal_id']] = $row;
+        }
+        return $out;
+    }
+
     /** @return list<array<string, mixed>> Vigilàncies actives d'una proposta, amb el correu de l'usuari */
     public function activeForProposal(int $proposalId): array
     {

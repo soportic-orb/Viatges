@@ -17,6 +17,23 @@ final class DestinationPhotoRepository
         return Db::first('SELECT * FROM destination_photos WHERE id = ?', [$id]);
     }
 
+    /**
+     * @param list<int> $ids
+     * @return array<int, array<string, mixed>> id => foto
+     */
+    public function findMany(array $ids): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if ($ids === []) {
+            return [];
+        }
+        $out = [];
+        foreach (Db::all('SELECT * FROM destination_photos WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $row) {
+            $out[(int) $row['id']] = $row;
+        }
+        return $out;
+    }
+
     /** Foto vigent per defecte: la fixada pel superadmin o, si no, la més recent no caducada. */
     public function current(string $destinationKey): ?array
     {

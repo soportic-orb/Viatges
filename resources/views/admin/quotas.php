@@ -8,7 +8,7 @@ $view->extends('admin.layout', ['title' => t('Consum i quotes')]);
 $names = [
     'serpapi' => t('SerpApi (vols i hotels)'), 'liteapi' => t('LiteAPI (disponibilitat)'), 'ors' => t('OpenRouteService (rutes)'),
     'ors_geocode' => t('OpenRouteService (geocodificació)'), 'overpass' => t('Overpass (llocs)'), 'wikivoyage' => 'Wikivoyage',
-    'unsplash' => 'Unsplash', 'openverse' => 'Openverse', 'commons' => 'Wikimedia Commons', 'fuel' => t('Preus de carburant'),
+    'claude' => 'Claude', 'unsplash' => 'Unsplash', 'openverse' => 'Openverse', 'commons' => 'Wikimedia Commons', 'fuel' => t('Preus de carburant'),
 ];
 $fuelNames = ['gasoline_95' => t('Gasolina 95'), 'gasoline_98' => t('Gasolina 98'), 'diesel' => t('Gasoil'), 'lpg' => t('GLP')];
 $limit = fn (mixed $v): string => $v === null ? '—' : number_format((int) $v, 0, ',', '.');

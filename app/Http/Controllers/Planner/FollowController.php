@@ -42,15 +42,17 @@ final class FollowController extends Controller
 
         $upcoming = array_values(array_filter($this->proposals->saved($today), static fn (array $p): bool => $p['starts_on'] > $today));
         $votes = $this->votes->summary(array_column($upcoming, 'id'), $userId);
-        $saved = array_map(function (array $p) use ($items, $history, $votes, $userId): array {
-            $id = (int) $p['id'];
-            return [
-                'card' => ProposalPresenter::card($p, $items->forProposal($id)),
-                'watch' => $this->watches->forUser($id, $userId),
-                'history' => $history->totals($id, 30),
-                'votes' => $votes[$id] ?? ['up' => 0, 'down' => 0, 'mine' => 0],
-            ];
-        }, $upcoming);
+        // Dades de totes les propostes amb una consulta per tipus (no una per targeta).
+        $ids = array_map(static fn (array $p): int => (int) $p['id'], $upcoming);
+        $cards = ProposalPresenter::cards($upcoming, $items);
+        $watches = $this->watches->forUserMany($ids, $userId);
+        $histories = $history->totalsMany($ids, 30);
+        $saved = array_map(static fn (array $card): array => [
+            'card' => $card,
+            'watch' => $watches[$card['id']] ?? null,
+            'history' => $histories[$card['id']] ?? [],
+            'votes' => $votes[$card['id']] ?? ['up' => 0, 'down' => 0, 'mine' => 0],
+        ], $cards);
         usort($saved, static fn (array $a, array $b): int =>
             [$b['votes']['up'] - $b['votes']['down'], $a['card']['dates']] <=> [$a['votes']['up'] - $a['votes']['down'], $b['card']['dates']]);
 

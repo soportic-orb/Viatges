@@ -15,12 +15,14 @@ $cards = [['families', t('Famílies actives'), '/admin/families'], ['users', t('
   <?php endforeach; ?>
 </ul>
 <section class="mt-10" aria-labelledby="salut">
+  <?php $checkNames = ['php' => 'PHP', 'extensions' => t('Extensions'), 'database' => t('Base de dades'), 'migrations' => t('Migracions'),
+      'storage' => t('Emmagatzematge'), 'assets' => t('Recursos')]; ?>
   <h2 id="salut" class="text-2xl"><?= e(t('Estat · versió :version', ['version' => $health['version']])) ?></h2>
   <ul class="mt-4 grid gap-2 sm:grid-cols-2">
     <?php foreach ($health['checks'] as $name => $check): ?>
       <li class="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
         <span class="<?= $check['ok'] ? 'text-accent-ink' : 'text-danger' ?>"><?= icon($check['ok'] ? 'check' : 'alert-triangle', 'size-5', $check['ok'] ? t('Correcte') : t('Error')) ?></span>
-        <span class="font-semibold"><?= e($name) ?></span>
+        <span class="font-semibold"><?= e($checkNames[$name] ?? $name) ?></span>
         <span class="text-sm text-ink-soft"><?= e($check['detail']) ?></span>
       </li>
     <?php endforeach; ?>

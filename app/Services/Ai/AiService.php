@@ -12,6 +12,7 @@ use App\Providers\Ai\ClaudeAiClient;
 use App\Providers\Ai\MockAiClient;
 use App\Providers\ProviderException;
 use App\Services\Providers\CallContext;
+use App\Services\Quota\QuotaService;
 use App\Services\Quota\UsageRecorder;
 
 /**
@@ -75,6 +76,12 @@ final class AiService
         $model = (string) Config::get('providers.ai.models.' . ($options['model'] ?? $config['model'] ?? 'fast'));
         $request = new AiRequest($task, $model, self::prompt($task), $input, $options['schema'] ?? self::schema($task),
             (int) ($config['max_tokens'] ?? 1000), (string) ($config['effort'] ?? 'low'));
+        // Claude també té quota (global i per família): si s'esgota, el flux continua sense text generat.
+        $denied = (new QuotaService())->denialReason('claude', $ctx);
+        if ($denied !== null) {
+            UsageRecorder::record('claude', $task, $ctx->familyId, $ctx->purpose, false, 'quota', 0, $denied, ['model' => $model]);
+            return new AiResult(false, null, 'quota', $model);
+        }
         $client = $this->client();
         $lastReason = 'invalid_output';
 

@@ -15,4 +15,5 @@ return [
     'getaways.weekly' => App\Jobs\WeeklyGetawaysJob::class,
     'mail.send' => App\Jobs\SendMailJob::class,
     'backup.db' => App\Jobs\BackupJob::class,
+    'auth.password_reset' => App\Jobs\PasswordResetJob::class,
 ];

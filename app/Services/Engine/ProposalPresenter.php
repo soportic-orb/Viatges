@@ -6,6 +6,7 @@ namespace App\Services\Engine;
 
 use App\Core\Config;
 use App\Repositories\DestinationPhotoRepository;
+use App\Repositories\Family\ProposalItemRepository;
 
 /**
  * Prepara les dades d'una proposta per a les vistes (targeta i detail).
@@ -93,11 +94,29 @@ final class ProposalPresenter
     }
 
     /**
+     * Targetes de diverses propostes: carrega les línies i les fotos de totes amb dues consultes.
+     *
+     * @param list<array<string, mixed>> $proposals
+     * @return list<array<string, mixed>>
+     */
+    public static function cards(array $proposals, ?ProposalItemRepository $items = null): array
+    {
+        if ($proposals === []) {
+            return [];
+        }
+        $byProposal = ($items ?? new ProposalItemRepository())->forProposals(array_map(static fn (array $p): int => (int) $p['id'], $proposals));
+        $photos = (new DestinationPhotoRepository())->findMany(array_values(array_filter(array_map(
+            static fn (array $p): ?int => $p['photo_id'] !== null ? (int) $p['photo_id'] : null, $proposals))));
+        return array_map(static fn (array $p): array => self::card($p, $byProposal[(int) $p['id']] ?? [], $photos), $proposals);
+    }
+
+    /**
      * @param array<string, mixed> $p Fila de proposals
      * @param list<array<string, mixed>> $items Línies (forProposal)
+     * @param array<int, array<string, mixed>>|null $photos Fotos ja carregades (id => foto); null: es consulta
      * @return array<string, mixed> Dades per a components.proposal-card
      */
-    public static function card(array $p, array $items): array
+    public static function card(array $p, array $items, ?array $photos = null): array
     {
         $lodging = array_values(array_filter($items, static fn (array $i): bool => $i['kind'] === 'lodging'));
         $activities = count(array_filter($items, static fn (array $i): bool => $i['kind'] === 'activity'));
@@ -120,7 +139,8 @@ final class ProposalPresenter
             'kind' => (string) $p['kind'],
             'status' => (string) $p['status'],
             'reason' => (string) localized($p, 'reason'),
-            'photo' => $p['photo_id'] !== null ? (new DestinationPhotoRepository())->find((int) $p['photo_id']) : null,
+            'photo' => $p['photo_id'] === null ? null
+                : ($photos !== null ? ($photos[(int) $p['photo_id']] ?? null) : (new DestinationPhotoRepository())->find((int) $p['photo_id'])),
         ];
     }
 }

@@ -39,6 +39,22 @@ final class AiServiceTest extends DatabaseTestCase
         return ['destination' => 'Girona', 'landmark' => null, 'candidates' => [['index' => 0, 'title' => 'Girona'], ['index' => 1, 'title' => 'Onyar']]];
     }
 
+    public function testFamilyQuotaStopsClaudeCalls(): void
+    {
+        Db::query("UPDATE api_quotas SET default_family_limit = 1 WHERE provider = 'claude'");
+        MockAiClient::handle('photo_pick', fn (): array => ['index' => 0, 'alt' => 'Girona']);
+        $ctx = new CallContext($this->family, CallContext::PURPOSE_PHOTO);
+        self::assertTrue((new AiService())->run('photo_pick', $this->input(), $ctx)->ok);
+        $denied = (new AiService())->run('photo_pick', $this->input(), $ctx);
+        self::assertFalse($denied->ok);
+        self::assertSame('quota', $denied->reason);
+        self::assertCount(1, MockAiClient::$requests, 'Amb la quota esgotada no es crida Claude');
+        self::assertSame('quota', Db::first("SELECT status FROM api_usage ORDER BY id DESC LIMIT 1")['status']);
+        // Una altra família no en queda afectada.
+        Db::query("INSERT INTO families (name) VALUES ('Altra')");
+        self::assertTrue((new AiService())->run('photo_pick', $this->input(), new CallContext((int) Db::connection()->lastInsertId()))->ok);
+    }
+
     public function testValidOutputIsReturnedAndCostLogged(): void
     {
         MockAiClient::handle('photo_pick', fn (): array => ['index' => 1, 'alt' => 'Cases de colors sobre el riu Onyar']);

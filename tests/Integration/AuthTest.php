@@ -60,6 +60,16 @@ final class AuthTest extends HttpTestCase
         self::assertStringContainsString('Massa intents', $this->get('/entrar')->body);
     }
 
+    public function testIntentsDesDUnaAltraIpNoBloquegenElCompte(): void
+    {
+        // Algú altre prova contrasenyes des de fora: el compte no queda bloquejat per a la seva titular.
+        for ($i = 0; $i < 5; $i++) {
+            Db::query("INSERT INTO login_attempts (scope, email, ip, success, attempted_at) VALUES ('login', 'anna@example.com', '203.0.113.9', 0, UTC_TIMESTAMP())");
+        }
+        $this->post('/entrar', ['email' => 'anna@example.com', 'password' => self::PASSWORD]);
+        self::assertNotNull(Session::get('user_id'));
+    }
+
     public function testUsuariDesactivatNoPotEntrarINiMantenirLaSessio(): void
     {
         $this->loginAs('anna@example.com');
