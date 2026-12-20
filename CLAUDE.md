@@ -11,9 +11,10 @@ Plataforma web autoallotjada i **multifamília** que fa d'assessor de viatges pe
 1. **Fase per fase** (vegeu `PLAN.md` §12). Al final de cada fase: llista del que s'ha fet i de com provar-ho, execució dels tests, i **aturada fins a la validació** de l'usuari. No s'avança a la fase següent sense validació.
 2. **Si una decisió no està clara, pregunta abans de suposar.** Les preguntes obertes es registren a `PLAN.md` §13.
 3. **Connectors externs:** abans d'implementar-ne cap, consulta la **documentació vigent del proveïdor** (endpoints, límits, preus, condicions d'ús). Primer el **mock** amb dades realistes, després el real. Anota a `PLAN.md` la data i l'URL de la documentació consultada.
-4. **Idioma:** tot el text de la interfície, els comentaris del codi, els missatges de commit i la documentació, en **català**. Els identificadors de codi (classes, mètodes, taules, columnes) en anglès.
+4. **Idioma:** la plataforma és **bilingüe català / castellà**. Cada usuari tria el seu idioma (selector a la capçalera, desat al perfil) i tota la interfície, els avisos, els errors i els correus es mostren en aquest idioma. Cap text visible pot quedar escrit directament a les vistes o als controladors: tot passa per `t()` amb el text català com a clau i la traducció castellana a `resources/lang/es/` (el test `tests/Unit/TranslationsTest.php` ho comprova). Els comentaris del codi, els missatges de commit i la documentació continuen en **català**; els identificadors de codi (classes, mètodes, taules, columnes), en anglès.
 5. **Res de secrets al repositori.** Tot va a `.env` (hi ha un `.env.example` sense valors reals).
 6. No es fa *scraping* de webs de reserves (Booking, Skyscanner, aerolínies…).
+7. **El sistema s'ha de poder actualitzar sempre per OTA** (`PLAN.md` §14): cap pas manual en una actualització, tot canvi d'esquema o de dades de referència en una migració nova, assets compilats versionats, claus noves de `.env` amb valor per defecte al codi, i `VERSION` igual al tag. Qualsevol canvi que trenqui el test `tests/Integration/OtaTest.php` no es pot lliurar.
 
 ## Stack
 
@@ -24,7 +25,7 @@ Plataforma web autoallotjada i **multifamília** que fa d'assessor de viatges pe
 - **Cua de feines** a la taula `jobs` + worker PHP (`bin/worker.php`) cridat pel cron de CloudPanel cada minut. Sense Redis.
 - **Correu** per SMTP configurable (`.env`).
 - **IA:** API de Claude, models a `.env`: `CLAUDE_MODEL_FAST` (Haiku, volum), `CLAUDE_MODEL_MAIN` (Sonnet, redacció de plans), `CLAUDE_MODEL_DEEP` (Opus, opcional, rutes complexes).
-- Zona horària `Europe/Madrid`; locale `ca_ES`.
+- Zona horària `Europe/Madrid`; locales `ca_ES` (per defecte) i `es_ES`, segons l'idioma de l'usuari.
 
 ## Estructura de carpetes
 
@@ -33,7 +34,8 @@ app/
   Core/            Router, Request, Response, View, Session, Csrf, Auth, Db, Config, Migrator, Mailer, Logger, Validator
   Http/
     Controllers/   Auth/, Admin/, Family/, Planner/, Sharing/, Media/
-    Middleware/    Auth, RequireRole, ActiveFamily, Csrf, Maintenance, RateLimit
+    Middleware/    StartSession, VerifyCsrf, SecurityHeaders, CheckMaintenance, Authenticate,
+                   RequireFamily (família activa), RequireFamilyAdmin, RequireSuperadmin
   Repositories/    FamilyScopedRepository (base) i repositoris concrets
   Services/        Engine/, Pricing/, Quota/, Cache/, Sharing/, Photos/, Gdpr/, Ota/
   Providers/       Flights/, Hotels/, Availability/, Routes/, Fuel/, Places/, Wiki/, Photos/, Ai/
@@ -49,6 +51,7 @@ public/            document root: index.php, assets/{css,js,fonts,icons}
 resources/
   views/           layouts/, partials/, components/, pàgines per mòdul
   css/app.css      entrada de Tailwind
+  lang/es/         traduccions al castellà (clau = text català)
   prompts/         plantilles de prompts de Claude (fitxers .md versionats)
   schemas/         esquemes JSON de les sortides de Claude
 storage/           logs/, cache/, photos/, backups/, uploads/{family_id}/  (fora de /public, no versionat)
@@ -82,12 +85,14 @@ tests/             Unit/, Integration/, Isolation/, Fixtures/
 ```bash
 composer install
 php bin/migrate.php                 # aplica migracions pendents
-php bin/migrate.php --seed          # i carrega dades de desenvolupament
+php bin/migrate.php --status        # estat de les migracions
 php -S localhost:8000 -t public     # servidor de desenvolupament
 bin/tailwind.sh --watch             # compila CSS (CLI standalone a tools/, no versionat)
 vendor/bin/phpunit                  # tots els tests
-vendor/bin/phpunit --testsuite isolation
-php bin/worker.php --once           # processa la cua una vegada
+vendor/bin/phpunit --testsuite integration
+php bin/health.php                  # comprovació de salut detallada
+php bin/ota.php --list              # versions disponibles (OTA)
+php bin/build-icons.php             # regenera el sprite d'icones
 ```
 
 Els tests d'integració i d'aïllament fan servir una BD pròpia (`DB_DATABASE_TEST` a `.env`) que es recrea a cada execució.
@@ -95,4 +100,5 @@ Els tests d'integració i d'aïllament fan servir una BD pròpia (`DB_DATABASE_T
 ## Git
 
 - Missatges de commit en català, en imperatiu i concisos (p. ex. «Afegeix la capa d'aïllament per família»).
-- Mai es versionen `.env`, `storage/*` (llevat dels `.gitkeep`), `vendor/` (pendent de confirmar, vegeu `PLAN.md` §13) ni el binari de Tailwind.
+- Mai es versionen `.env`, `storage/*` (llevat dels `.gitkeep`), `vendor/` ni el binari de Tailwind. **Sí** es versionen el CSS compilat, les fonts, Alpine i el sprite d'icones.
+- Versions: tags `vX.Y.Z` a la branca principal, amb `VERSION` actualitzat al mateix commit.

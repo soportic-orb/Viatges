@@ -1,0 +1,109 @@
+{
+ "data": [
+  {
+   "hotelId": "lp1897",
+   "roomTypes": [
+    {
+     "roomTypeId": "rt1",
+     "offerId": "off1",
+     "offerRetailRate": {
+      "amount": 612.4,
+      "currency": "EUR"
+     },
+     "rates": [
+      {
+       "rateId": "r1",
+       "name": "Family Room",
+       "maxOccupancy": 4,
+       "boardType": "RO",
+       "boardName": "Room Only",
+       "retailRate": {
+        "total": [
+         {
+          "amount": 612.4,
+          "currency": "EUR"
+         }
+        ],
+        "suggestedSellingPrice": [
+         {
+          "amount": 640,
+          "currency": "EUR"
+         }
+        ]
+       },
+       "cancellationPolicies": {
+        "refundableTag": "RFN",
+        "cancelPolicyInfos": [
+         {
+          "cancelTime": "2027-03-20 12:00:00",
+          "amount": 0,
+          "currency": "EUR"
+         }
+        ]
+       }
+      },
+      {
+       "rateId": "r2",
+       "name": "Family Room",
+       "boardName": "Breakfast Included",
+       "retailRate": {
+        "total": [
+         {
+          "amount": 690.0,
+          "currency": "EUR"
+         }
+        ]
+       },
+       "cancellationPolicies": {
+        "refundableTag": "NRFN"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "hotelId": "lp2201",
+   "roomTypes": [
+    {
+     "rates": [
+      {
+       "name": "Apartment",
+       "boardName": "Room Only",
+       "retailRate": {
+        "total": [
+         {
+          "amount": 498.9,
+          "currency": "EUR"
+         }
+        ]
+       },
+       "cancellationPolicies": {
+        "refundableTag": "NRFN"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "hotelId": "desconegut",
+   "roomTypes": [
+    {
+     "rates": [
+      {
+       "name": "X",
+       "retailRate": {
+        "total": [
+         {
+          "amount": 10
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

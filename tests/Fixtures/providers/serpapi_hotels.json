@@ -1,0 +1,110 @@
+{
+ "search_metadata": {
+  "id": "6765b9",
+  "status": "Success"
+ },
+ "search_parameters": {
+  "engine": "google_hotels",
+  "q": "Lisboa",
+  "check_in_date": "2027-03-26",
+  "check_out_date": "2027-03-30",
+  "adults": 2,
+  "children": 2,
+  "children_ages": "5,8",
+  "currency": "EUR"
+ },
+ "properties": [
+  {
+   "type": "hotel",
+   "name": "Hotel Avenida Palace",
+   "description": "Hotel clásico junto a Rossio.",
+   "link": "https://www.hotelavenidapalace.pt/",
+   "gps_coordinates": {
+    "latitude": 38.7146,
+    "longitude": -9.1414
+   },
+   "check_in_time": "15:00",
+   "check_out_time": "12:00",
+   "rate_per_night": {
+    "lowest": "145 €",
+    "extracted_lowest": 145,
+    "before_taxes_fees": "131 €",
+    "extracted_before_taxes_fees": 131
+   },
+   "total_rate": {
+    "lowest": "580 €",
+    "extracted_lowest": 580
+   },
+   "prices": [
+    {
+     "source": "Booking.com",
+     "logo": "https://www.gstatic.com/travel/b.png",
+     "rate_per_night": {
+      "lowest": "145 €",
+      "extracted_lowest": 145
+     },
+     "free_cancellation": true
+    }
+   ],
+   "hotel_class": "Hotel de 4 estrellas",
+   "extracted_hotel_class": 4,
+   "images": [
+    {
+     "thumbnail": "https://lh5.googleusercontent.com/p/AF1Qip-1=s287-w287",
+     "original_image": "https://example.org/avenida.jpg"
+    }
+   ],
+   "overall_rating": 4.4,
+   "reviews": 3120,
+   "amenities": [
+    "Wi-Fi gratis",
+    "Apto para niños"
+   ],
+   "property_token": "ChYIqpL8"
+  },
+  {
+   "type": "vacation rental",
+   "name": "Apartamento familiar Alfama",
+   "link": "https://www.example-rentals.pt/alfama",
+   "gps_coordinates": {
+    "latitude": 38.7118,
+    "longitude": -9.1302
+   },
+   "rate_per_night": {
+    "lowest": "98 €",
+    "extracted_lowest": 98
+   },
+   "total_rate": {
+    "lowest": "392 €",
+    "extracted_lowest": 392
+   },
+   "prices": [
+    {
+     "source": "Vrbo",
+     "rate_per_night": {
+      "lowest": "98 €",
+      "extracted_lowest": 98
+     }
+    }
+   ],
+   "images": [
+    {
+     "thumbnail": "https://lh5.googleusercontent.com/p/AF1Qip-2=s287-w287"
+    }
+   ],
+   "overall_rating": 4.7,
+   "reviews": 86,
+   "property_token": "ChcIkZ8"
+  },
+  {
+   "type": "hotel",
+   "name": "Hotel sense preu",
+   "gps_coordinates": {
+    "latitude": 38.72,
+    "longitude": -9.14
+   },
+   "overall_rating": 3.9,
+   "property_token": "ChZzz"
+  }
+ ]
+}

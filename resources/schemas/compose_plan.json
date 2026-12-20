@@ -1,0 +1,119 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "why",
+    "why_es",
+    "days",
+    "lodging",
+    "tips",
+    "tips_es"
+  ],
+  "properties": {
+    "why": {
+      "type": "string",
+      "maxLength": 900
+    },
+    "why_es": {
+      "type": "string",
+      "maxLength": 900
+    },
+    "days": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 31,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "day_number",
+          "title",
+          "title_es",
+          "summary",
+          "summary_es",
+          "activity_ids",
+          "pace"
+        ],
+        "properties": {
+          "day_number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "title_es": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "summary_es": {
+            "type": "string",
+            "maxLength": 600
+          },
+          "activity_ids": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string"
+            }
+          },
+          "pace": {
+            "type": "string",
+            "enum": [
+              "calm",
+              "balanced",
+              "active"
+            ]
+          }
+        }
+      }
+    },
+    "lodging": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lodging_id",
+        "reason",
+        "reason_es"
+      ],
+      "properties": {
+        "lodging_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "reason_es": {
+          "type": "string",
+          "maxLength": 300
+        }
+      }
+    },
+    "tips": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "tips_es": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "maxLength": 200
+      }
+    }
+  }
+}

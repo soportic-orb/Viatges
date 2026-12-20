@@ -1,0 +1,59 @@
+{
+ "geocoding": {
+  "version": "0.2",
+  "attribution": "https://openrouteservice.org/terms-of-service/#attribution-geocode",
+  "query": {
+   "text": "Girona",
+   "size": 3
+  }
+ },
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.821426,
+     41.979401
+    ]
+   },
+   "properties": {
+    "id": "101749173",
+    "gid": "whosonfirst:locality:101749173",
+    "layer": "locality",
+    "source": "whosonfirst",
+    "name": "Girona",
+    "country": "Spain",
+    "country_gid": "whosonfirst:country:85633129",
+    "country_a": "ESP",
+    "country_code": "ES",
+    "region": "Girona",
+    "confidence": 1,
+    "label": "Girona, GI, Spain"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.8,
+     41.98
+    ]
+   },
+   "properties": {
+    "name": "Girona",
+    "layer": "county",
+    "country_code": "ES",
+    "label": "Gironès, Spain"
+   }
+  }
+ ],
+ "bbox": [
+  2.77,
+  41.95,
+  2.86,
+  42.01
+ ]
+}

@@ -1,6 +1,6 @@
 # PLAN.md — Viatges
 
-Pla d'implementació de la plataforma Viatges (viatges.soportic.es). Complementa `CLAUDE.md` (normes de treball). Estat: **esborrany per validar (F0)**. Les preguntes obertes són al §13 i cal resoldre-les abans de començar a escriure codi.
+Pla d'implementació de la plataforma Viatges (viatges.soportic.es). Complementa `CLAUDE.md` (normes de treball). Estat: **validat (20-12-2026)**. Les decisions són al §13 i el requisit d'OTA al §14.
 
 ---
 
@@ -31,7 +31,7 @@ public/index.php
 - **Request/Response** simples; respostes HTML, JSON (per a Alpine: progrés, canvi de foto, votacions) i redireccions amb missatges *flash*.
 - **View**: plantilles PHP amb `layout`, `section`, `partial`, helper `e()` per escapar i `icon('nom')` per a les icones Tabler (sprite SVG local).
 - **Sessió** emmagatzemada a la BD (taula `sessions`, `SessionHandlerInterface`), cookies `HttpOnly`, `Secure`, `SameSite=Lax`, regeneració d'ID en iniciar sessió i en canviar de família activa.
-- **Errors**: pàgines 403/404/500 en català; detall només en `APP_DEBUG=true`; tot es registra a `storage/logs/app-YYYY-MM-DD.log`.
+- **Errors**: pàgines 403/404/500 en l'idioma de l'usuari (català o castellà); detall només en `APP_DEBUG=true`; tot es registra a `storage/logs/app-YYYY-MM-DD.log`.
 
 ### 2.2 Capa de dades i aïllament
 
@@ -48,7 +48,7 @@ public/index.php
 
 - Taula `jobs`: `type`, `payload` (JSON), `family_id` (nullable), `status` (`pending|running|done|failed`), `priority`, `attempts`, `max_attempts`, `available_at`, `reserved_at`, `reserved_by`, `progress` (0–100), `progress_label`, `error`, `result` (JSON).
 - `bin/worker.php` (cron cada minut): agafa feines amb `SELECT … FOR UPDATE SKIP LOCKED`, funciona com a màxim ~55 s per no solapar-se, i fa reintents amb espera exponencial. Les feines encallades (`running` > 10 min) es tornen a posar en cua.
-- `bin/schedule.php` (cron cada minut també, o crons separats; vegeu §11): encua les tasques periòdiques (alertes de preu, escapades del divendres, carburants, neteja, fotos pendents, còpies).
+- Tasques periòdiques: les encua `Services/Schedule/Scheduler`, que el mateix worker crida a cada execució (hores locals, última execució desada a `settings`). Així una actualització que afegeixi tasques no demana cap cron nou (requisit OTA, §14). `bin/schedule.php <tasca>` les encua a mà.
 - El progrés es mostra a la interfície amb Alpine fent *polling* a `/feines/{id}/estat` cada 2–3 s.
 
 ### 2.4 Proveïdors externs
@@ -225,13 +225,14 @@ Convencions: `id BIGINT UNSIGNED AUTO_INCREMENT`, `created_at`/`updated_at DATET
 | `proposal_runs` | `availability_window_id`, `status`, `phase`, `job_id`, `started_at`, `finished_at` |
 | `proposals` | `proposal_run_id` (nullable), `kind` (`trip`/`getaway`), `destination_key`, `destination_name`, `country`, `lat`, `lon`, `starts_on`, `ends_on`, `score`, `score_breakdown` (JSON), `total_cents`, `total_is_estimate`, `price_delta_cents`, `status` (`new`/`saved`/`discarded`), `composed_at`, `composition` (JSON), `source_proposal_id` (si és un clon), `origin_family_id` (si és clon, per referència) |
 | `proposal_items` | `proposal_id`, `kind` (`transport`/`lodging`/`activity`/`day`), `position`, `day_number`, `title`, `data` (JSON), `price_cents`, `price_kind` (`consulted`/`estimated`), `consulted_at`, `booking_url`, `availability_status` (`unchecked`/`available`/`unavailable`), `availability_checked_at` |
-| `saved_trips` | `proposal_id`, `saved_by`, `note` |
-| `price_watches` | `proposal_id`, `user_id`, `threshold_pct`, `is_active`, `last_checked_at` |
-| `price_history` | `proposal_id`, `item_id`, `price_cents`, `is_estimate`, `checked_at` |
+| `price_watches` | `proposal_id`, `user_id`, `threshold_pct`, `baseline_cents` (preu de referència en activar-la), `is_active`, `last_checked_at`, `last_alert_cents`, `last_alert_at`, `unavailable_alerted_at` |
+| `price_history` | `proposal_id`, `item_id` (NULL = total), `price_cents`, `is_estimate`, `is_available`, `checked_at` |
 | `votes` | `proposal_id`, `user_id`, `value` (−1/+1), únic per usuari i proposta |
 | `comments` | `proposal_id`, `user_id`, `body`, `share_id` (nullable: comentari fet des d'una compartició) |
 | `trips_done` | `destination_key`, `destination_name`, `starts_on`, `ends_on`, `proposal_id` (nullable), `rating`, `note` |
 | `activities_custom` | `activity_id` (nullable: personalització d'una del catàleg), dades pròpies si és nova, `is_hidden`, `is_favorite` |
+
+Una proposta **guardada** és `proposals.status = 'saved'` (no cal cap taula `saved_trips`, decisió de F7).
 
 `comments`: el `family_id` és el de l'**autor**. Els comentaris d'una proposta compartida els veuen les dues famílies a través de `SharedAccess` (proposta propietària + `share_id`).
 
@@ -305,11 +306,7 @@ Requisits: responsive real (mòbil primer), AA, focus visible, objectius ≥ 44 
 - Requisits PHP: `pdo_mysql`, `mbstring`, `intl`, `curl`, `gd` (amb WebP), `zip`, `sodium`, `json`, `openssl`.
 - **Crons** (usuari del lloc):
   - `* * * * * php bin/worker.php` — cua de feines;
-  - `0 7 * * * php bin/schedule.php price-alerts` — alertes de preu;
-  - `0 8 * * 5 php bin/schedule.php weekly-getaways` — escapades del divendres;
-  - `30 6 * * * php bin/schedule.php fuel-prices` — carburants;
-  - `15 3 * * * php bin/schedule.php cleanup` — neteja de memòria cau i feines antigues;
-  - `0 2 * * * php bin/backup.php --rotate` — còpia diària de la BD amb rotació (p. ex. 7 diàries + 4 setmanals).
+  - només aquest: les tasques periòdiques (carburants 6:30, neteja 3:15 i, en fases següents, alertes de preu, escapades del divendres i còpies) les decideix el `Scheduler` dins del worker (§2.3).
 - `bin/install.php`: comprova requisits, crea `.env` interactivament (genera `APP_KEY`), executa migracions i crea el primer `superadmin` (amb invitació o contrasenya entrada per terminal, mai mostrada).
 - **OTA** (`Services/Ota` + `bin/ota.php`): manteniment ON → còpia de la BD (`mysqldump`) → `git fetch` + checkout del tag/branca (es desa la referència anterior) → `composer install --no-dev` si cal (Q3) → migracions → *health check* (`/salut`: BD, migracions, escriptura a `storage/`) → manteniment OFF. Si falla qualsevol pas: checkout de la referència anterior + restauració de la BD + manteniment OFF. Tot a `updates_log` i `storage/logs/ota-*.log`. Des del panell s'executa en segon pla i es mostra el progrés.
 - `README.md` amb passos de desplegament i obtenció de claus (SerpApi, LiteAPI, ORS, Unsplash, Openverse, Anthropic, SMTP).
@@ -328,58 +325,201 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - Tailwind standalone (`bin/tailwind.sh`) amb el tema de Soportic, fonts locals, Alpine local, sprite d'icones.
 - Pàgina de prova amb els components bàsics (tipografia, colors, botons, targeta amb foto i crèdit) i ruta `/salut`.
 - `.env.example`, `.gitignore`, `README.md` inicial, PHPUnit configurat amb un test de router i un de migrador.
+- `bin/install.php` (requisits, `.env`, migracions), `bin/health.php` i **OTA per línia d'ordres** (`bin/ota.php`) amb còpia i rollback (§14).
 - Desplegament de prova a viatges.soportic.es: el fa l'usuari seguint el `README.md` (des d'aquí no tinc accés al servidor).
-- **Proves**: `vendor/bin/phpunit`; obrir la pàgina de prova en mòbil i escriptori; comprovar `/salut`.
+- **Proves**: `vendor/bin/phpunit` (inclou un test d'OTA real amb un repositori git temporal: actualització correcta i rollback per migració fallida); obrir la pàgina de prova en mòbil i escriptori; comprovar `/salut`.
 
 ### F1 — Usuaris i famílies
 - Autenticació (entrar, sortir, recuperar), límit d'intents, invitacions per correu (72 h).
-- Rols, `family_user`, selector de família, middleware `ActiveFamily` i `RequireRole`.
+- Rols, `family_user`, selector de família, middleware `RequireFamily`, `RequireFamilyAdmin` i `RequireSuperadmin` (el límit d'intents és el servei `Auth/RateLimiter`).
 - `FamilyScopedRepository` + `FamilyContext` + test estàtic d'SQL.
-- Panell superadmin: famílies (crear, editar, desactivar), usuaris, invitacions. `audit_log`.
+- Panell superadmin: famílies (crear, editar, desactivar), usuaris, invitacions, i **actualitzacions OTA** (llistat de tags, llançar l'actualització com a feina, veure el log). `audit_log`.
+- Creació del primer superadmin a `bin/install.php`.
 - **Tests**: unitaris d'auth i invitacions; **suite d'aïllament** (dues famílies amb dades, accés creuat per totes les rutes → 404/403).
 
 ### F2 — Configuració de la família
 - Viatgers, preferències, perfils de transport, infants i activitats, escapades, calendari (finestres + «caps de setmana lliures»).
 - Membres de la família (convidar adults, afegir infants) des del family_admin.
 - **Tests**: validació de formularis, càlcul d'edat a una data, generació de caps de setmana, aïllament de les noves rutes.
+- **Notes d'implementació (20-12-2026)**:
+  - Festius: taula global `holidays` (Catalunya, editable a `/admin/festius`) + taula de família `family_holidays` per als festius locals. La migració 003 carrega 2026 i 2027 (2027: Ordre EMT/52/2026, DOGC núm. 9637, 1-4-2026; consultat a cido.diba.cat i ara.cat el 20-12-2026). Els anys següents els afegeix el superadmin quan surti el DOGC.
+  - «Caps de setmana lliures»: dissabte–diumenge allargat amb els festius consecutius (generals i locals); es descarten els que se solapen amb finestres existents. Les finestres no es poden solapar.
+  - Edat dels infants: es considera que fan anys el dia 1 del mes de naixement.
+  - `/familia` la veu qualsevol membre (només lectura); l'edició és del family_admin.
+  - Invitacions d'un family_admin a un correu que ja té compte: no s'afegeix directament, la persona ha d'acceptar-la amb la seva contrasenya (el superadmin sí que pot afegir directament). La resposta és sempre la mateixa per no revelar si un correu té compte.
+  - La geocodificació de la població de sortida (lat/lon) queda per a F3 (connector ORS).
 
 ### F3 — Connectors
 - Interfícies, mocks, `ProviderGateway`, memòria cau compartida, quotes, `api_usage`, mode estimat.
 - Implementacions reals, una a una i consultant documentació: SerpApi (vols, hotels), ORS, carburants (ES, FR), Overpass, Wikivoyage, LiteAPI, fotos (Unsplash, Openverse, Commons) amb atribució.
 - Client de Claude amb sortida estructurada, validació i registre de cost.
 - **Tests**: mocks deterministes; quota esgotada → mode estimat; memòria cau compartida entre famílies (una sola crida); contractes de normalització amb respostes reals desades com a *fixtures*.
+- **Notes d'implementació (20-12-2026)**:
+  - Documentació consultada el 20-12-2026:
+    - SerpApi: https://serpapi.com/google-flights-api i https://serpapi.com/google-hotels-api (pla gratuït: 250 cerques/mes, 50/h; les cerques idèntiques en 1 h i les que fallen no compten).
+    - LiteAPI v3.0: https://docs.liteapi.travel/reference (`GET /data/hotels`, `POST /hotels/rates`, capçalera `X-API-Key`).
+    - openrouteservice: https://openrouteservice.org/dev/#/api-docs. **Canvi de domini**: des del 24-11-2026 `api.openrouteservice.org` retorna 410 i el servei és a `api.heigit.org` (`/openrouteservice/v2/directions/{perfil}` i `/pelias/v1/search`); fonts: https://ask.openrouteservice.org/t/deprecating-api-openrouteservice-org-in-favour-of-api-heigit-org/7912 i https://ask.openrouteservice.org/t/url-api-openrouteservice-org-removed/8189. Els URL són configurables (`ORS_DIRECTIONS_URL`, `ORS_GEOCODE_URL`). Els límits del pla gratuït no s'han pogut confirmar; s'han posat 2.000 rutes/dia i 1.000 geocodificacions/dia (editables).
+    - Carburants ES: https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/help (el servei retornava 503 aquell dia: el connector és segons l'estructura coneguda i s'ha de confirmar amb una resposta real). FR: https://data.economie.gouv.fr/explore/dataset/prix-des-carburants-en-france-flux-instantane-v2/ (Licence Ouverte 2.0; resposta real desada com a fixture).
+    - Overpass: https://wiki.openstreetmap.org/wiki/Overpass_API i https://dev.overpass-api.de/overpass-doc/. Vegeu Q12 sobre la política d'ús de la instància principal.
+    - Wikivoyage / MediaWiki: https://www.mediawiki.org/wiki/API:Main_page, https://www.mediawiki.org/wiki/Extension:TextExtracts i la política de User-Agent https://foundation.wikimedia.org/wiki/Policy:User-Agent_policy. **No existeix ca.wikivoyage.org**: es consulta l'edició castellana i, si no hi ha article, l'anglesa (CC BY-SA 4.0, amb enllaç a la font).
+    - Unsplash: https://unsplash.com/documentation i les directrius d'API (hotlinking obligatori, `download_location`, atribució amb `utm_source`/`utm_medium=referral`; 50 peticions/h en mode demo, 1.000/h en producció).
+    - Openverse: esquema OpenAPI de https://api.openverse.org/v1/ (paràmetres `license`, `aspect_ratio`, `size`; token OAuth amb `client_credentials` a `/v1/auth_tokens/token/`).
+    - Wikimedia Commons: https://www.mediawiki.org/wiki/API:Imageinfo i https://commons.wikimedia.org/wiki/Commons:Credit_line.
+    - Claude: guia de l'API de Missatges i de l'SDK oficial de PHP (`anthropic-ai/sdk` 1.23): sortida estructurada amb `output_config.format`, memòria cau de prompts i, per a Sonnet i Opus, *fallback* del servidor quan el model rebutja la petició (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`; es pot desactivar amb `CLAUDE_SERVER_FALLBACKS=false`). Haiku no en té.
+  - Desviacions respecte de §8:
+    - Les quatre taules `cache_*` tenen el mateix esquema (`source`, `query_hash`, `query`, `response`, `min_price_cents`, `fetched_at`, `expires_at`; únic per `source` + `query_hash`). Les rutes guarden distància i durada dins `response`. La geocodificació i Wikivoyage van a `cache_places`.
+    - `api_usage.cost_micro_usd` en lloc de `cost_cents` (les crides a Haiku costen fraccions de cèntim) i columna `error`. `api_quotas` té límits per hora, dia i mes.
+    - La taula `activities` es crea a F4 (motor), que és qui l'alimenta. `family_photo_pins` es crea ara; la lògica de fixar fotos arriba a F5 amb la interfície.
+  - Fixtures: la de França és una resposta real; la resta segueixen l'estructura de la documentació perquè no hi ha claus o l'entorn rebia 429/503 (detall a `tests/Fixtures/providers/README.md`). Quan hi hagi claus, cal substituir-les per respostes reals.
+  - Mode simulat per defecte (`PROVIDER_X=mock`): dades realistes i deterministes; els mocks també passen per memòria cau, quotes i registre.
+  - Dependències: s'ha afegit `anthropic-ai/sdk` + `guzzlehttp/guzzle` (decisió Q2). `phpmailer/phpmailer` passa de 6.9 a 7.5 per 8 avisos de seguretat de `composer audit` (enviament SMTP verificat).
+  - La geocodificació de la població de sortida es fa en desar les preferències (només el text de la població; memòria cau de 180 dies).
 
 ### F4 — Motor
 - Cua de feines i worker; fases de descoberta, pre-filtre, preus, puntuació, fotos i composició; progrés a la interfície.
 - Prompts versionats i esquemes JSON; rebuig d'ids inexistents.
 - **Tests**: execució completa amb mocks; validació d'esquemes; cap dada personal als prompts (test que inspecciona el payload).
+- **Notes d'implementació (20-12-2026)**:
+  - Cada fase és una feina `engine.phase` (una sola temptativa: els proveïdors mai llancen excepcions; un error inesperat marca l'execució com a fallida amb un missatge). Les dades intermèdies van a `proposal_runs.state`. El worker executa la feina amb la família de l'execució com a família activa (`FamilyContext::runAs`), de manera que els repositoris segueixen aïllats.
+  - **Entrada de Claude** (`EngineProfile`): edats a la data d'inici, nombre d'adults, dates, preferències i historial (noms de destinacions guardades i descartades). La població de sortida **no s'envia**: només coordenades arrodonides a un decimal (~10 km) i els aeroports. Si la família no té població de sortida, es calcula des de Barcelona i es mostra un avís.
+  - **Descoberta** (Haiku, `discover_destinations`): fins a 12 candidates; les coordenades són les aproximades de Claude (no es geocodifiquen per estalviar quota). Les destinacions es desen al catàleg global `destinations`; les descartades per la família no tornen.
+  - **Pre-filtre**: cotxe i autocaravana amb ruta d'ORS (memòria cau de 30 dies; abans es descarten per estimació les que superen 1,5 × el temps màxim); avió, tren i autobús per estimació de distància. Autocaravana amb més km que el màxim diari: es permet en viatges (etapes) i no en escapades. El vaixell no s'estima automàticament. El mode principal és el més econòmic dels possibles. Passen a preus les 5 millors per encaix i trajecte (`ENGINE_PRICED_CANDIDATES`).
+  - **Preus**: hotels de SerpApi per candidata (3 opcions; la més econòmica és la que suma al total) i vols només si el mode principal és l'avió. Cotxe: carburant + peatges (sempre «estimat»). Tren i autobús: estimació per km amb descompte per edats (de 4 a 13 anys, 60 %; menors de 4, gratis). Sense quota o si el proveïdor falla: última dada coneguda o estimació, i avís a l'execució.
+  - **Puntuació**: pesos per defecte a `config/engine.php` (preu 30, encaix 25, activitats 20, trajecte 15, novetat 10). Pressupost de referència: escapada = `getaway_max_cents`; viatge = pressupost per nit × nits × 1,5.
+  - **Activitats**: catàleg global `activities` alimentat per Overpass (OSM) amb edats i esforç orientatius per categoria; se'n desen 8 per proposta, filtrades per edat i esforç. Les fonts Wikivoyage i Claude i `activities_custom` queden per a F5.
+  - **Composició** (Sonnet, `compose_plan`): només en obrir el detall (feina `engine.compose`). Activitats i allotjaments amb ids curts (`a1`, `h1`); l'esquema de cada crida enumera els ids vàlids i fixa el nombre de dies, i el servidor rebutja la sortida si n'hi ha d'inventats (un reintent; si torna a fallar, botó «Torna-ho a provar»). Opus només si `ENGINE_DEEP_ROUTES=true` i la ruta té diverses etapes. Es desa el model i l'empremta del prompt.
+  - Tornar a generar una finestra substitueix les propostes noves (no guardades) de l'execució anterior; no es pot llançar una segona execució mentre n'hi ha una en marxa.
+  - Consum típic d'una execució: 1 crida a Haiku, fins a 5 rutes d'ORS, fins a 5 cerques d'hotels a SerpApi (+ vols si cal), fins a 5 consultes d'Overpass i les fotos; tot amb memòria cau compartida.
+  - Desviacions respecte de §8: `proposals` afegeix `transport_mode`, `travel_minutes`, `reason`, `photo_id`, `currency` i `compose_status`; `proposal_runs` afegeix `progress`, `state`, `notice`, `error` i `requested_by`.
+  - Les escapades setmanals del divendres (`WeeklyGetaways`) i la vigilància de preus són de F7.
+  - Interfície mínima de F4: botó «Genera propostes» a cada finestra del calendari, pàgina de progrés (consulta l'estat cada 2,5 s), llistat `/propostes` i detall funcional. El disseny definitiu del tauler i del detall és de F5.
+  - S'ha corregit `tests/Isolation/FamilySqlScanTest.php`: la comprovació de `family_id` no reconeixia `CREATE TABLE IF NOT EXISTS` i no validava cap taula.
 
 ### F5 — Interfície principal
 - Tauler, detall del pla, escapades i activitats segons `docs/disseny/`.
 - **Proves**: revisió visual a mòbil i escriptori (captures amb Playwright), comprovació de contrast i navegació amb teclat.
+- **Notes d'implementació (20-12-2026)** (sense captures, decisió Q1):
+  - **Tauler** (`/`): capçalera fosca amb salutació i propera sortida, «En preparació» (execucions en curs), «Les vostres guardades», propostes de viatge i les quatre properes finestres d'escapada. `/propostes` redirigeix a `/`.
+  - **Escapades** (`/escapades`): finestres d'escapada amb targetes compactes, filtre de preu (150, 300 i 500 €) i llista de descartades amb «Recupera».
+  - **Accions**: guardar (commutador), descartar i recuperar (`POST /propostes/{id}/guarda|descarta|restaura`). El camp `back` només accepta camins locals.
+  - **Detall** (`/propostes/{id}`): capçalera amb foto, franja de dades clau i accions; pla dia a dia; «On dormir» amb l'allotjament recomanat per Claude (`composition.lodging.item_id`) i les alternatives; activitats; desglossament del preu (trajecte i allotjament inclòs) i encaix.
+  - **Activitats** (`/activitats`): zones (prop de casa i destins de les propostes vigents), filtres d'edat, tipus, només preferides i amagades. Cada família pot marcar preferides, amagar-ne i afegir-ne de pròpies (migració `006_activities_custom`). El motor descarta les amagades i posa les preferides al davant. La primera visita a una zona sense dades alimenta el catàleg global (Overpass, memòria cau de 30 dies).
+  - Navegació principal: Inici, Escapades, Activitats, Calendari, Família (amb `aria-current`).
 
 ### F6 — Compartir entre famílies
 - Modal de compartir, safata «Compartits amb nosaltres», veure, clonar i recalcular, comentaris, revocar.
 - **Tests**: projecció pública sense dades privades; revocació efectiva; aïllament mantingut.
 
+- **Notes d'implementació (20-12-2026)**:
+  - Migració `007_sharing`: `shares` (`family_id` = família propietària, `proposal_id`, `target_family_id` NULL = totes, permisos, `revoked_at`) i `comments` (`family_id` = família de l'autor, `share_id` = fil). `resource_type` només admet `proposal` en v1.
+  - `App\Services\Sharing\SharedAccess` és l'única classe fora dels repositoris de família que llegeix dades d'una altra família (exempció explícita al test estàtic). Comprova sempre compartició activa, no revocada, dirigida a la família activa o a totes, i família propietària activa.
+  - Projecció pública: destinació, tipus, durada (mai dates), mode de transport (sense durada ni títol, que revelarien l'origen), allotjaments (sense enllaç de reserva, que porta les dates), activitats, títols dels dies i preus marcats «de referència de la família X». No hi surten els textos de Claude (per què, resums dels dies, consells), perquè s'han escrit amb les edats dels infants.
+  - Compartir i revocar: només `family_admin`, amb `audit_log` (`share.created`, `share.updated`, `share.revoked`, `share.cloned`). Compartir una proposta la guarda, perquè no s'esborri en tornar a generar propostes de la finestra. Tornar a compartir amb la mateixa família n'actualitza els permisos.
+  - Comentaris per fil (una conversa per compartició). Els autors de l'altra família surten només amb el nom visible de la família, mai amb el nom de l'usuari. Només l'autor esborra el seu comentari. Sense avisos per correu (F7).
+  - Clonar: execució del motor amb un sol candidat (fase `clone` en lloc de `discover`, sense crida a Claude), sobre una finestra pròpia; la proposta resultant es desa guardada amb `source_proposal_id` i `origin_family_id`, i el pla dia a dia es redacta en obrir-la. No esborra les propostes que ja hi havia a la finestra.
+  - Navegació: nova entrada «Compartits». El menú d'escriptori es mostra des de 1024 px i el selector de família des de 1280 px (abans, al menú desplegable).
+
 ### F7 — Seguiment
 - Guardats, vigilància de preus (diària, amb reserva de quota), històric, alertes per correu, escapades del divendres, viatges fets.
+- Decisions de l'usuari (20-12-2026):
+  - **Alerta de preu**: cada usuari tria el llindar (per defecte 10 %, `PRICE_WATCH_DEFAULT_THRESHOLD`). Correu quan el total baixa com a mínim aquest percentatge respecte del preu de quan va activar la vigilància, o quan l'allotjament recomanat deixa d'estar disponible. Només a qui vigila.
+  - **Escapades del divendres**: si hi ha una finestra d'escapada que comença en els 8 dies següents (`GETAWAY_LOOKAHEAD_DAYS`) sense propostes, se'n generen i s'envien les 3 millors per correu (`GETAWAY_EMAIL_TOP`). Si no, no s'envia res. Com a molt una execució per família i setmana.
+- Implementació:
+  - Migració `008_follow_up.sql`: `price_watches`, `price_history`, `votes`, `trips_done`.
+  - `App\Services\Follow\PriceWatchService` (feina `prices.watch`, cada dia a les 7:10): torna a consultar vols i allotjament amb `CallContext::PURPOSE_ALERT` (quota de reserva), desa l'historial, actualitza el total i `price_delta_cents` i avisa. Només s'avisa amb preus consultats de debò, mai amb estimacions. L'allotjament es busca pel nom entre els resultats actuals; si no hi és, es marca com a no disponible. Màxim `PRICE_WATCH_MAX_PER_FAMILY` propostes per família i dia (les més properes primer). Les vigilàncies de viatges ja començats o de propostes no guardades es desactiven soles.
+  - `App\Services\Follow\WeeklyGetaways` (feina `getaways.weekly`, divendres a les 8:05): llança el motor amb l'avís `weekly_getaway`; en acabar l'execució, el motor encua el resum per correu als membres actius.
+  - Correus encuats (`mail.send`, `SendMailJob`, només plantilles permeses): resum d'escapades, compartició rebuda (només si va dirigida a una família concreta, no a «totes») i comentari nou (a qui va crear la compartició o, si comenta la propietària, a qui ha comentat abans des d'altres famílies). Els destinataris d'una altra família només veuen el nom visible de la família.
+  - `/guardats`: propostes guardades futures ordenades per vots, vots +1/−1 per membre, vigilància amb llindar per usuari, historial de preus (gràfic petit amb resum textual) i viatges fets amb valoració d'1 a 5 i nota. També es pot votar i vigilar des del detall de la proposta.
+  - Els viatges fets alimenten la descoberta: valoració ≥ 3 (o sense valorar) com a gustos; 1–2 estrelles, com a destinacions a evitar.
+
+### F7 bis — Idiomes (català / castellà)
+
+- Traduccions a `resources/lang/es/`, helper `t()`, idioma desat a `users.locale` (migració nova) i a la sessió per als visitants; selector a la capçalera i a les pàgines d'accés.
+- Totes les vistes, els avisos, les validacions, les pàgines d'error i els correus (inclosos els de la F7) traduïts; dates i imports amb el format de cada idioma.
+- Esquemes de Claude amb els textos en `ca` i `es`; les propostes antigues es mostren en català.
+- Test que comprova que les dues llengües tenen les mateixes claus i que cap vista té text visible sense traduir.
+- Implementació:
+  - **Clau = text català.** El codi escriu el text en català dins de `t()` (p. ex. `t('Guardats')`), i el castellà és a `resources/lang/es/*.php` (`['text català' => 'text castellà']`, un fitxer per àrea: `base`, `auth_admin`, `family`, `planner`, `sharing`, `mail`). No cal fitxer `ca/`: si una clau no té traducció, surt el català. Helpers `t()`, `tn()` (singular/plural), `th()` (text escapat amb fragments HTML com a paràmetres) i `catalog()` (etiquetes dels catàlegs traduïdes). `App\Core\Lang` carrega les taules i fa `Lang::with($locale, fn)` per renderitzar en un altre idioma.
+  - **Idioma actiu**, per ordre: idioma del compte (`users.locale`), idioma de la sessió, galeta `viatges_lang` (1 any, la desa el selector), `Accept-Language` del navegador i, per defecte, català. El selector (`POST /idioma`) desa l'idioma a la sessió, al compte i a la galeta, i torna a la mateixa pàgina (només rutes internes). És a la capçalera a totes les amplades i a les pàgines d'accés. Per fer-hi lloc, la navegació en línia es mostra a partir de 1280 px; per sota, al menú.
+  - Migració `009_locales.sql` (idempotent): `users.locale` (`ca`/`es`, per defecte `ca`) i `proposals.reason_es`. Els usuaris nous es creen amb l'idioma en què naveguen.
+  - **Correus:** l'assumpte és un text català amb `:paràmetres` i `Mailer::send()` el tradueix i renderitza la plantilla en l'idioma del destinatari (`users.locale`), no en el de qui fa l'acció. Les dates dels assumptes es formaten en l'idioma del destinatari.
+  - **Claude:** `discover_destinations` torna `reason` i `reason_es`; `compose_plan` torna `why`/`why_es`, `title`/`title_es` i `summary`/`summary_es` de cada dia, `tips`/`tips_es` i el motiu de l'allotjament en tots dos idiomes. El helper `localized()` tria el camp `_es` quan l'usuari navega en castellà i, si no existeix (propostes antigues), el català.
+  - **Textos desats:** els avisos de les execucions es desen com a frases catalanes separades per salts de línia i es tradueixen en mostrar-los; els elements de transport i d'allotjament estimat desen `title_key`/`method_key` amb paràmetres per traduir-los en mostrar-los. Les dades (noms de destinacions, establiments, festius, notes que escriu l'usuari) no es tradueixen; les notes de cap de setmana generades automàticament es desen en l'idioma de qui les crea.
+  - Les dates curtes segueixen l'idioma (`dv. 3 d'abr. 2026` / `vie. 3 abr. 2026`); els imports es formaten igual en tots dos (`1.234,50 €`).
+  - Tests: `tests/Unit/TranslationsTest.php` (cada clau de `t()`/`tn()`/`th()`, de catàleg i d'assumpte de correu té traducció amb els mateixos paràmetres, cap traducció sobrera ni contradictòria, cap vista amb text visible literal) i `tests/Integration/LocaleTest.php` (detecció, selector, idioma del compte, correus en l'idioma del destinatari, textos de Claude).
 
 ### F8 — Operació
-- OTA amb rollback, còpies de seguretat, tauler de consum, exportació i esborrat RGPD, revisió de seguretat i de rendiment.
+- Revisió final de l'OTA, còpies de seguretat programades, tauler de consum, exportació i esborrat RGPD, revisió de seguretat i de rendiment.
+- Implementació:
+  - **Còpies de seguretat** (decisió 17): tasca programada `db-backup` cada nit a les 2:40 (feina `backup.db`), només la BD, `mysqldump` comprimit a `storage/backups/daily-AAAAMMDD-HHMMSS.sql.gz` (permisos `0640`). Es conserven `BACKUP_KEEP_DAYS` dies (14), sempre com a mínim la més recent; les còpies prèvies a una OTA (`db-*-pre-ota.sql.gz`) tenen la seva pròpia retenció (10). `bin/backup.php` fa una còpia manual, `--list` les llista i `--restore=<fitxer>` restaura (manteniment, còpia de seguretat prèvia, restauració, migracions pendents; si falla, torna enrere). El panell (**Administració → Còpies de seguretat**) les llista i en pot demanar una de manual, però **no permet descarregar-les** (contenen les dades privades de totes les famílies). La comprovació de salut avisa si l'última còpia té més de `BACKUP_MAX_AGE_HOURS` hores (36).
+  - **RGPD** (decisió 18): a **Família → Exportar o esborrar les dades**, el family_admin pot descarregar un ZIP (`familia.json` amb els membres, `registre.json` amb el registre d'auditoria de la família, `dades/<taula>.json` de cada taula de família i un `LLEGEIX-ME.txt`) i esborrar la família. Les dues accions demanen la contrasenya; l'esborrat demana, a més, escriure el nom de la família. L'esborrat és immediat i definitiu (transacció): desvincula els clons que altres famílies han fet de les seves propostes, anonimitza el registre d'auditoria, esborra la família (en cascada, totes les taules de família) i els comptes que es queden sense cap família (no els superadmins), amb les seves sessions i intents d'accés, i la carpeta `storage/uploads/{id}`. Queda una entrada `family.deleted` sense dades personals. Les còpies de seguretat antigues caduquen soles en 14 dies.
+  - **Tauler de consum**: a més de les quotes i del cost de Claude per model, mostra el cost de Claude per família del mes (les 20 que més gasten), el resum per proveïdor (crides, respostes de la memòria cau, preus estimats, quotes esgotades i errors) i l'evolució dels últims 6 mesos.
+  - **Revisió de seguretat** (correccions):
+    - Claude també té quota (migració `010_operations.sql`): 300 crides/hora, 1.500/dia i 400/mes per família, editables al panell. Si s'esgota, la proposta es mostra sense el text redactat, com quan Claude falla.
+    - El superadmin no es pot afegir a si mateix a una família que ja té membres (ho ha de fer un administrador de la família); sí a una família nova i buida, per posar-la en marxa.
+    - El bloqueig per intents fallits es compta per correu + IP (5 en 15 minuts), amb un límit global de 50 per correu: ningú pot bloquejar el compte d'una altra persona des de fora.
+    - El correu de recuperació de contrasenya s'envia des de la cua (el token es genera dins la feina i no es desa a la cua): la resposta triga igual tant si el correu existeix com si no. Arriba en menys d'un minut.
+    - Només s'accepten enllaços `http(s)` de les dades d'OpenStreetMap; la redirecció després d'iniciar sessió només admet camins interns.
+    - `/salut` reaprofita el resultat de la comprovació durant 30 segons.
+  - **Comentaris de les comparticions** (decisió 19): cada família destinatària conversa només amb la propietària. Migració `011_comment_threads.sql`: `comments.thread_family_id` (família no propietària de la conversa, amb els comentaris existents assignats). En una compartició dirigida hi ha una sola conversa; amb totes les famílies, la propietària veu una conversa per família que hi ha escrit i respon dins de cada una (no en pot obrir cap: espera que la família escrigui primer). Els avisos per correu només van a la família de la conversa. Els missatges antics de la propietària adreçats a totes les famílies es continuen mostrant a totes.
+  - **Revisió de rendiment**: les targetes del tauler, de les escapades, de les execucions i de **Guardats** carreguen les línies, les fotos, les vigilàncies i l'historial de preus de totes les propostes alhora (abans, una consulta per targeta); la safata de comparticions mostra les 100 més recents; índexs nous a `login_attempts(attempted_at)` i `jobs(type, status)`.
+  - **OTA**: la migració 010 és idempotent; les claus noves de `.env` (`BACKUP_KEEP_DAYS`, `BACKUP_MAX_AGE_HOURS`) tenen valor per defecte; la tasca de còpia nocturna l'encua el worker, de manera que no cal cap cron nou.
 
 ---
 
-## 13. Preguntes obertes (cal resposta abans d'F0-codi)
+## 13. Decisions preses
 
-1. **Captures del disseny.** No són al repositori (`docs/disseny/` no existeix). Les pots afegir (`disseny-tauler-i-escapades.png` i `disseny-pla-i-preferencies.png`)? Les necessito, com a molt tard, a F0 per al tema i a F5 per a les pantalles.
-2. **Client de Claude.** Proposo fer servir l'**SDK oficial d'Anthropic per a PHP** (`anthropic-ai/sdk`, que arrossega `guzzlehttp/guzzle`). Justificació: gestiona reintents, errors tipats, sortides estructurades i canvis de l'API, i ens evita mantenir un client propi. Alternativa: client HTTP propi amb cURL (zero dependències, però més manteniment). Quina prefereixes?
-3. **Artefactes de desplegament.** Proposo **versionar el CSS compilat** (`public/assets/css/app.css`) perquè el servidor no necessiti el binari de Tailwind, i fer **`composer install --no-dev` al servidor** durant l'OTA (cal Composer a CloudPanel; normalment hi és). Alternativa: versionar també `vendor/`. D'acord?
-4. **Mode fosc.** No tinc els valors de les variables fosques de soportic.es. Me'ls pots passar, o els derivo jo amb contrast AA verificat?
-5. **Repartiment de la quota de SerpApi.** Proposta: de 250 cerques/mes, 50 de reserva per a alertes de preu i 40/mes per família per defecte (configurable). T'encaixa? Quantes famílies preveus inicialment?
-6. **Claus d'API.** El requisit diu que es gestionen des del panell de superadmin, però també que «tots els secrets van a `.env`». Proposo: `.env` com a font per defecte i, opcionalment, sobreescriptura des del panell desada a `settings` **xifrada** amb `APP_KEY` (libsodium). O prefereixes que el panell només mostri l'estat (configurada sí/no, consum) i les claus quedin només a `.env`?
-7. **Fixar foto.** La foto és compartida entre famílies (`destination_photos`). Fixar-la ho ha de fer el superadmin (global) o qualsevol family_admin (global també), o vols que cada família pugui fixar la seva (taula per família)?
-8. **Festius.** Per a «marcar tots els caps de setmana lliures» i detectar ponts, cal un calendari de festius (Catalunya + locals?). Proposo una taula editable `holidays` amb els festius de Catalunya carregats per any i festius locals opcionals per família. D'acord?
-9. **Permisos del calendari i de les preferències.** Un `member` pot editar el calendari de disponibilitat i generar propostes, o només el `family_admin`? (He suposat: el calendari l'edita qualsevol adult; les preferències, només el family_admin.)
-10. **Repositori i OTA.** L'OTA farà `git fetch` des de GitHub (`soportic-orb/viatges`). Si el repositori és privat, caldrà una *deploy key* de només lectura al servidor. Confirmes que l'OTA treballarà amb tags (`vX.Y.Z`) de la branca principal?
-11. **Correus en català únicament?** I adreça remitent (p. ex. `viatges@soportic.es`)?
+Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):
+
+1. **Captures del disseny**: pendents d'afegir a `docs/disseny/`. Fins llavors, el tema es basa en els valors del §9 de requisits. A F5 (20-12-2026) l'usuari decideix continuar sense captures: la interfície principal segueix l'estil de soportic.es ja definit (guia d'estil) i les descripcions del prompt, i s'ajustarà quan arribin les captures.
+2. **Client de Claude**: SDK oficial d'Anthropic per a PHP (`anthropic-ai/sdk` + `guzzlehttp/guzzle`). S'afegirà a F3, no abans.
+3. **Desplegament**: el CSS compilat, les fonts, Alpine i el sprite d'icones es **versionen**; `vendor/` no. L'OTA executa `composer install --no-dev` al servidor quan canvia `composer.lock`.
+4. **Mode fosc**: variables derivades per nosaltres amb contrast AA verificat (`resources/css/app.css`).
+5. **Quota de SerpApi**: 50 cerques/mes de reserva per a alertes; límit per defecte de 40/mes per família; tot configurable.
+6. **Claus d'API**: `.env` per defecte; sobreescriptura opcional des del panell, desada a `settings` xifrada amb `APP_KEY` (libsodium).
+7. **Fixar foto**: la fixa el family_admin **per a la seva família** (taula `family_photo_pins`); el superadmin pot fixar la foto global per defecte.
+8. **Festius**: taula editable `holidays` amb els festius de Catalunya per any i festius locals opcionals per família.
+9. **Permisos**: el calendari i la generació de propostes, qualsevol adult membre; les preferències i els membres, només el family_admin.
+10. **OTA**: per **tags `vX.Y.Z`** de la branca principal, amb *deploy key* de només lectura si el repositori és privat.
+11. **Correus**: en l'idioma de l'usuari destinatari (català o castellà, decisió 16); remitent configurable a `.env` (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`).
+
+12. **Overpass** (validada el 20-12-2026, opció a): Viatges es considera ús no comercial (sense ingressos) i fa servir la instància principal (`https://overpass-api.de/api/interpreter`) amb un ritme molt baix i memòria cau de 30 dies. Si la política o l'ús canvien, n'hi ha prou de canviar `OVERPASS_URL`.
+
+14. **Destinatari d'una compartició** (validada el 20-12-2026): desplegable amb les famílies actives (nom visible en compartir, `share_display_name`, o el nom si no n'hi ha), més l'opció «Totes les famílies».
+15. **Dates d'un clon** (validada el 20-12-2026): la família que clona tria una finestra pròpia del calendari (primer les de durada semblant) i es recalculen transport, allotjament i activitats amb les seves dades.
+16. **Idiomes** (decidida per l'usuari el 20-12-2026, durant F7): la plataforma és bilingüe **català / castellà**. Cada usuari tria l'idioma amb un selector a la capçalera (també abans d'iniciar sessió) i es desa al seu perfil; tota la interfície, els avisos, els missatges de validació, les pàgines d'error i els correus es mostren en l'idioma de l'usuari. Claude redacta els seus textos (per què encaixa, resums dels dies, consells) **en tots dos idiomes** dins la mateixa sortida JSON, i cada usuari veu la versió del seu idioma (gairebé el doble de tokens de sortida en la redacció, acceptat). Es fa com a fase pròpia (**F7 bis**) **després de validar la F7**; mentrestant la F7 es lliura en català. Els comentaris del codi, els commits i la documentació continuen en català.
+
+17. **Còpies de seguretat** (validada el 20-12-2026): diàries, només la BD, conservades 14 dies.
+18. **Esborrat RGPD** (validada el 20-12-2026): immediat, sense període de gràcia; els comptes que es queden sense cap família s'esborren també.
+
+19. **Comentaris en comparticions amb totes les famílies** (validada el 20-12-2026): converses privades entre la propietària i cada família, no un fil comú.
+
+Preguntes obertes:
+
+13. **Unsplash**: nom de l'aplicació registrada per al `utm_source` (`UNSPLASH_APP_NAME`, per defecte `viatges_soportic`).
+
+## 14. Requisit transversal: actualitzable per OTA des del primer dia
+
+Totes les fases han de mantenir el sistema actualitzable amb l'OTA. Per això:
+
+- **Res de passos manuals en una actualització.** Tot canvi d'esquema va en una migració; tot canvi de dades de referència (festius, peatges, quotes per defecte) també. Els assets compilats es versionen.
+- **Migracions només cap endavant** i idempotents en la mesura del possible (`CREATE TABLE IF NOT EXISTS`, comprovacions abans d'`ALTER`). El rollback es fa restaurant la còpia de la BD, que **esborra totes les taules** abans d'importar (així s'eliminen també les taules creades per una migració fallida).
+- **`.env`**: les claus noves sempre tenen valor per defecte al codi. `bin/health.php` avisa de les claus de `.env.example` que falten al `.env`, però no fa fallar l'actualització si tenen valor per defecte.
+- **`storage/` i `.env` mai els toca git** (ignorats), de manera que un `checkout` no els altera.
+- **L'OTA s'actualitza a si mateixa amb seguretat**: després del `checkout`, les migracions i el *health check* s'executen en **processos nous** (`php bin/migrate.php`, `php bin/health.php`) amb el codi nou; el procés OTA només coordina.
+- **Bloqueig** (`storage/ota.lock`) per evitar dues actualitzacions alhora; el worker no agafa feines mentre hi ha manteniment.
+- **OPcache**: en acabar, l'OTA deixa `storage/opcache-reset.flag`; la primera petició web en fa `opcache_reset()`.
+- El fitxer `VERSION` i el tag han de coincidir; el *health check* ho comprova.
+- **Calendari**: l'OTA per línia d'ordres (`bin/ota.php`) es lliura ja a **F0** (amb tests de l'actualització correcta i del rollback); el botó al panell de superadmin arriba a **F1**; a F8 només s'hi afegeix la revisió final.
+
+Flux d'una actualització (`php bin/ota.php --ref=vX.Y.Z`):
+
+1. comprova el bloqueig, que l'arbre de treball sigui net i que el tag existeixi (`git fetch --tags`);
+2. activa el mode manteniment;
+3. fa la còpia de la BD (`mysqldump`, credencials en un fitxer temporal `0600`, mai a la línia d'ordres);
+4. desa la referència actual i fa `git checkout` del tag;
+5. `composer install --no-dev` si ha canviat `composer.lock`;
+6. executa les migracions (procés nou);
+7. *health check* (procés nou);
+8. si qualsevol pas de 4–7 falla: `checkout` de la referència anterior, `composer install` si cal i restauració de la BD;
+9. desactiva el mode manteniment i registra el resultat a `updates_log` i a `storage/logs/ota-*.log`.

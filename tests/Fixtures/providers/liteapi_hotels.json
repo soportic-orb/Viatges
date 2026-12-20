@@ -1,0 +1,32 @@
+{
+ "data": [
+  {
+   "id": "lp1897",
+   "name": "Hotel Mundial",
+   "hotelDescription": "...",
+   "country": "pt",
+   "city": "Lisbon",
+   "latitude": 38.7155,
+   "longitude": -9.1365,
+   "address": "Praça Martim Moniz 2",
+   "stars": 4,
+   "main_photo": "https://static.cupid.travel/hotels/1897.jpg",
+   "rating": 8.6
+  },
+  {
+   "id": "lp2201",
+   "name": "Lisboa Family Suites",
+   "latitude": 38.7101,
+   "longitude": -9.142,
+   "stars": 3,
+   "main_photo": "https://static.cupid.travel/hotels/2201.jpg"
+  },
+  {
+   "name": "Sense id"
+  }
+ ],
+ "hotelIds": [
+  "lp1897",
+  "lp2201"
+ ]
+}

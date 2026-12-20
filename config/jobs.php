@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Tipus de feina => classe que la processa.
+ */
+return [
+    'ota.update' => App\Jobs\OtaUpdateJob::class,
+    'fuel.refresh' => App\Jobs\RefreshFuelPricesJob::class,
+    'cache.cleanup' => App\Jobs\CleanupCacheJob::class,
+    'engine.phase' => App\Jobs\EngineJob::class,
+    'engine.compose' => App\Jobs\ComposePlanJob::class,
+    'prices.watch' => App\Jobs\PriceWatchJob::class,
+    'getaways.weekly' => App\Jobs\WeeklyGetawaysJob::class,
+    'mail.send' => App\Jobs\SendMailJob::class,
+    'backup.db' => App\Jobs\BackupJob::class,
+    'auth.password_reset' => App\Jobs\PasswordResetJob::class,
+];

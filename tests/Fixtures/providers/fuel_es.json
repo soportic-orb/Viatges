@@ -1,0 +1,41 @@
+{
+ "Fecha": "20/12/2026 16:30:12",
+ "ListaEESSPrecio": [
+  {
+   "C.P.": "08001",
+   "Dirección": "AVENIDA PARAL·LEL, 1",
+   "IDEESS": "4375",
+   "Latitud": "41,375806",
+   "Longitud (WGS84)": "2,177278",
+   "Municipio": "Barcelona",
+   "Provincia": "BARCELONA",
+   "Rótulo": "REPSOL",
+   "Precio Gasolina 95 E5": "1,559",
+   "Precio Gasolina 98 E5": "1,709",
+   "Precio Gasoleo A": "1,489",
+   "Precio Gases licuados del petróleo": ""
+  },
+  {
+   "C.P.": "17001",
+   "Municipio": "Girona",
+   "Provincia": "GIRONA",
+   "Rótulo": "BP",
+   "Precio Gasolina 95 E5": "1,539",
+   "Precio Gasolina 98 E5": "1,689",
+   "Precio Gasoleo A": "1,469",
+   "Precio Gases licuados del petróleo": "0,949"
+  },
+  {
+   "C.P.": "25001",
+   "Municipio": "Lleida",
+   "Provincia": "LLEIDA",
+   "Rótulo": "PLENOIL",
+   "Precio Gasolina 95 E5": "1,449",
+   "Precio Gasolina 98 E5": "",
+   "Precio Gasoleo A": "1,399",
+   "Precio Gases licuados del petróleo": ""
+  }
+ ],
+ "Nota": "Archivo de todos los productos en todas las estaciones de servicio.",
+ "ResultadoConsulta": "OK"
+}

@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers\Places;
+
+use App\Core\Config;
+use App\Providers\Http\HttpClient;
+use App\Providers\ProviderException;
+
+/**
+ * Overpass API (dades d'OpenStreetMap, ODbL). Una sola consulta per destinació i memòria cau de 30 dies.
+ * La instància es configura amb OVERPASS_URL (vegeu PLAN.md §13 sobre la política d'ús de la principal).
+ * Documentació: https://wiki.openstreetmap.org/wiki/Overpass_API i https://dev.overpass-api.de/overpass-doc/
+ * (consultades el 20-12-2026).
+ */
+final class OverpassPlacesProvider implements PlacesProvider
+{
+    public const ATTRIBUTION = '© OpenStreetMap contributors (ODbL)';
+
+    public function __construct(private readonly HttpClient $http = new HttpClient())
+    {
+    }
+
+    public function source(): string
+    {
+        return 'overpass';
+    }
+
+    public function quotaProvider(): string
+    {
+        return 'overpass';
+    }
+
+    public function around(PlacesQuery $query): array
+    {
+        $data = $this->http->postForm((string) Config::get('providers.overpass.url'), ['data' => self::buildQuery($query)], [], 35.0);
+        return self::normalize($data, $query->limit);
+    }
+
+    public static function buildQuery(PlacesQuery $query): string
+    {
+        $byKey = [];
+        foreach ($query->categories() as $category) {
+            [$key, $value] = PlacesQuery::CATEGORIES[$category];
+            $byKey[$key][] = $value;
+        }
+        $around = sprintf('around:%d,%.5F,%.5F', $query->radiusM, $query->lat, $query->lon);
+        $parts = '';
+        foreach ($byKey as $key => $values) {
+            $parts .= sprintf('nwr(%s)["%s"~"^(%s)$"]["name"];', $around, $key, implode('|', $values));
+        }
+        return sprintf('[out:json][timeout:25];(%s);out center tags %d;', $parts, $query->limit * 2);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    public static function normalize(array $data, int $limit = 60): array
+    {
+        if (!isset($data['elements']) || !is_array($data['elements'])) {
+            throw new ProviderException('Overpass: resposta sense elements');
+        }
+        $places = [];
+        $seen = [];
+        foreach ($data['elements'] as $el) {
+            $tags = (array) ($el['tags'] ?? []);
+            $name = trim((string) ($tags['name:ca'] ?? $tags['name'] ?? ''));
+            $lat = $el['lat'] ?? $el['center']['lat'] ?? null;
+            $lon = $el['lon'] ?? $el['center']['lon'] ?? null;
+            $category = self::category($tags);
+            if ($name === '' || $lat === null || $lon === null || $category === null) {
+                continue;
+            }
+            $dedupe = mb_strtolower($name) . '|' . $category;
+            if (isset($seen[$dedupe])) {
+                continue;
+            }
+            $seen[$dedupe] = true;
+            $places[] = [
+                'osm_id' => ($el['type'] ?? 'node') . '/' . ($el['id'] ?? 0),
+                'name' => $name,
+                'category' => $category,
+                'lat' => round((float) $lat, 6),
+                'lon' => round((float) $lon, 6),
+                'website' => isset($tags['website']) && preg_match('#^https?://[^\s<>"]+$#i', (string) $tags['website']) ? (string) $tags['website'] : null,
+                'opening_hours' => isset($tags['opening_hours']) ? (string) $tags['opening_hours'] : null,
+                'wikipedia' => isset($tags['wikipedia']) ? (string) $tags['wikipedia'] : null,
+                'fee' => isset($tags['fee']) ? $tags['fee'] === 'yes' : null,
+            ];
+            if (count($places) >= $limit) {
+                break;
+            }
+        }
+        return ['places' => $places, 'attribution' => self::ATTRIBUTION];
+    }
+
+    /** @param array<string, mixed> $tags */
+    private static function category(array $tags): ?string
+    {
+        foreach (PlacesQuery::CATEGORIES as $category => [$key, $value]) {
+            if (($tags[$key] ?? null) === $value) {
+                return $category;
+            }
+        }
+        return null;
+    }
+}

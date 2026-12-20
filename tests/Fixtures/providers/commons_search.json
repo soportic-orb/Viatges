@@ -1,0 +1,85 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 55512345,
+    "ns": 6,
+    "title": "File:Girona - Cases de l'Onyar.jpg",
+    "index": 1,
+    "imagerepository": "local",
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": 4000,
+      "height": 2667,
+      "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Girona.jpg/1280px-Girona.jpg",
+      "thumbwidth": 1280,
+      "thumbheight": 853,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Girona.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Girona_-_Cases_de_l%27Onyar.jpg",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Girona - Cases de l'Onyar",
+        "source": "commons-desc-page"
+       },
+       "ImageDescription": {
+        "value": "<p>Les cases de l'Onyar al <b>capvespre</b>.</p>"
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Exemple\" title=\"User:Exemple\">Exemple</a>"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 4.0"
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/4.0"
+       },
+       "Categories": {
+        "value": "Girona|Onyar|Houses in Catalonia"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 3,
+    "ns": 6,
+    "title": "File:Plànol.svg",
+    "index": 2,
+    "imageinfo": [
+     {
+      "width": 800,
+      "height": 600,
+      "mime": "image/svg+xml",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC0"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 4,
+    "ns": 6,
+    "title": "File:NC.jpg",
+    "index": 3,
+    "imageinfo": [
+     {
+      "width": 3000,
+      "height": 2000,
+      "mime": "image/jpeg",
+      "url": "https://upload.wikimedia.org/nc.jpg",
+      "extmetadata": {
+       "LicenseShortName": {
+        "value": "CC BY-NC 2.0"
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}
