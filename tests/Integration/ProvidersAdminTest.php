@@ -101,7 +101,7 @@ final class ProvidersAdminTest extends HttpTestCase
         $usage = Db::first("SELECT family_id, purpose FROM api_usage WHERE provider = 'ors_geocode'");
         self::assertSame([$f, 'config'], [(int) $usage['family_id'], $usage['purpose']]);
         $cache = (string) Db::first('SELECT query FROM cache_places')['query'];
-        self::assertSame('{"text": "girona"}', $cache, 'A la memòria cau només hi va el text de la població');
+        self::assertSame('{"text": "girona", "country": "ES"}', $cache, 'A la memòria cau només hi va el text de la població i el país');
 
         $this->post('/familia/preferencies', ['origin_place' => 'Poble Inventat'] + $form);
         self::assertNull(Db::first('SELECT origin_lat FROM preferences')['origin_lat']);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Engine;
 
 use App\Core\Config;
+use App\Core\Logger;
 use App\Core\Db;
 use App\Core\FamilyContext;
 use App\Providers\Flights\FlightQuery;
@@ -266,7 +267,7 @@ final class Engine
         if (($prefs['origin_lat'] ?? null) === null || ($prefs['origin_lon'] ?? null) === null) {
             $found = (new OriginLocator($this->travel))->locate($place, new CallContext($familyId, CallContext::PURPOSE_PROPOSAL));
             if ($found['lat'] !== null && empty($prefs['is_default'])) {
-                $repo->save(['origin_lat' => $found['lat'], 'origin_lon' => $found['lon']]);
+                $repo->save(['origin_lat' => $found['lat'], 'origin_lon' => $found['lon'], 'origin_label' => $found['label']]);
             }
         }
         return $place;
@@ -315,9 +316,13 @@ final class Engine
         usort($kept, static fn (array $a, array $b): int => $b['prescore'] <=> $a['prescore']);
         $state['candidates'] = array_slice($kept, 0, max(1, (int) Config::get('engine.priced_candidates', 5)));
         if ($kept === []) {
+            // Només xifres al registre (cap dada de la família): permeten veure si falla la distància o el transport.
+            Logger::log('warning', 'Pre-filtre sense cap destinació', ['candidates' => count($state['candidates']),
+                'modes' => $ai['transport_modes'], 'max_minutes' => $max, 'kind' => $ai['kind']], 'engine');
             return [$state, 'failed', isset($state['clone'])
                 ? 'Aquesta destinació no encaixa amb el vostre temps màxim de trajecte ni amb els transports que teniu permesos per a aquestes dates.'
-                : 'Cap destinació no encaixa amb el temps màxim de trajecte i els transports permesos.'];
+                : 'Cap destinació no encaixa amb el temps màxim de trajecte i els transports permesos.' . "\n"
+                    . 'Comproveu a les preferències on s\'ha localitzat la població de sortida i el temps màxim de trajecte.'];
         }
         return [$state, 'price', null];
     }

@@ -14,7 +14,7 @@ final class PreferencesRepository extends FamilyScopedRepository
 
     protected string $table = 'preferences';
     protected array $columns = [
-        'origin_airports', 'origin_station', 'origin_place', 'origin_lat', 'origin_lon',
+        'origin_airports', 'origin_station', 'origin_place', 'origin_label', 'origin_lat', 'origin_lon',
         'budget_per_night_cents', 'getaway_max_cents', 'trip_max_travel_minutes', 'getaway_max_travel_minutes',
         'trip_types', 'lodging_types', 'transport_modes', 'child_effort_level', 'child_effort_max_minutes',
         'child_interests', 'getaway_scope', 'getaway_weekly_email', 'score_weights',

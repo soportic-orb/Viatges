@@ -17,17 +17,22 @@ final class OriginLocator
     {
     }
 
+    /** Les famílies surten d'Espanya (les rutes, els carburants i els peatges es calculen des d'aquí). */
+    public const COUNTRY = 'ES';
+
     /**
-     * @return array{lat: ?float, lon: ?float, estimate: bool} `estimate` indica que el proveïdor
-     *         no ha respost (quota o error) i que val la pena tornar-ho a provar més endavant.
+     * @return array{lat: ?float, lon: ?float, label: ?string, estimate: bool} `estimate` indica que el
+     *         proveïdor no ha respost (quota o error) i que val la pena tornar-ho a provar més endavant.
      */
     public function locate(string $place, CallContext $ctx): array
     {
-        $result = $this->travel->geocode($place, $ctx);
+        $result = $this->travel->geocode($place, $ctx, self::COUNTRY);
         $first = $result->data['results'][0] ?? null;
         if (!is_array($first) || !isset($first['lat'], $first['lon'])) {
-            return ['lat' => null, 'lon' => null, 'estimate' => $result->isEstimate];
+            return ['lat' => null, 'lon' => null, 'label' => null, 'estimate' => $result->isEstimate];
         }
-        return ['lat' => (float) $first['lat'], 'lon' => (float) $first['lon'], 'estimate' => false];
+        $label = trim((string) ($first['label'] ?? ''));
+        return ['lat' => (float) $first['lat'], 'lon' => (float) $first['lon'],
+            'label' => $label !== '' ? mb_substr($label, 0, 190) : null, 'estimate' => false];
     }
 }

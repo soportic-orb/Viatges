@@ -94,11 +94,15 @@ final class OrsRouteProvider implements RouteProvider
         ];
     }
 
-    public function geocode(string $text): array
+    public function geocode(string $text, ?string $country = null): array
     {
         $url = rtrim((string) Config::get('providers.ors.geocode_url'), '/') . '/search';
-        $data = $this->http->getJson($url, ['text' => $text, 'size' => 3, 'layers' => 'locality,localadmin,county,venue,address'],
-            ['Authorization' => $this->key()], 10.0);
+        $params = ['text' => $text, 'size' => 3, 'layers' => 'locality,localadmin,county,venue,address'];
+        if ($country !== null) {
+            // Sense límit de país, «La Granada» pot acabar a Granada o a l'altra punta del món.
+            $params['boundary.country'] = strtoupper($country);
+        }
+        $data = $this->http->getJson($url, $params, ['Authorization' => $this->key()], 10.0);
         return self::normalizeGeocode($data);
     }
 

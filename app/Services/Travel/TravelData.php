@@ -63,12 +63,13 @@ final class TravelData
     }
 
     /** Geocodificació (només poblacions o adreces de sortida; mai dades de persones). */
-    public function geocode(string $text, CallContext $ctx): ProviderResult
+    public function geocode(string $text, CallContext $ctx, ?string $country = null): ProviderResult
     {
         $p = Providers::routes();
         $text = trim(preg_replace('/\s+/', ' ', $text) ?? '');
-        return $this->gateway->fetch('places', $p->geocodeSource(), $p->geocodeQuotaProvider(), ['text' => mb_strtolower($text)],
-            self::ttl('geocode'), fn (): array => ['results' => $p->geocode($text)], $ctx,
+        $query = ['text' => mb_strtolower($text)] + ($country !== null ? ['country' => strtoupper($country)] : []);
+        return $this->gateway->fetch('places', $p->geocodeSource(), $p->geocodeQuotaProvider(), $query,
+            self::ttl('geocode'), fn (): array => ['results' => $p->geocode($text, $country)], $ctx,
             cacheable: static fn (array $data): bool => ($data['results'] ?? []) !== []);
     }
 

@@ -70,14 +70,14 @@ final class PreferencesController extends Controller
         $c = $v->validated();
         $existing = $this->preferences->current();
         $place = $c['origin_place'];
-        [$lat, $lon] = [$existing['origin_lat'] ?? null, $existing['origin_lon'] ?? null];
+        [$lat, $lon, $label] = [$existing['origin_lat'] ?? null, $existing['origin_lon'] ?? null, $existing['origin_label'] ?? null];
         $notice = null;
         if ($place === null) {
-            [$lat, $lon] = [null, null];
+            [$lat, $lon, $label] = [null, null, null];
         } elseif ($place !== ($existing['origin_place'] ?? null) || $lat === null) {
             // Geocodificació un sol cop (memòria cau compartida): només el text de la població, cap altra dada.
             $found = (new OriginLocator())->locate((string) $place, new CallContext(FamilyContext::require()->familyId, 'config'));
-            [$lat, $lon] = [$found['lat'], $found['lon']];
+            [$lat, $lon, $label] = [$found['lat'], $found['lon'], $found['label']];
             if ($lat === null) {
                 $notice = $found['estimate']
                     ? ' ' . t('Ara no s\'ha pogut localitzar la població; es tornarà a provar en desar de nou.')
@@ -88,6 +88,7 @@ final class PreferencesController extends Controller
             'origin_airports' => $airports,
             'origin_station' => $c['origin_station'],
             'origin_place' => $place,
+            'origin_label' => $label,
             'origin_lat' => $lat,
             'origin_lon' => $lon,
             'budget_per_night_cents' => (int) $c['budget_per_night'] * 100,

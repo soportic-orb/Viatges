@@ -320,4 +320,5 @@ return [
     'Encara no s\'ha pogut localitzar la població de sortida. Reviseu-ne el nom i deseu les preferències; mentrestant, els trajectes es calculen des de Barcelona.' => 'Todavía no se ha podido localizar la población de salida. Revisad el nombre y guardad las preferencias; mientras tanto, los trayectos se calculan desde Barcelona.',
     'Ja estem buscant propostes per a aquestes dates.' => 'Ya estamos buscando propuestas para estas fechas.',
     'Ja estem buscant propostes per als més propers; la resta es prepararan els propers dies.' => 'Ya estamos buscando propuestas para los más próximos; el resto se prepararán en los próximos días.',
+    'Els trajectes es calculen des de: :place. Si no és el lloc correcte, afegiu-hi la comarca o la província (p. ex. «La Granada, Barcelona») i deseu.' => 'Los trayectos se calculan desde: :place. Si no es el lugar correcto, añadid la comarca o la provincia (p. ej. «La Granada, Barcelona») y guardad.',
 ];

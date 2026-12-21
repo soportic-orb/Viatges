@@ -168,6 +168,12 @@ final class ProviderContractTest extends TestCase
         $this->assertSame('/pelias/v1/search', $this->request()->getUri()->getPath());
         $this->assertSame('Girona', $this->query()['text']);
         $this->assertSame(['label' => 'Girona, GI, Spain', 'lat' => 41.979401, 'lon' => 2.821426, 'country' => 'ES'], $data[0]);
+        // parse_str() canvia el punt del nom del paràmetre per un guió baix.
+        $this->assertArrayNotHasKey('boundary_country', $this->query());
+
+        // La població de sortida es busca només dins del país.
+        (new OrsRouteProvider($this->http('ors_geocode.json')))->geocode('La Granada', 'es');
+        $this->assertSame('ES', $this->query()['boundary_country']);
     }
 
     public function testFuelSpainMedian(): void

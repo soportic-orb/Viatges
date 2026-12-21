@@ -232,9 +232,14 @@ final class EngineTest extends HttpTestCase
         $run = Db::first('SELECT * FROM proposal_runs WHERE id = ?', [$runId]);
         $this->assertSame('done', $run['status']);
         $this->assertStringNotContainsString('Barcelona', (string) $run['notice']);
-        $prefs = Db::first('SELECT origin_lat, origin_lon FROM preferences');
+        $prefs = Db::first('SELECT origin_lat, origin_lon, origin_label FROM preferences');
         $this->assertNotNull($prefs['origin_lat'], 'les coordenades es desen per a les properes execucions');
-        $this->assertStringNotContainsString('Encara no s', $this->get('/familia/preferencies')->body);
+        $this->assertNotEmpty($prefs['origin_label']);
+        $page = $this->get('/familia/preferencies')->body;
+        $this->assertStringNotContainsString('Encara no s', $page);
+        $this->assertStringContainsString('Els trajectes es calculen des de: ' . e((string) $prefs['origin_label']), $page);
+        // La consulta al geocodificador porta el país (i, per tant, una clau de memòria cau pròpia).
+        $this->assertSame(1, (int) Db::first("SELECT COUNT(*) AS n FROM cache_places WHERE JSON_UNQUOTE(JSON_EXTRACT(query, '$.country')) = 'ES'")['n']);
     }
 
     public function testPoblacioQueNoEsTrobaDonaUnAvisPropi(): void
