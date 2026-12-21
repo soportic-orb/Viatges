@@ -60,13 +60,16 @@ final class MockRouteProvider implements RouteProvider
         ];
     }
 
-    public function geocode(string $text): array
+    public function geocode(string $text, ?string $country = null): array
     {
         self::$calls++;
         $needle = mb_strtolower(trim($text));
-        foreach (self::PLACES as $name => [$lat, $lon, $country]) {
+        foreach (self::PLACES as $name => [$lat, $lon, $placeCountry]) {
+            if ($country !== null && strtoupper($country) !== $placeCountry) {
+                continue;
+            }
             if ($needle !== '' && (str_contains($needle, $name) || str_contains($name, $needle))) {
-                return [['label' => mb_convert_case($name, MB_CASE_TITLE), 'lat' => $lat, 'lon' => $lon, 'country' => $country]];
+                return [['label' => mb_convert_case($name, MB_CASE_TITLE), 'lat' => $lat, 'lon' => $lon, 'country' => $placeCountry]];
             }
         }
         return [];

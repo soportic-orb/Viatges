@@ -16,8 +16,11 @@ interface RouteProvider extends Provider
     /** @return array<string, mixed> @throws \App\Providers\ProviderException */
     public function route(RouteQuery $query): array;
 
-    /** @return list<array<string, mixed>> @throws \App\Providers\ProviderException */
-    public function geocode(string $text): array;
+    /**
+     * @param string|null $country Codi ISO-2 per limitar la cerca a un país (p. ex. la població de sortida).
+     * @return list<array<string, mixed>> @throws \App\Providers\ProviderException
+     */
+    public function geocode(string $text, ?string $country = null): array;
 
     public function geocodeSource(): string;
 

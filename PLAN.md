@@ -521,6 +521,13 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - **Overpass:** overpass-api.de respon 406 a gran part del trànsit d'aplicacions des de l'abril del 2026 i la seva política (FOSSGIS) en desaconsella l'ús en aplicacions que només llegeixen dades. Per defecte es fa servir https://overpass.private.coffee/api/interpreter (Private.coffee, sense límits, ús en aplicacions i comercial permès amb User-Agent identificatiu i consultes moderades; condicions consultades el 21-12-2026 a https://overpass.private.coffee/ i https://wiki.openstreetmap.org/wiki/Overpass_API). `OVERPASS_FALLBACK_URLS`: si el servidor principal respon 406, 429 o 5xx, o no respon, es prova el següent.
 - **ORS:** les rutes responien 404 quan un punt quedava a més de 350 m d'una carretera (codi 2010). Ara s'envia `radiuses: -1` (el màxim que permet el servei). Els errors dels proveïdors porten el codi numèric de l'error (només el número, perquè el missatge pot repetir coordenades).
 
+### Després de F8 — Població de sortida localitzada a Espanya (0.7.2)
+- Reportat per l'usuari el 21-12-2026: una escapada des de «La Granada» amb 3 h de trajecte màxim fallava amb «Cap destinació no encaixa amb el temps màxim de trajecte».
+- Causa probable: la població es geocodificava sense límit de país i un nom com «La Granada» podia acabar a Granada o fora d'Espanya; aleshores cap destinació quedava dins del temps màxim.
+- `OriginLocator` busca només a Espanya (`boundary.country=ES` a Pelias/ORS; el país forma part de la clau de memòria cau) i desa el nom del lloc trobat (`preferences.origin_label`, migració `013_origin_label.sql`). La migració esborra les coordenades antigues perquè es tornin a localitzar soles.
+- Les preferències mostren «Els trajectes es calculen des de: …» per poder comprovar-ho; si no és correcte, n'hi ha prou d'afegir la comarca o la província.
+- Quan el pre-filtre descarta totes les destinacions, el missatge recomana revisar la població i el temps màxim, i el registre `engine` anota només xifres (candidats, transports, minuts màxims) per diagnosticar-ho.
+
 ## 13. Decisions preses
 
 Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):

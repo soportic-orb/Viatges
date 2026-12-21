@@ -267,4 +267,5 @@ return [
     ':n propostes' => ':n propuestas',
     'No teniu cap període marcat en aquests mesos. :link per rebre propostes.' => 'No tenéis ningún periodo marcado en estos meses. :link para recibir propuestas.',
     'Marqueu-ne un al calendari' => 'Marcad uno en el calendario',
+    'Comproveu a les preferències on s\'ha localitzat la població de sortida i el temps màxim de trajecte.' => 'Comprobad en las preferencias dónde se ha localizado la población de salida y el tiempo máximo de trayecto.',
 ];
