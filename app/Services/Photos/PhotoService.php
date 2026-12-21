@@ -184,7 +184,7 @@ final class PhotoService
         $width = (int) Config::get('providers.photos.local_width', 1280);
         if (imagesx($image) > $width) {
             $scaled = imagescale($image, $width);
-            imagedestroy($image);
+            unset($image); // imagedestroy() no fa res des de PHP 8.0 i és obsoleta a PHP 8.5.
             if ($scaled === false) {
                 return null;
             }
@@ -193,11 +193,9 @@ final class PhotoService
         $name = hash('sha256', $c->provider . '|' . $c->id) . '.webp';
         $dir = Config::basePath('storage/photos');
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
-            imagedestroy($image);
             return null;
         }
         $ok = imagewebp($image, $dir . '/' . $name, 80);
-        imagedestroy($image);
         return $ok ? $name : null;
     }
 

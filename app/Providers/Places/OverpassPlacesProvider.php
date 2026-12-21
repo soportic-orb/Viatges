@@ -34,8 +34,30 @@ final class OverpassPlacesProvider implements PlacesProvider
 
     public function around(PlacesQuery $query): array
     {
-        $data = $this->http->postForm((string) Config::get('providers.overpass.url'), ['data' => self::buildQuery($query)], [], 35.0);
-        return self::normalize($data, $query->limit);
+        $form = ['data' => self::buildQuery($query)];
+        $last = null;
+        // Si un servidor rebutja la petició (406, 429, 5xx) o no respon, es prova el següent.
+        foreach (self::urls() as $url) {
+            try {
+                return self::normalize($this->http->postForm($url, $form, [], 35.0), $query->limit);
+            } catch (ProviderException $e) {
+                $last = $e;
+                if ($e->status !== null && $e->status < 500 && !in_array($e->status, [406, 429], true)) {
+                    throw $e;
+                }
+            }
+        }
+        throw $last ?? new ProviderException('Overpass: cap servidor configurat');
+    }
+
+    /** @return list<string> Servidor principal i alternatius, sense repetits. */
+    public static function urls(): array
+    {
+        $urls = [(string) Config::get('providers.overpass.url')];
+        foreach (explode(',', (string) Config::get('providers.overpass.fallback_urls', '')) as $url) {
+            $urls[] = trim($url);
+        }
+        return array_values(array_unique(array_filter($urls, static fn (string $u): bool => $u !== '')));
     }
 
     public static function buildQuery(PlacesQuery $query): string
