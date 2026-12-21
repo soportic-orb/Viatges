@@ -10,7 +10,8 @@ use App\Services\Cache\SharedCache;
 
 /**
  * Neteja diària: memòria cau compartida de més de 180 dies, feines acabades de més de 30 dies i teseles
- * del mapa que fa més de 30 dies que no es renoven (ningú no les ha mirat).
+ * del mapa que fa més de 30 dies que no es renoven (ningú no les ha mirat). També programa la cerca de foto de
+ * les destinacions que encara no en tenen (DestinationPhotoJob::scheduleMissing).
  */
 final class CleanupCacheJob implements Job
 {
@@ -18,7 +19,8 @@ final class CleanupCacheJob implements Job
     {
         $cache = (new SharedCache())->purgeOlderThan((int) Config::get('providers.cache_retention_days', 180));
         $jobs = Db::query("DELETE FROM jobs WHERE status IN ('done', 'failed') AND updated_at < UTC_TIMESTAMP() - INTERVAL 30 DAY")->rowCount();
-        return ['cache_rows' => $cache, 'jobs' => $jobs, 'tiles' => self::purgeTiles(30)];
+        return ['cache_rows' => $cache, 'jobs' => $jobs, 'tiles' => self::purgeTiles(30),
+            'photo_retries' => DestinationPhotoJob::scheduleMissing()];
     }
 
     private static function purgeTiles(int $days): int

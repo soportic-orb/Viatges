@@ -105,15 +105,15 @@ final class ProposalPresenter
             return [];
         }
         $byProposal = ($items ?? new ProposalItemRepository())->forProposals(array_map(static fn (array $p): int => (int) $p['id'], $proposals));
-        $photos = (new DestinationPhotoRepository())->findMany(array_values(array_filter(array_map(
-            static fn (array $p): ?int => $p['photo_id'] !== null ? (int) $p['photo_id'] : null, $proposals))));
+        $photos = (new DestinationPhotoRepository())->forRows($proposals);
         return array_map(static fn (array $p): array => self::card($p, $byProposal[(int) $p['id']] ?? [], $photos), $proposals);
     }
 
     /**
      * @param array<string, mixed> $p Fila de proposals
      * @param list<array<string, mixed>> $items Línies (forProposal)
-     * @param array<int, array<string, mixed>>|null $photos Fotos ja carregades (id => foto); null: es consulta
+     * @param array{byId: array<int, array<string, mixed>>, byKey: array<string, array<string, mixed>>}|null $photos
+     *        Fotos ja carregades (DestinationPhotoRepository::forRows); null: es consulta
      * @return array<string, mixed> Dades per a components.proposal-card
      */
     public static function card(array $p, array $items, ?array $photos = null): array
@@ -139,8 +139,7 @@ final class ProposalPresenter
             'kind' => (string) $p['kind'],
             'status' => (string) $p['status'],
             'reason' => (string) localized($p, 'reason'),
-            'photo' => $p['photo_id'] === null ? null
-                : ($photos !== null ? ($photos[(int) $p['photo_id']] ?? null) : (new DestinationPhotoRepository())->find((int) $p['photo_id'])),
+            'photo' => (new DestinationPhotoRepository())->forRow($p, $photos),
         ];
     }
 }
