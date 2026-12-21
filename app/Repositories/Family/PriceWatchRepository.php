@@ -105,4 +105,14 @@ final class PriceWatchRepository extends FamilyScopedRepository
         }
         return $out;
     }
+
+    /** Proposta moguda a unes altres dates: la vigilància continua des del preu nou. */
+    public function rebase(int $proposalId, int $baselineCents): void
+    {
+        Db::query(
+            'UPDATE price_watches SET baseline_cents = ?, last_alert_cents = NULL, last_alert_at = NULL, unavailable_alerted_at = NULL
+             WHERE family_id = ? AND proposal_id = ?',
+            [$baselineCents, $this->familyId(), $proposalId]
+        );
+    }
 }

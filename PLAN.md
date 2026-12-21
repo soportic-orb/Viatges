@@ -573,6 +573,16 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - **Inici:** les guardades es mostren en targetes de resum (foto baixa, nom, dates, total i encaix) amb l'enllaç «Veure-les totes»; els viatges, amb la mateixa targeta compacta que les escapades.
 - **OTA:** sense migració ni claus noves de `.env`.
 
+### Després de 0.9.1 — Sense repeticions, «Genial, ho farem!», moure i valoracions (0.10.0)
+
+- **Sense repeticions entre períodes:** una destinació ja proposada (no descartada i vigent) en un altre període no es torna a proposar. Només es pot repetir si el pla és molt diferent: Claude omple `theme` / `theme_es` (activitat diferencial) i el títol es mostra com a «Tarragona · Tarraco romana». El motor ho comprova al servidor (`Engine::isRepeat`): la proposta general no es repeteix mai, i un tema que ja existeix tampoc. Claude rep `already_proposed` (noms i temes).
+- **«Genial, ho farem!»** (`POST /propostes/{id}/ho-farem`, commutador): guarda la proposta i en marca `planned_at`. Aquesta destinació, igual que les dels viatges fets (valorats), ja no es proposa en cap altre període, **ni amb un altre tema**: la plataforma és per descobrir llocs nous. Claude la rep a `never_again` i el servidor la filtra igualment. Treure-la de les guardades o descartar-la retira la marca.
+- **Moure una proposta** (`POST /propostes/{id}/moure`, decisió de l'usuari: recalcular): una execució del motor amb un sol candidat (com clonar) que torna a consultar trajecte, allotjament i activitats per a les noves dates. En acabar s'actualitza la mateixa proposta (conserva id, estat, vots, comparticions i vigilància, amb el preu nou com a base) i el pla dia a dia es torna a redactar. Les propostes noves de la mateixa destinació al període de destí se substitueixen. Només a períodes futurs de la mateixa família.
+- **Valoracions:** «M'agrada / No m'agrada» (els vots de F7) a qualsevol proposta vigent. La valoració d'1 a 5 estrelles amb nota es pot fer quan la proposta ja ha començat, sense haver-la de guardar abans (decisió de l'usuari), des del detall o des de Guardats.
+- **Aprenentatge de l'assistent:** la descoberta rep `feedback` (`FamilyFeedback`): destinació, tema, estrelles, nota i «m'agrada». La nota és text lliure: el formulari demana que no s'hi posin noms i, abans d'enviar-la, `NoteSanitizer` treu els noms dels viatgers, dels membres i de la família, correus, telèfons i enllaços, i la retalla a 300 caràcters (decisió de l'usuari: enviar-la filtrada). El prompt demana proposar coses semblants a les ben valorades i evitar les semblants a les mal valorades, tenint en compte el perquè de les notes.
+- **Esquema i prompts:** `discover_destinations.json` amb `theme` i `theme_es`; `compose_plan` rep `destination.theme` i en fa el fil del pla.
+- **OTA:** migració `015_proposal_theme.sql` (idempotent): `proposals.theme`, `theme_es`, `planned_at` i `planned_by`. Sense claus noves de `.env`.
+
 ## 13. Decisions preses
 
 Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):

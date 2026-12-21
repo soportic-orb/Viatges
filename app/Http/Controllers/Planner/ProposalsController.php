@@ -70,8 +70,80 @@ final class ProposalsController extends Controller
             $status = $p['status'] === 'saved' ? 'new' : 'saved';
             $message = $status === 'saved' ? $message : (string) $toggleOff;
         }
-        $this->proposals->update($id, ['status' => $status]);
+        // Treure-la de les guardades o descartar-la també retira el «Genial, ho farem!».
+        $this->proposals->update($id, ['status' => $status] + ($status === 'saved' ? [] : ['planned_at' => null, 'planned_by' => null]));
         return $this->redirect(self::back($request, '/propostes/' . $id), $message);
+    }
+
+    /**
+     * POST /propostes/{id}/ho-farem: «Genial, ho farem!» (commutador). La guarda i fa que la destinació no
+     * es torni a proposar en cap altre període.
+     */
+    public function plan(Request $request): Response
+    {
+        $id = $this->intParam($request->param('id'));
+        $p = $this->proposals->find($id);
+        if ($p === null || $p['status'] === 'discarded' || (string) $p['ends_on'] < self::today()) {
+            $this->notFound();
+        }
+        if (!empty($p['planned_at'])) {
+            $this->proposals->update($id, ['planned_at' => null, 'planned_by' => null]);
+            return $this->redirect(self::back($request, '/propostes/' . $id), t('D\'acord, ja no la teniu marcada per fer.'));
+        }
+        $this->proposals->update($id, ['status' => 'saved', 'planned_at' => gmdate('Y-m-d H:i:s'), 'planned_by' => Auth::id()]);
+        return $this->redirect(self::back($request, '/propostes/' . $id),
+            t('Genial! La teniu guardada i ja no us la tornarem a proposar en altres dates.'));
+    }
+
+    /**
+     * POST /propostes/{id}/moure (window_id): mou la proposta a un altre període de disponibilitat i en
+     * recalcula els preus per a les noves dates.
+     */
+    public function move(Request $request): Response
+    {
+        $id = $this->intParam($request->param('id'));
+        $p = $this->proposals->find($id);
+        if ($p === null || $p['status'] === 'discarded' || (string) $p['starts_on'] <= self::today()) {
+            $this->notFound();
+        }
+        $window = $this->windows->find($this->intParam((string) $request->input('window_id', '0')));
+        if ($window === null || !isset(self::moveTargets($p)[(int) $window['id']])) {
+            return $this->redirect('/propostes/' . $id, t('Trieu un altre període de disponibilitat que encara no hagi passat.'));
+        }
+        $runId = (new Engine())->startMove($id, (int) $window['id'], Auth::id());
+        if ($runId === null) {
+            $this->notFound();
+        }
+        return $this->redirect('/propostes/execucions/' . $runId);
+    }
+
+    /**
+     * Períodes on es pot moure la proposta: els futurs de la família, llevat del seu.
+     *
+     * @param array<string, mixed> $p
+     * @return array<int, array<string, mixed>> id => finestra
+     */
+    public static function moveTargets(array $p): array
+    {
+        $current = null;
+        if ($p['proposal_run_id'] !== null) {
+            $run = (new ProposalRunRepository())->find((int) $p['proposal_run_id']);
+            $current = $run !== null ? (int) $run['availability_window_id'] : null;
+        }
+        $today = self::today();
+        $out = [];
+        foreach ((new AvailabilityWindowRepository())->between((new \DateTimeImmutable($today))->modify('+1 day')->format('Y-m-d'), '9999-12-31') as $w) {
+            if ((int) $w['id'] !== $current && (string) $w['starts_on'] > $today
+                && !((string) $w['starts_on'] === (string) $p['starts_on'] && (string) $w['ends_on'] === (string) $p['ends_on'])) {
+                $out[(int) $w['id']] = $w;
+            }
+        }
+        return $out;
+    }
+
+    private static function today(): string
+    {
+        return (new \DateTimeImmutable('today', new \DateTimeZone('Europe/Madrid')))->format('Y-m-d');
     }
 
     /** Camí de tornada enviat pel formulari: només camins locals (res d'URL externs). */
@@ -170,17 +242,24 @@ final class ProposalsController extends Controller
             }
         }
         $follow = null;
-        if ($p['status'] === 'saved' && $p['starts_on'] > (new \DateTimeImmutable('today', new \DateTimeZone('Europe/Madrid')))->format('Y-m-d')) {
-            $userId = (int) \App\Core\Auth::id();
+        $userId = (int) \App\Core\Auth::id();
+        if ($p['status'] === 'saved' && $p['starts_on'] > self::today()) {
             $follow = [
                 'watch' => (new \App\Repositories\Family\PriceWatchRepository())->forUser($id, $userId),
-                'votes' => (new \App\Repositories\Family\VoteRepository())->summary([$id], $userId)[$id],
                 'defaultThreshold' => (int) \App\Core\Config::get('follow.price_watch_default_threshold', 10),
             ];
         }
+        // «M'agrada» per a qualsevol proposta vigent; la valoració (estrelles i nota), quan ja ha començat.
+        $votes = $p['status'] !== 'discarded' ? (new \App\Repositories\Family\VoteRepository())->summary([$id], $userId)[$id] : null;
+        $canRate = $p['status'] !== 'discarded' && (string) $p['starts_on'] <= self::today();
+        $done = $canRate ? (new \App\Repositories\Family\TripDoneRepository())->forProposal($id) : null;
         return $this->view('proposals.show', [
-            'title' => (string) $p['destination_name'],
+            'title' => ProposalPresenter::title($p),
+            'moveTargets' => $p['status'] !== 'discarded' && (string) $p['starts_on'] > self::today() ? array_values(self::moveTargets($p)) : [],
             'follow' => $follow,
+            'votes' => $votes,
+            'canRate' => $canRate,
+            'done' => $done,
             'p' => $p,
             'card' => ProposalPresenter::card($p, $items),
             'items' => $items,

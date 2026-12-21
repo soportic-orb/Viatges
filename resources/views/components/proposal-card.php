@@ -17,7 +17,7 @@ $stripe = !empty($p['campervan']) ? ' card-campervan' : (($p['kind'] ?? 'trip') 
   <div class="flex flex-1 flex-col gap-3 p-5">
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
-        <p class="kicker"><?= e($p['kicker']) ?><?php if (($p['status'] ?? '') === 'saved'): ?> · <?= e(t('Guardada')) ?><?php endif; ?></p>
+        <p class="kicker"><?= e($p['kicker']) ?><?php if (!empty($p['planned'])): ?> · <?= e(t('Ho farem')) ?><?php elseif (($p['status'] ?? '') === 'saved'): ?> · <?= e(t('Guardada')) ?><?php endif; ?></p>
         <h3 class="mt-1 font-display text-xl font-semibold">
           <?php if (!empty($p['url'])): ?><a href="<?= e($p['url']) ?>" class="text-ink"><?= e($p['name']) ?></a><?php else: ?><?= e($p['name']) ?><?php endif; ?>
         </h3>

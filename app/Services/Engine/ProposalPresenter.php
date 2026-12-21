@@ -94,6 +94,16 @@ final class ProposalPresenter
     }
 
     /**
+     * Títol de la proposta: la destinació i, si en té, el tema diferencial («Tarragona · Tarraco romana»).
+     * @param array<string, mixed> $p Fila de proposals
+     */
+    public static function title(array $p): string
+    {
+        $theme = trim((string) (localized($p, 'theme') ?? ''));
+        return (string) $p['destination_name'] . ($theme !== '' ? ' · ' . $theme : '');
+    }
+
+    /**
      * Targetes de diverses propostes: carrega les línies i les fotos de totes amb dues consultes.
      *
      * @param list<array<string, mixed>> $proposals
@@ -124,7 +134,9 @@ final class ProposalPresenter
         return [
             'id' => (int) $p['id'],
             'url' => '/propostes/' . (int) $p['id'],
-            'name' => (string) $p['destination_name'],
+            'name' => self::title($p),
+            'theme' => (string) (localized($p, 'theme') ?? ''),
+            'planned' => !empty($p['planned_at']),
             'kicker' => t($p['kind'] === 'trip' ? 'Viatge · :country' : 'Escapada · :country', ['country' => strtoupper((string) $p['country'])]),
             'dates' => self::dates($p),
             'fit' => (int) $p['score'],

@@ -6,7 +6,8 @@ cadascun amb un identificador (`id`) i la distància al centre (`distance_km`):
 - `sights`: punts d'interès del centre històric (monuments, places, restes, portals…);
 - `restaurants`: on menjar (restaurants, cafeteries i gelateries), amb el tipus de cuina i l'horari si se sap.
 
-Prepara un pla dia a dia **detallat, útil i ben pensat** per a aquesta família. Redacta cada text
+Prepara un pla dia a dia **detallat, útil i ben pensat** per a aquesta família. Si `destination.theme` no
+és buit, és l'activitat diferencial d'aquesta proposta (p. ex. «Tarraco romana»): fes-ne el fil del pla. Redacta cada text
 **en català i en castellà**: els camps acabats en `_es` són la versió castellana del mateix contingut.
 
 - `why` / `why_es`: «Per què us el proposo», 2–4 frases basades en les dades rebudes.

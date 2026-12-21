@@ -75,6 +75,9 @@ final class EngineProfile
         $tripTypes = !empty($window['trip_type']) ? [(string) $window['trip_type']] : (array) $prefs['trip_types'];
         $maxMinutes = (int) ($kind === 'getaway' ? ($prefs['getaway_max_travel_minutes'] ?? 180) : ($prefs['trip_max_travel_minutes'] ?? 480));
         $history = (new ProposalRepository())->history();
+        $committed = (new ProposalRepository())->committedKeys();
+        $committedNames = (new ProposalRepository())->namesFor($committed);
+        $elsewhere = (new ProposalRepository())->activeElsewhere((int) $window['id'], (new DateTimeImmutable('today'))->format('Y-m-d'));
         // Els viatges fets i valorats (F7) també orienten la descoberta.
         $done = (new \App\Repositories\Family\TripDoneRepository())->history();
         $history['saved'] = self::uniqueByKey(array_merge($done['liked'], $history['saved']));
@@ -110,6 +113,15 @@ final class EngineProfile
                 'liked' => array_column($history['saved'], 'name'),
                 'avoid' => array_column($history['discarded'], 'name'),
             ],
+            // Destinacions que ja faran o ja han fet: mai més (ni amb un altre tema).
+            'never_again' => $committedNames,
+            // Destinacions ja proposades en altres períodes: no es repeteixen si no és amb un tema diferent.
+            'already_proposed' => array_values(array_map(
+                static fn (array $d): array => ['name' => $d['name'], 'themes' => array_values(array_filter($d['themes'], static fn (string $t): bool => $t !== ''))],
+                $elsewhere
+            )),
+            // Valoracions (estrelles, nota netejada i «m'agrada») de propostes anteriors.
+            'feedback' => (new FamilyFeedback())->forAi(),
         ];
 
         $trip = [
@@ -120,6 +132,8 @@ final class EngineProfile
             'origin_airports' => array_values((array) $prefs['origin_airports']),
             'vehicles' => $vehicles,
             'discarded_keys' => array_column($history['discarded'], 'key'),
+            'elsewhere' => array_map(static fn (array $d): array => $d['themes'], $elsewhere),
+            'committed_keys' => $committed,
             'saved_keys' => array_column($history['saved'], 'key'),
             'score_weights' => is_array($w = json_decode((string) ($prefs['score_weights'] ?? ''), true)) ? $w : [],
         ];

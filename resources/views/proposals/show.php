@@ -2,6 +2,10 @@
 /** @var \App\Core\View $view */
 /** @var array<string, mixed> $p */
 /** @var array<string, mixed> $card */
+/** @var list<array<string, mixed>> $moveTargets */
+/** @var array{up: int, down: int, mine: int}|null $votes */
+/** @var bool $canRate */
+/** @var array<string, mixed>|null $done */
 /** @var list<array<string, mixed>> $items */
 /** @var array<string, mixed>|null $composition */
 /** @var array{watch: array<string, mixed>|null, votes: array{up: int, down: int, mine: int}, defaultThreshold: int}|null $follow */
@@ -12,7 +16,7 @@
 /** @var string|null $origin */
 use App\Services\Engine\ProposalPresenter;
 
-$view->extends('layouts.app', ['title' => (string) $p['destination_name']]);
+$view->extends('layouts.app', ['title' => $card['name']]);
 $view->start('head');
 echo $view->partial('partials.map-assets');
 $view->end();
@@ -48,7 +52,7 @@ $priceLine = static function (array $it): string {
     <div class="hero-overlay pointer-events-none absolute inset-0"></div>
     <div class="pointer-events-none absolute inset-x-0 bottom-0 p-5 pb-10 sm:p-8 sm:pb-12">
       <p class="kicker"><?= e($card['kicker']) ?><?= $p['status'] === 'saved' ? ' · ' . e(t('Guardada')) : '' ?></p>
-      <h1 id="titol-proposta" class="mt-1 text-4xl text-on-dark sm:text-5xl"><em><?= e($p['destination_name']) ?></em></h1>
+      <h1 id="titol-proposta" class="mt-1 text-4xl text-on-dark sm:text-5xl"><em><?= e($p['destination_name']) ?></em><?php if ($card['theme'] !== ''): ?><span class="mt-2 block font-sans text-xl font-semibold text-on-dark-soft sm:text-2xl"><?= e($card['theme']) ?></span><?php endif; ?></h1>
       <p class="mt-2 text-on-dark-soft"><?= e($card['dates']) ?></p>
     </div>
   </div>
@@ -69,6 +73,15 @@ $priceLine = static function (array $it): string {
             <?= icon($p['status'] === 'saved' ? 'bookmark-filled' : 'bookmark', 'size-4') ?><?= e(t($p['status'] === 'saved' ? 'Guardada' : 'Guarda')) ?>
           </button>
         </form>
+        <?php if ((string) $p['ends_on'] >= date('Y-m-d')): $planned = !empty($p['planned_at']); ?>
+          <form method="post" action="<?= e($self) ?>/ho-farem">
+            <?= csrf_field() ?>
+            <input type="hidden" name="back" value="<?= e($self) ?>">
+            <button type="submit" class="<?= $planned ? 'btn-on-dark' : 'btn-primary' ?>" aria-pressed="<?= $planned ? 'true' : 'false' ?>">
+              <?= icon($planned ? 'circle-check' : 'confetti', 'size-4') ?><?= e(t($planned ? 'Ho farem' : 'Genial, ho farem!')) ?>
+            </button>
+          </form>
+        <?php endif; ?>
         <?php if ($p['status'] !== 'saved'): ?>
           <form method="post" action="<?= e($self) ?>/descarta">
             <?= csrf_field() ?>
@@ -81,25 +94,74 @@ $priceLine = static function (array $it): string {
   </div>
 </section>
 
+<?php if ($votes !== null || $canRate): ?>
+  <section class="panel mt-6" aria-labelledby="opinio">
+    <h2 id="opinio" class="text-base font-semibold"><?= e(t('Què en pensa la família?')) ?></h2>
+    <?php if ($votes !== null): ?>
+      <div class="mt-2 flex flex-wrap gap-2">
+        <?php foreach ([1 => ['heart', t('M\'agrada'), $votes['up']], -1 => ['thumb-down', t('No m\'agrada'), $votes['down']]] as $value => [$ic, $label, $count]): ?>
+          <form method="post" action="<?= e($self) ?>/vota">
+            <?= csrf_field() ?>
+            <input type="hidden" name="value" value="<?= e($value) ?>">
+            <input type="hidden" name="back" value="<?= e($self) ?>">
+            <button type="submit" class="chip" aria-pressed="<?= $votes['mine'] === $value ? 'true' : 'false' ?>"><?= icon($ic, 'size-4') ?><?= e($label) ?> <span class="font-bold"><?= e($count) ?></span><span class="sr-only"> <?= e(tn('vot', 'vots', (int) $count)) ?></span></button>
+          </form>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+    <?php if ($canRate): $rating = $done !== null && $done['rating'] !== null ? (int) $done['rating'] : null; ?>
+      <form method="post" action="<?= e($self) ?>/fet" class="mt-5 grid gap-3 border-t border-line pt-4">
+        <?= csrf_field() ?>
+        <input type="hidden" name="back" value="<?= e($self) ?>">
+        <p class="font-semibold"><?= e(t($done !== null ? 'L\'heu fet: la vostra valoració' : 'L\'heu fet? Valoreu-lo')) ?></p>
+        <fieldset class="fieldset">
+          <legend class="field-label"><?= e(t('Valoració')) ?></legend>
+          <div class="flex flex-wrap gap-2">
+            <?php for ($i = 1; $i <= 5; $i++): ?>
+              <label class="chip cursor-pointer">
+                <input type="radio" name="rating" value="<?= e($i) ?>" class="size-4 accent-[var(--accent-btn)]"<?= $rating === $i ? ' checked' : '' ?>>
+                <?= e(tn(':n estrella', ':n estrelles', $i)) ?>
+              </label>
+            <?php endfor; ?>
+          </div>
+        </fieldset>
+        <div>
+          <label class="field-label" for="nota-valoracio"><?= e(t('Nota de valoració')) ?></label>
+          <textarea class="field-input" id="nota-valoracio" name="note" rows="3" maxlength="500" aria-describedby="nota-valoracio-ajuda"><?= e((string) ($done['note'] ?? '')) ?></textarea>
+          <p id="nota-valoracio-ajuda" class="field-help"><?= e(t('Què us va agradar i què no? L\'assistent ho llegeix per encertar les properes propostes. No hi poseu noms ni dades personals.')) ?></p>
+        </div>
+        <div><button type="submit" class="btn-primary"><?= icon('star', 'size-4') ?><?= e(t($done !== null ? 'Desa la valoració' : 'L\'hem fet: desa la valoració')) ?></button></div>
+      </form>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php if ($moveTargets !== []): ?>
+  <section class="panel mt-6" aria-labelledby="moure">
+    <h2 id="moure" class="text-base font-semibold"><?= e(t('Us aniria millor en unes altres dates?')) ?></h2>
+    <p class="mt-1 text-sm text-ink-soft"><?= e(t('Moveu-la a un altre període de disponibilitat: tornarem a consultar el trajecte, l\'allotjament i les activitats per a les noves dates.')) ?></p>
+    <form method="post" action="<?= e($self) ?>/moure" class="mt-3 flex flex-wrap items-end gap-3">
+      <?= csrf_field() ?>
+      <div>
+        <label class="field-label" for="moure-periode"><?= e(t('Període')) ?></label>
+        <select class="field-select" id="moure-periode" name="window_id">
+          <?php foreach ($moveTargets as $w): ?>
+            <option value="<?= e($w['id']) ?>"><?= e(t($w['kind'] === 'trip' ? 'Viatge' : 'Escapada')) ?> · <?= e(format_date((string) $w['starts_on'])) ?><?php if ($w['starts_on'] !== $w['ends_on']): ?> – <?= e(format_date((string) $w['ends_on'])) ?><?php endif; ?><?= !empty($w['note']) ? ' · ' . e($w['note']) : '' ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <button type="submit" class="btn-ghost"><?= icon('calendar', 'size-4') ?><?= e(t('Mou i recalcula')) ?></button>
+    </form>
+  </section>
+<?php endif; ?>
+
 <?php if ($follow !== null):
   $w = $follow['watch'];
   $watching = $w !== null && (int) $w['is_active'] === 1;
   $currentThreshold = $w !== null ? (int) $w['threshold_pct'] : $follow['defaultThreshold'];
   ?>
   <section class="panel mt-6 flex flex-wrap items-end justify-between gap-4" aria-labelledby="seguiment">
-    <div>
-      <h2 id="seguiment" class="text-base font-semibold"><?= e(t('Què en pensa la família?')) ?></h2>
-      <div class="mt-2 flex flex-wrap gap-2">
-        <?php foreach ([1 => ['thumb-up', t('A favor'), $follow['votes']['up']], -1 => ['thumb-down', t('En contra'), $follow['votes']['down']]] as $value => [$ic, $label, $count]): ?>
-          <form method="post" action="<?= e($self) ?>/vota">
-            <?= csrf_field() ?>
-            <input type="hidden" name="value" value="<?= e($value) ?>">
-            <input type="hidden" name="back" value="<?= e($self) ?>">
-            <button type="submit" class="chip" aria-pressed="<?= $follow['votes']['mine'] === $value ? 'true' : 'false' ?>"><?= icon($ic, 'size-4') ?><?= e($label) ?> <span class="font-bold"><?= e($count) ?></span><span class="sr-only"> <?= e(tn('vot', 'vots', (int) $count)) ?></span></button>
-          </form>
-        <?php endforeach; ?>
-      </div>
-    </div>
+    <h2 id="seguiment" class="sr-only"><?= e(t('Vigilància del preu')) ?></h2>
     <div class="flex flex-wrap items-end gap-3">
       <form method="post" action="<?= e($self) ?>/vigila" class="flex flex-wrap items-end gap-3">
         <?= csrf_field() ?>

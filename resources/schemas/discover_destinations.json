@@ -22,7 +22,9 @@
           "landmark",
           "trip_types",
           "reason",
-          "reason_es"
+          "reason_es",
+          "theme",
+          "theme_es"
         ],
         "properties": {
           "name": {
@@ -88,6 +90,14 @@
           "reason_es": {
             "type": "string",
             "maxLength": 300
+          },
+          "theme": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "theme_es": {
+            "type": "string",
+            "maxLength": 80
           }
         }
       }

@@ -56,4 +56,20 @@ final class VoteRepository extends FamilyScopedRepository
         }
         return $out;
     }
+
+    /**
+     * Propostes amb balanç de vots diferent de zero (per a FamilyFeedback), de la més recent a la més antiga.
+     *
+     * @return list<array{id: int, destination_name: string, theme: ?string, net: int}>
+     */
+    public function netByProposal(int $limit = 20): array
+    {
+        return Db::all(
+            'SELECT p.id, p.destination_name, p.theme, SUM(v.value) AS net FROM votes v
+             JOIN proposals p ON p.id = v.proposal_id AND p.family_id = v.family_id
+             WHERE v.family_id = ? GROUP BY p.id, p.destination_name, p.theme HAVING net <> 0
+             ORDER BY MAX(v.updated_at) DESC LIMIT ' . max(1, min(100, $limit)),
+            [$this->familyId()]
+        );
+    }
 }

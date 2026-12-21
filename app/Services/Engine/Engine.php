@@ -87,6 +87,29 @@ final class Engine
     }
 
     /**
+     * Una destinació no es repeteix entre períodes (0.10.0): mai si la família ja la farà o ja l'ha feta;
+     * si ja està proposada en un altre període, només amb un tema diferencial nou (la proposta general no
+     * es repeteix mai).
+     *
+     * @param array<string, mixed> $trip Perfil del motor (EngineProfile::build()['trip'])
+     */
+    public static function isRepeat(string $key, string $theme, array $trip): bool
+    {
+        if (in_array($key, (array) ($trip['committed_keys'] ?? []), true)) {
+            return true;
+        }
+        $themes = $trip['elsewhere'][$key] ?? null;
+        if ($themes === null) {
+            return false;
+        }
+        if ($theme === '') {
+            return true;
+        }
+        $normalized = static fn (string $t): string => mb_strtolower(trim($t));
+        return in_array($normalized($theme), array_map($normalized, (array) $themes), true);
+    }
+
+    /**
      * Execució per recalcular una proposta compartida (clonar): un sol candidat conegut, sense
      * descoberta amb Claude. El resultat es desa com a proposta guardada, amb referència a l'original.
      *
@@ -105,6 +128,46 @@ final class Engine
             'progress' => 0,
             'requested_by' => $userId,
             'state' => json_encode(['clone' => $source, 'candidates' => [$candidate]], JSON_UNESCAPED_UNICODE),
+        ]);
+        $this->queue($runId, 'clone');
+        return $runId;
+    }
+
+    /**
+     * Mou una proposta a un altre període de disponibilitat (0.10.0): una execució amb un sol candidat (la
+     * mateixa destinació i tema) que torna a consultar el trajecte, l'allotjament i les activitats per a les
+     * noves dates. En acabar s'actualitza la mateixa proposta (conserva l'id, l'estat, els vots i les
+     * comparticions) i el pla dia a dia es torna a redactar.
+     */
+    public function startMove(int $proposalId, int $windowId, ?int $userId): ?int
+    {
+        $p = $this->proposals->find($proposalId);
+        if ($p === null || (new AvailabilityWindowRepository())->find($windowId) === null) {
+            return null;
+        }
+        $d = $this->destinations->find((string) $p['destination_key']);
+        $candidate = [
+            'key' => (string) $p['destination_key'],
+            'name' => (string) $p['destination_name'],
+            'country' => (string) $p['country'],
+            'lat' => (float) ($d['lat'] ?? $p['lat']),
+            'lon' => (float) ($d['lon'] ?? $p['lon']),
+            'airport_iata' => $d['airport_iata'] ?? null,
+            'station' => $d['station'] ?? null,
+            'landmark' => (string) ($d['landmark_query'] ?? ''),
+            'trip_types' => [],
+            'reason' => (string) ($p['reason'] ?? ''),
+            'reason_es' => (string) ($p['reason_es'] ?? ''),
+            'theme' => (string) ($p['theme'] ?? ''),
+            'theme_es' => (string) ($p['theme_es'] ?? ''),
+        ];
+        $runId = $this->runs->insert([
+            'availability_window_id' => $windowId,
+            'status' => 'pending',
+            'phase' => 'clone',
+            'progress' => 0,
+            'requested_by' => $userId,
+            'state' => json_encode(['clone' => ['move_proposal_id' => $proposalId], 'candidates' => [$candidate]], JSON_UNESCAPED_UNICODE),
         ]);
         $this->queue($runId, 'clone');
         return $runId;
@@ -200,6 +263,10 @@ final class Engine
             if (isset($candidates[$key]) || in_array($key, $profile['trip']['discarded_keys'], true)) {
                 continue;
             }
+            $theme = mb_substr(trim((string) ($c['theme'] ?? '')), 0, 80);
+            if (self::isRepeat($key, $theme, $profile['trip'])) {
+                continue;
+            }
             $airport = is_string($c['airport_iata']) && preg_match('/^[A-Za-z]{3}$/', $c['airport_iata']) ? strtoupper($c['airport_iata']) : null;
             $candidate = [
                 'key' => $key,
@@ -213,6 +280,8 @@ final class Engine
                 'trip_types' => array_values(array_unique((array) $c['trip_types'])),
                 'reason' => mb_substr(trim((string) $c['reason']), 0, 300),
                 'reason_es' => mb_substr(trim((string) ($c['reason_es'] ?? '')), 0, 300),
+                'theme' => $theme,
+                'theme_es' => $theme !== '' ? mb_substr(trim((string) ($c['theme_es'] ?? '')), 0, 80) : '',
             ];
             $this->destinations->upsert($key, $candidate);
             $candidates[$key] = $candidate;
@@ -619,11 +688,13 @@ final class Engine
                 if (in_array($c['key'], $kept, true)) {
                     continue; // ja hi ha una proposta guardada d'aquesta destinació per a les mateixes dates
                 }
-                $proposalId = $this->proposals->insert([
+                $fields = [
                     'proposal_run_id' => $runId,
                     'kind' => $ai['kind'],
                     'destination_key' => $c['key'],
                     'destination_name' => $c['name'],
+                    'theme' => ($c['theme'] ?? '') !== '' ? $c['theme'] : null,
+                    'theme_es' => ($c['theme_es'] ?? '') !== '' ? $c['theme_es'] : null,
                     'country' => $c['country'],
                     'lat' => $c['lat'],
                     'lon' => $c['lon'],
@@ -642,7 +713,22 @@ final class Engine
                     'status' => $clone !== null ? 'saved' : 'new',
                     'source_proposal_id' => $clone['source_proposal_id'] ?? null,
                     'origin_family_id' => $clone['origin_family_id'] ?? null,
-                ]);
+                ];
+                $moveId = isset($clone['move_proposal_id']) ? (int) $clone['move_proposal_id'] : null;
+                if ($moveId !== null && $this->proposals->find($moveId) !== null) {
+                    // Moure: la mateixa proposta, amb les noves dates, preus i línies; el pla es torna a redactar.
+                    $proposalId = $moveId;
+                    $this->proposals->update($proposalId, array_diff_key($fields, array_flip(['status', 'source_proposal_id', 'origin_family_id']))
+                        + ['price_delta_cents' => 0, 'composition' => null, 'composed_at' => null, 'compose_status' => 'none']);
+                    foreach (['transport', 'lodging', 'activity', 'day'] as $kind) {
+                        $this->items->deleteKind($proposalId, $kind);
+                    }
+                    // La vigilància de preu continua, però des del preu de les noves dates.
+                    (new \App\Repositories\Family\PriceWatchRepository())->rebase($proposalId, (int) $c['total_cents']);
+                    $this->proposals->deleteUnsavedSame($c['key'], $ai['starts_on'], $ai['ends_on'], $proposalId);
+                } else {
+                    $proposalId = $this->proposals->insert($fields);
+                }
                 $t = $c['transport'];
                 $this->items->insert([
                     'proposal_id' => $proposalId, 'kind' => 'transport', 'position' => 0, 'title' => mb_substr($t['title'], 0, 190),
