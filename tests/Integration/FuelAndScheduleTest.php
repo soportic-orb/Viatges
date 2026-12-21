@@ -88,7 +88,7 @@ final class FuelAndScheduleTest extends DatabaseTestCase
         file_put_contents($tile, 'png');
         touch($tile, time() - 31 * 86400);
         $result = (new CleanupCacheJob())->handle(1, []);
-        self::assertSame(['cache_rows' => 1, 'jobs' => 0], array_diff_key($result, ['tiles' => true]));
+        self::assertSame(['cache_rows' => 1, 'jobs' => 0, 'photo_retries' => 0], array_diff_key($result, ['tiles' => true]));
         self::assertGreaterThanOrEqual(1, $result['tiles']);
         self::assertFileDoesNotExist($tile);
     }

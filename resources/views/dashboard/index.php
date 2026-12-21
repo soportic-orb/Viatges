@@ -59,10 +59,13 @@ $daysTo = $next !== null ? (int) (new DateTimeImmutable('today'))->diff(new Date
 
 <?php if ($saved !== []): ?>
   <section class="mt-10" aria-labelledby="guardades">
-    <h2 id="guardades" class="section-title"><?= th('Les vostres :em', ['em' => '<em>' . e(t('guardades')) . '</em>']) ?></h2>
-    <div class="mt-4 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    <div class="flex flex-wrap items-baseline justify-between gap-3">
+      <h2 id="guardades" class="section-title"><?= th('Les vostres :em', ['em' => '<em>' . e(t('guardades')) . '</em>']) ?></h2>
+      <a href="/guardats" class="inline-flex min-h-11 items-center gap-1 text-sm font-semibold"><?= e(t('Veure-les totes')) ?><?= icon('chevron-right', 'size-4') ?></a>
+    </div>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       <?php foreach ($saved as $card): ?>
-        <?= $view->partial('components.proposal-card', ['p' => $card, 'back' => '/']) ?>
+        <?= $view->partial('components.proposal-summary', ['p' => $card]) ?>
       <?php endforeach; ?>
     </div>
   </section>
@@ -74,7 +77,7 @@ $daysTo = $next !== null ? (int) (new DateTimeImmutable('today'))->diff(new Date
     <p class="mt-3 text-ink-soft"><?= th('No teniu cap finestra de viatge al calendari. :link per rebre propostes.', ['link' => '<a href="/calendari#nova-finestra">' . e(t('Afegiu-ne una')) . '</a>']) ?></p>
   <?php endif; ?>
   <?php foreach ($trips as $g): ?>
-    <?= $view->partial('dashboard._window', ['g' => $g, 'back' => '/', 'compact' => false]) ?>
+    <?= $view->partial('dashboard._window', ['g' => $g, 'back' => '/', 'compact' => true]) ?>
   <?php endforeach; ?>
 </section>
 

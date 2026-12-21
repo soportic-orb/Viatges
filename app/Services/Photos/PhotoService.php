@@ -41,28 +41,42 @@ final class PhotoService
         if ($current !== null) {
             return $current;
         }
-        $query = trim($name . ' ' . ($landmark ?? ''));
-        foreach (Providers::photos() as $provider) {
-            $found = $this->gateway->call($provider->quotaProvider(), $provider->source(),
-                fn (): array => $provider->search($query, 15), $ctx);
-            $candidates = self::filter($found ?? [], $name);
-            if ($candidates === []) {
-                continue;
-            }
-            [$index, $alt] = $this->pick($candidates, $name, $landmark, $ctx);
-            if ($index < 0) {
-                continue;
-            }
-            // Si la triada no es pot desar (p. ex. descàrrega fallida), es prova la següent.
-            $order = array_unique(array_merge([$index], array_keys($candidates)));
-            foreach ($order as $i) {
-                $saved = $this->store($destinationKey, $candidates[$i], $i === $index ? $alt : self::defaultAlt($name), $provider, $ctx);
-                if ($saved !== null) {
-                    return $saved;
+        // Primer amb el punt d'interès; si cap proveïdor hi troba res, només amb el nom
+        // (p. ex. «Parc Natural del Montseny» sol, sense el cim que proposa el motor).
+        foreach (self::queries($name, $landmark) as $query) {
+            foreach (Providers::photos() as $provider) {
+                $found = $this->gateway->call($provider->quotaProvider(), $provider->source(),
+                    fn (): array => $provider->search($query, 15), $ctx);
+                $candidates = self::filter($found ?? [], $name);
+                if ($candidates === []) {
+                    continue;
+                }
+                [$index, $alt] = $this->pick($candidates, $name, $landmark, $ctx);
+                if ($index < 0) {
+                    continue;
+                }
+                // Si la triada no es pot desar (p. ex. descàrrega fallida), es prova la següent.
+                $order = array_unique(array_merge([$index], array_keys($candidates)));
+                foreach ($order as $i) {
+                    $saved = $this->store($destinationKey, $candidates[$i], $i === $index ? $alt : self::defaultAlt($name), $provider, $ctx);
+                    if ($saved !== null) {
+                        return $saved;
+                    }
                 }
             }
         }
         return null;
+    }
+
+    /**
+     * Cerques que es proven en ordre: nom i punt d'interès, i després el nom sol.
+     * @return list<string>
+     */
+    public static function queries(string $name, ?string $landmark): array
+    {
+        $name = trim($name);
+        $full = trim($name . ' ' . trim((string) $landmark));
+        return array_values(array_unique(array_filter([$full, $name], static fn (string $q): bool => $q !== '')));
     }
 
     /**

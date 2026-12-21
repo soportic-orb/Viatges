@@ -599,6 +599,10 @@ final class Engine
         foreach ($state['candidates'] as $i => $c) {
             $photo = $this->photos->forDestination($c['key'], $c['name'], $c['landmark'] ?: null, $photoCtx);
             $state['candidates'][$i]['photo_id'] = $photo !== null ? (int) $photo['id'] : null;
+            if ($photo === null) {
+                // Sense foto ara: es torna a provar més tard i la targeta la mostrarà quan es trobi.
+                \App\Jobs\DestinationPhotoJob::schedule($c['key'], $c['name'], $c['landmark'] ?: null);
+            }
         }
 
         $ai = $state['profile']['ai'];

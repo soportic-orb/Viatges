@@ -21,6 +21,7 @@ return [
     'En preparació' => 'En preparación',
     'Propostes per al :date: :progress%' => 'Propuestas para el :date: :progress%',
     'Les vostres :em' => 'Vuestras :em',
+    'Veure-les totes' => 'Verlas todas',
     'guardades' => 'guardadas',
     'Propostes de :em' => 'Propuestas de :em',
     'No teniu cap finestra de viatge al calendari. :link per rebre propostes.' => 'No tenéis ninguna ventana de viaje en el calendario. :link para recibir propuestas.',

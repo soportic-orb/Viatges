@@ -44,6 +44,65 @@ final class DestinationPhotoRepository
         );
     }
 
+    /**
+     * Foto vigent de diverses destinacions amb una consulta.
+     * @param list<string> $keys
+     * @return array<string, array<string, mixed>> destination_key => foto
+     */
+    public function currentMany(array $keys): array
+    {
+        $keys = array_values(array_unique(array_filter(array_map('strval', $keys), static fn (string $k): bool => $k !== '')));
+        if ($keys === []) {
+            return [];
+        }
+        $out = [];
+        $rows = Db::all(
+            'SELECT * FROM destination_photos WHERE destination_key IN (' . implode(',', array_fill(0, count($keys), '?')) . ')
+               AND (is_pinned = 1 OR expires_at > UTC_TIMESTAMP())
+             ORDER BY is_pinned DESC, fetched_at DESC, id DESC',
+            $keys
+        );
+        foreach ($rows as $row) {
+            $out[(string) $row['destination_key']] ??= $row;
+        }
+        return $out;
+    }
+
+    /**
+     * Fotos per mostrar diverses propostes: la desada a cada proposta i, per a les que no en tenen
+     * (la cerca va fallar quan es van crear), la vigent de la destinació, que el reintent pot haver trobat després.
+     * @param list<array<string, mixed>> $rows Files amb photo_id i destination_key
+     * @return array{byId: array<int, array<string, mixed>>, byKey: array<string, array<string, mixed>>}
+     */
+    public function forRows(array $rows): array
+    {
+        $ids = [];
+        $keys = [];
+        foreach ($rows as $r) {
+            if (($r['photo_id'] ?? null) !== null) {
+                $ids[] = (int) $r['photo_id'];
+            } elseif (($r['destination_key'] ?? '') !== '') {
+                $keys[] = (string) $r['destination_key'];
+            }
+        }
+        return ['byId' => $this->findMany($ids), 'byKey' => $this->currentMany($keys)];
+    }
+
+    /**
+     * Foto d'una proposta (vegeu forRows). Sense $loaded, es consulta.
+     * @param array<string, mixed> $row
+     * @param array{byId: array<int, array<string, mixed>>, byKey: array<string, array<string, mixed>>}|null $loaded
+     * @return array<string, mixed>|null
+     */
+    public function forRow(array $row, ?array $loaded = null): ?array
+    {
+        $loaded ??= $this->forRows([$row]);
+        if (($row['photo_id'] ?? null) !== null) {
+            return $loaded['byId'][(int) $row['photo_id']] ?? null;
+        }
+        return $loaded['byKey'][(string) ($row['destination_key'] ?? '')] ?? null;
+    }
+
     /** @param array<string, mixed> $data */
     public function save(array $data, int $ttlSeconds): int
     {

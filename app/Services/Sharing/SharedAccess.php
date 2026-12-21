@@ -38,7 +38,7 @@ final class SharedAccess
         $rows = Db::all(
             'SELECT s.id AS share_id, s.can_clone, s.can_comment, s.created_at AS shared_at, s.target_family_id, ' . self::OWNER_NAME . " AS owner_name,
                     p.destination_name, p.country, p.kind, p.starts_on, p.ends_on, p.transport_mode,
-                    p.total_cents, p.total_is_estimate, p.photo_id
+                    p.total_cents, p.total_is_estimate, p.photo_id, p.destination_key
              FROM shares s
              JOIN families o ON o.id = s.family_id AND o.is_active = 1
              JOIN proposals p ON p.id = s.proposal_id AND p.family_id = s.family_id
@@ -48,8 +48,7 @@ final class SharedAccess
              LIMIT " . self::INBOX_LIMIT,
             [$this->familyId(), $this->familyId()]
         );
-        $photos = (new \App\Repositories\DestinationPhotoRepository())->findMany(array_values(array_filter(array_map(
-            static fn (array $r): ?int => $r['photo_id'] !== null ? (int) $r['photo_id'] : null, $rows))));
+        $photos = (new \App\Repositories\DestinationPhotoRepository())->forRows($rows);
         return array_map(static fn (array $r): array => self::publicSummary($r, $photos), $rows);
     }
 
@@ -457,8 +456,7 @@ final class SharedAccess
             'transport_icon' => ProposalPresenter::MODE_ICONS[$mode] ?? 'route-2',
             'total_cents' => (int) $r['total_cents'],
             'is_estimate' => (bool) $r['total_is_estimate'],
-            'photo' => $r['photo_id'] === null ? null
-                : ($photos !== null ? ($photos[(int) $r['photo_id']] ?? null) : (new \App\Repositories\DestinationPhotoRepository())->find((int) $r['photo_id'])),
+            'photo' => (new \App\Repositories\DestinationPhotoRepository())->forRow($r, $photos),
         ];
     }
 
