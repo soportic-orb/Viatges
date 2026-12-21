@@ -49,6 +49,7 @@ final class CalendarController extends Controller
         // Graella de 3 mesos navegable (?mes=AAAA-MM), des del mes actual fins a 2 anys endavant.
         $range = MonthGrid::range($request->query('mes'));
         $gridWindows = $this->windows->between($range['start']->format('Y-m-d'), $range['end']->format('Y-m-d'));
+        $plans = (new \App\Repositories\Family\ActivityPlanRepository())->between($range['start']->format('Y-m-d'), $range['end']->format('Y-m-d'));
         return $this->view('calendar.index', [
             'title' => t('Calendari'),
             'grid' => [
@@ -58,7 +59,10 @@ final class CalendarController extends Controller
                 'next' => $range['next'],
                 'windows' => MonthGrid::windowsByDate($gridWindows, $range['start'], $range['end']),
                 'holidays' => $this->holidayMap($range['start']->format('Y-m-d'), $range['end']->format('Y-m-d')),
+                'plans' => \App\Http\Controllers\Planner\DashboardController::plansByDate($plans),
             ],
+            'agenda' => array_values(array_filter($plans, static fn (array $p): bool => (string) $p['planned_on'] >= $from)),
+            'gridMonth' => $range['start']->format('Y-m'),
             'past' => $past,
             'windows' => $windows,
             'holidays' => $this->holidayMap($from, $to),

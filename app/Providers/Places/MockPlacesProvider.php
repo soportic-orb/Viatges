@@ -54,7 +54,10 @@ final class MockPlacesProvider implements PlacesProvider
                 'opening_hours' => $i % 2 === 0 ? 'Mo-Su 10:00-19:00' : null,
                 'wikipedia' => null,
                 'fee' => in_array($category, ['museum', 'zoo', 'aquarium', 'theme_park', 'water_park'], true),
-            ] + ($category === 'restaurant' ? ['cuisine' => 'mediterranean'] : []);
+            ] + ($category === 'restaurant' ? ['cuisine' => 'mediterranean'] : [])
+                // Com a OSM: alguns llocs enllacen amb Wikidata i en alguns consta la població.
+                + ($i % 2 === 0 ? ['wikidata' => 'Q' . (1000 + ($seed + $i) % 9000)] : [])
+                + ($i % 3 === 0 ? ['locality' => 'Vilanova del Camí'] : []);
         }
         return ['places' => array_slice($places, 0, $query->limit), 'attribution' => OverpassPlacesProvider::ATTRIBUTION];
     }

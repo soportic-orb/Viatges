@@ -6,6 +6,7 @@ namespace App\Services\Engine;
 
 use App\Core\Config;
 use App\Core\Db;
+use App\Providers\Places\PlacesQuery;
 use App\Services\Geo\SpainRegions;
 use App\Services\Providers\CallContext;
 use App\Services\Queue\Queue;
@@ -42,7 +43,12 @@ final class ActivityRegions
 
     public function isFresh(string $region, ?array $state = null): bool
     {
-        $loaded = ($state ?? $this->state())[$region]['loaded_at'] ?? null;
+        $entry = ($state ?? $this->state())[$region] ?? [];
+        $loaded = $entry['loaded_at'] ?? null;
+        // Zones carregades amb una versió anterior de les dades (sense Wikidata ni població): es renoven.
+        if ((int) ($entry['v'] ?? 1) < PlacesQuery::DATA_VERSION) {
+            return false;
+        }
         $days = (int) Config::get('engine.activity_region_refresh_days', 30);
         return is_string($loaded) && strtotime($loaded . ' UTC') > time() - $days * 86400;
     }
@@ -85,8 +91,8 @@ final class ActivityRegions
         $count = ($catalog ?? new ActivityCatalog())->ingestArea($bbox, CallContext::system());
         $state = $this->state();
         $now = gmdate('Y-m-d H:i:s');
-        $state[$region] = ['tried_at' => $now] + ($count !== null ? ['loaded_at' => $now, 'count' => $count] : array_intersect_key(
-            $state[$region] ?? [], ['loaded_at' => true, 'count' => true]
+        $state[$region] = ['tried_at' => $now] + ($count !== null ? ['loaded_at' => $now, 'count' => $count, 'v' => PlacesQuery::DATA_VERSION] : array_intersect_key(
+            $state[$region] ?? [], ['loaded_at' => true, 'count' => true, 'v' => true]
         ));
         Db::query(
             'INSERT INTO settings (`key`, value, is_encrypted) VALUES (?, ?, 0) ON DUPLICATE KEY UPDATE value = VALUES(value)',

@@ -37,7 +37,7 @@ final class ActivitiesIsolationTest extends HttpTestCase
             'trip_max_travel_hours' => '6', 'getaway_max_travel_hours' => '3', 'transport_modes' => ['train']]);
         $before = json_encode(Db::all('SELECT * FROM activities_custom'), JSON_THROW_ON_ERROR);
 
-        $body = $this->get('/activitats', ['zona' => 'origen'])->body;
+        $body = $this->get('/activitats', ['zona' => 'origen', 'totes' => '1'])->body;
         $this->assertStringNotContainsString('Racó secret Vidal', $body);
         $this->assertStringContainsString("/activitats/{$activity}/amaga", $body, 'la marca d\'amagada d\'una altra família no afecta');
         $this->assertSame(404, $this->post("/activitats/propies/{$own}/esborra")->status);

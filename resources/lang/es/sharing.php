@@ -27,7 +27,6 @@ return [
         => 'Todavía se están cargando actividades de algunas zonas: la lista se completará dentro de unos minutos.',
     'A menys d\'1 km de casa' => 'A menos de 1 km de casa',
     'A :km km de casa' => 'A :km km de casa',
-    'Ordenades per distància des de casa.' => 'Ordenadas por distancia desde casa.',
     'Pàgines d\'activitats' => 'Páginas de actividades',
     'Anteriors' => 'Anteriores',
     'Següents' => 'Siguientes',
@@ -62,12 +61,9 @@ return [
     'Pot ser de pagament' => 'Puede ser de pago',
     'Web' => 'Web',
     'de :name (s\'obre en una pestanya nova)' => 'de :name (se abre en una pestaña nueva)',
-    'Esborra' => 'Eliminar',
     'Preferida: :name' => 'Favorita: :name',
     'Torna a mostrar: :name' => 'Volver a mostrar: :name',
     'Amaga: :name' => 'Ocultar: :name',
-    'Dades de llocs: © :osm (ODbL). Comproveu horaris i preus a la web de cada lloc.'
-        => 'Datos de lugares: © :osm (ODbL). Comprobad horarios y precios en la web de cada lugar.',
     'col·laboradors d\'OpenStreetMap' => 'colaboradores de OpenStreetMap',
     'Afegeix una activitat pròpia' => 'Añadir una actividad propia',
     'Un lloc que us agrada i que no surt a la llista. Només el veurà la vostra família.'

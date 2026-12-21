@@ -20,10 +20,13 @@ final class ActivityRepository
     {
         Db::query(
             'INSERT INTO activities (source, source_ref, name, kind, subtype, min_age, max_age, effort, duration_min, price_cents,
-                is_free, needs_booking, lat, lon, url, opening_hours, attribution, fetched_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())
+                is_free, needs_booking, lat, lon, url, opening_hours, attribution, wikidata, wikipedia, locality, osm_description,
+                wheelchair, fetched_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())
              ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), name = VALUES(name), lat = VALUES(lat), lon = VALUES(lon),
-                 url = VALUES(url), opening_hours = VALUES(opening_hours), is_free = VALUES(is_free), fetched_at = VALUES(fetched_at)',
+                 url = VALUES(url), opening_hours = VALUES(opening_hours), is_free = VALUES(is_free),
+                 wikidata = VALUES(wikidata), wikipedia = VALUES(wikipedia), locality = VALUES(locality),
+                 osm_description = VALUES(osm_description), wheelchair = VALUES(wheelchair), fetched_at = VALUES(fetched_at)',
             [
                 $a['source'], $a['source_ref'], mb_substr((string) $a['name'], 0, 190), $a['kind'], $a['subtype'],
                 $a['min_age'], $a['max_age'], $a['effort'], $a['duration_min'] ?? null, $a['price_cents'] ?? null,
@@ -31,6 +34,11 @@ final class ActivityRepository
                 isset($a['url']) ? mb_substr((string) $a['url'], 0, 500) : null,
                 isset($a['opening_hours']) ? mb_substr((string) $a['opening_hours'], 0, 255) : null,
                 $a['attribution'] ?? null,
+                isset($a['wikidata']) && preg_match('/^Q\d{1,12}$/', (string) $a['wikidata']) ? (string) $a['wikidata'] : null,
+                isset($a['wikipedia']) ? mb_substr((string) $a['wikipedia'], 0, 190) : null,
+                isset($a['locality']) ? mb_substr((string) $a['locality'], 0, 120) : null,
+                isset($a['osm_description']) ? mb_substr((string) $a['osm_description'], 0, 500) : null,
+                in_array($a['wheelchair'] ?? null, ['yes', 'no', 'limited'], true) ? $a['wheelchair'] : null,
             ]
         );
         return (int) Db::connection()->lastInsertId();
@@ -48,8 +56,12 @@ final class ActivityRepository
         return Db::all(
             'SELECT * FROM (
                 SELECT a.*, 6371000 * 2 * ASIN(SQRT(POW(SIN(RADIANS(a.lat - ?) / 2), 2)
-                    + COS(RADIANS(?)) * COS(RADIANS(a.lat)) * POW(SIN(RADIANS(a.lon - ?) / 2), 2))) AS distance_m
-                FROM activities a
+                    + COS(RADIANS(?)) * COS(RADIANS(a.lat)) * POW(SIN(RADIANS(a.lon - ?) / 2), 2))) AS distance_m,
+                    (a.osm_description IS NOT NULL OR d.photo_url IS NOT NULL
+                    OR COALESCE(d.summary_ca, d.summary_es, d.description_ca, d.description_es) IS NOT NULL
+                    OR (a.wikidata IS NOT NULL AND d.wiki_checked_at IS NULL)) AS has_info,
+                    COALESCE(a.locality, d.municipality) AS place_name, d.photo_url
+                FROM activities a LEFT JOIN activity_details d ON d.activity_id = a.id
                 WHERE a.lat BETWEEN ? AND ? AND a.lon BETWEEN ? AND ?
              ) t WHERE distance_m <= ? ORDER BY distance_m LIMIT ' . max(1, min(500, $limit)),
             [$lat, $lat, $lon, $lat - $dLat, $lat + $dLat, $lon - $dLon, $lon + $dLon, $radiusM]
@@ -66,8 +78,12 @@ final class ActivityRepository
     {
         return Db::all(
             'SELECT a.*, 6371000 * 2 * ASIN(SQRT(POW(SIN(RADIANS(a.lat - ?) / 2), 2)
-                    + COS(RADIANS(?)) * COS(RADIANS(a.lat)) * POW(SIN(RADIANS(a.lon - ?) / 2), 2))) AS distance_m
-             FROM activities a
+                    + COS(RADIANS(?)) * COS(RADIANS(a.lat)) * POW(SIN(RADIANS(a.lon - ?) / 2), 2))) AS distance_m,
+                    (a.osm_description IS NOT NULL OR d.photo_url IS NOT NULL
+                    OR COALESCE(d.summary_ca, d.summary_es, d.description_ca, d.description_es) IS NOT NULL
+                    OR (a.wikidata IS NOT NULL AND d.wiki_checked_at IS NULL)) AS has_info,
+                    COALESCE(a.locality, d.municipality) AS place_name, d.photo_url
+             FROM activities a LEFT JOIN activity_details d ON d.activity_id = a.id
              WHERE a.lat BETWEEN ? AND ? AND a.lon BETWEEN ? AND ?
              ORDER BY distance_m LIMIT ' . max(1, min(3000, $limit)),
             [$lat, $lat, $lon, $bbox[0], $bbox[2], $bbox[1], $bbox[3]]

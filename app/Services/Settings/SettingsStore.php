@@ -35,6 +35,8 @@ final class SettingsStore
         'fuel_mode' => ['path' => 'providers.drivers.fuel', 'type' => 'mode'],
         'places_mode' => ['path' => 'providers.drivers.places', 'type' => 'mode'],
         'wiki_mode' => ['path' => 'providers.drivers.wiki', 'type' => 'mode'],
+        'wikimedia_mode' => ['path' => 'providers.drivers.wikimedia', 'type' => 'mode'],
+        'geocoder_mode' => ['path' => 'providers.drivers.geocoder', 'type' => 'mode'],
         'photos_mode' => ['path' => 'providers.drivers.photos', 'type' => 'mode'],
         'unsplash_key' => ['path' => 'providers.unsplash.key', 'type' => 'secret'],
         'unsplash_app_name' => ['path' => 'providers.unsplash.app_name', 'type' => 'text'],

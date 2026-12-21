@@ -56,7 +56,13 @@ final class MapController extends Controller
             $counts[$point['type']] += count($point['links']);
             $points[] = $point;
         }
-        foreach ($this->activityPoints($bbox, $home, $zone) as $point) {
+        // «Mostrar al mapa» d'una activitat (?activitat=ID del catàleg o ?propia=ID de la família).
+        $focusId = ctype_digit((string) $request->query('activitat', '')) ? (int) $request->query('activitat') : null;
+        $focusOwn = ctype_digit((string) $request->query('propia', '')) ? (int) $request->query('propia') : null;
+        if ($focusId !== null || $focusOwn !== null) {
+            $only = 'activity';
+        }
+        foreach ($this->activityPoints($bbox, $home, $zone, $focusId, $focusOwn) as $point) {
             $counts['activity']++;
             $points[] = $point;
         }
@@ -117,7 +123,7 @@ final class MapController extends Controller
      * @param array{0: float, 1: float} $home
      * @return list<array<string, mixed>>
      */
-    private function activityPoints(array $bbox, array $home, string $zone): array
+    private function activityPoints(array $bbox, array $home, string $zone, ?int $focusId = null, ?int $focusOwn = null): array
     {
         $custom = new ActivityCustomRepository();
         $flags = $custom->flags();
@@ -127,17 +133,19 @@ final class MapController extends Controller
         $favorites = array_keys(array_filter($flags, static fn (array $f): bool => $f['is_favorite'] && !$f['is_hidden']));
         $repo = new ActivityRepository();
         $rows = $repo->inBox($bbox, $home[0], $home[1], 1500);
-        foreach ($favorites as $id) {
+        $extra = $focusId !== null ? array_merge($favorites, [$focusId]) : $favorites;
+        foreach (array_unique($extra) as $id) {
             if (!in_array($id, array_map('intval', array_column($rows, 'id')), true) && ($a = $repo->find((int) $id)) !== null) {
                 $rows[] = $a + ['distance_m' => null];
             }
         }
         foreach ($rows as $a) {
             $flag = $flags[(int) $a['id']] ?? ['is_hidden' => false, 'is_favorite' => false];
-            if ($flag['is_hidden'] || (!$flag['is_favorite'] && $shown >= self::ACTIVITY_LIMIT)) {
+            $isFocus = (int) $a['id'] === $focusId;
+            if (!$isFocus && ($flag['is_hidden'] || (!$flag['is_favorite'] && $shown >= self::ACTIVITY_LIMIT))) {
                 continue;
             }
-            $shown += (int) !$flag['is_favorite'];
+            $shown += (int) (!$flag['is_favorite'] && !$isFocus);
             $links = [];
             if (!empty($a['url'])) {
                 $links[] = ['href' => (string) $a['url'], 'label' => t('Web del lloc'), 'primary' => true];
@@ -145,14 +153,16 @@ final class MapController extends Controller
             if ($a['source'] === 'osm' && preg_match('#^(node|way|relation)/\d+$#', (string) $a['source_ref'])) {
                 $links[] = ['href' => 'https://www.openstreetmap.org/' . $a['source_ref'], 'label' => t('Veure a OpenStreetMap')];
             }
-            $links[] = ['href' => '/activitats?' . http_build_query(['zona' => $zone]), 'label' => t('Veure a Activitats')];
+            $links[] = ['href' => '/activitats/' . (int) $a['id'], 'label' => t('Veure la fitxa')];
             $points[] = [
                 'type' => 'activity',
                 'lat' => (float) $a['lat'],
                 'lon' => (float) $a['lon'],
                 'title' => (string) $a['name'],
+                'focus' => $isFocus,
                 'lines' => array_values(array_filter([
                     ($kinds[$a['subtype']] ?? t('Activitat')) . ($flag['is_favorite'] ? ' · ' . t('Preferida') : ''),
+                    $a['place_name'] ?? $a['locality'] ?? null,
                     $a['distance_m'] !== null ? t('A :km km de casa', ['km' => number_format((float) $a['distance_m'] / 1000, 0, ',', '.')]) : null,
                 ])),
                 'links' => $links,
@@ -164,6 +174,7 @@ final class MapController extends Controller
                 'lat' => (float) $own['lat'],
                 'lon' => (float) $own['lon'],
                 'title' => (string) $own['name'],
+                'focus' => (int) $own['id'] === $focusOwn,
                 'lines' => array_values(array_filter([t('Pròpia'), (string) ($own['zone_label'] ?? ''), (string) ($own['note'] ?? '')])),
                 'links' => array_values(array_filter([
                     !empty($own['url']) && preg_match('#^https?://#i', (string) $own['url']) ? ['href' => (string) $own['url'], 'label' => t('Web del lloc'), 'primary' => true] : null,

@@ -227,6 +227,25 @@
   .cal-bar { @apply sticky bottom-3 z-10 mt-4 flex flex-wrap items-center gap-4 rounded-card border border-line bg-surface p-4 shadow-lg; }
 }
 
+/* Activitats (0.11.0): foto de la targeta i de la fitxa amb l'atribució visible, i formulari d'agenda. */
+@layer components {
+  .activity-photo { @apply relative aspect-[16/9] w-full overflow-hidden bg-surface-alt; }
+  .activity-photo img { @apply size-full object-cover; }
+  .activity-photo.is-empty { @apply flex items-center justify-center text-ink-soft/50; }
+  .activity-hero { @apply relative overflow-hidden rounded-card bg-surface-alt; }
+  .activity-hero img { @apply max-h-[28rem] w-full object-cover; }
+  .photo-credit { @apply absolute inset-x-0 bottom-0 truncate bg-dark/70 px-3 py-1 text-xs text-on-dark; }
+  .photo-credit a { @apply text-on-dark underline; }
+  .activity-flags { @apply absolute top-3 right-3 z-20 flex gap-2; }
+  .icon-chip { @apply inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface/95 text-ink shadow-sm hover:bg-surface-alt focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-btn; }
+  .icon-chip.is-on { @apply border-accent-btn text-accent-ink; }
+  .plan-form[open] { flex-basis: 100%; }
+  .plan-form > summary { @apply w-fit cursor-pointer list-none; }
+  .plan-form > summary::-webkit-details-marker { display: none; }
+  .cal-activity-dot { @apply absolute top-1 right-1 size-2 rounded-full ring-2 ring-surface; background: #2E7D32; }
+  .cal-activity-dot.is-legend { @apply relative top-auto right-auto inline-block ring-0; }
+}
+
 /* Mapes (Leaflet, servit localment a /assets/vendor/leaflet). Colors per tipus: viatge blau fosc,
    escapada blau clar, activitat verd; parades del pla en gris fosc numerades. */
 @layer components {
@@ -242,6 +261,7 @@
   .map-pin--stop { @apply text-xs font-bold; background: #303336; }
   .map-pin--meal { @apply text-xs font-bold; background: #B45309; }
   .map-legend-dot { @apply inline-block size-3 rounded-full; }
+  .map-number { @apply inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white; background: #303336; }
   .map-popup { @apply grid gap-1 font-sans text-sm text-ink; }
   .map-popup strong { @apply font-display text-base; }
   .map-popup a { @apply font-semibold text-accent-ink underline; }

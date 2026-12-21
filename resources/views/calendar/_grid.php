@@ -6,7 +6,8 @@
  *
  * @var \App\Core\View $view
  * @var array{start: DateTimeImmutable, months: int, prev: ?DateTimeImmutable, next: ?DateTimeImmutable,
- *            windows: array<string, array{id: int, kind: string, first: bool, last: bool}>, holidays: array<string, string>} $grid
+ *            windows: array<string, array{id: int, kind: string, first: bool, last: bool}>, holidays: array<string, string>,
+ *            plans: array<string, list<string>>} $grid
  * @var array<string, string> $kinds
  * @var string $today
  */
@@ -51,6 +52,7 @@ $rangeLabel = $start->format('Y') === $end->format('Y')
     <li class="flex items-center gap-2"><span class="cal-swatch cal-getaway" aria-hidden="true"></span><?= e($kinds['getaway'] ?? t('Escapada')) ?></li>
     <li class="flex items-center gap-2"><span class="cal-swatch cal-selected" aria-hidden="true"></span><?= e(t('Selecció')) ?></li>
     <li class="flex items-center gap-2"><span class="cal-holiday-dot is-legend" aria-hidden="true"></span><?= e(t('Festiu')) ?></li>
+    <li class="flex items-center gap-2"><span class="cal-activity-dot is-legend" aria-hidden="true"></span><?= e(t('Activitat agendada')) ?></li>
   </ul>
 
   <div class="mt-4 grid gap-6 md:grid-cols-2 xl:grid-cols-3" x-on:click="pick">
@@ -72,6 +74,12 @@ $rangeLabel = $start->format('Y') === $end->format('Y')
               $win = $grid['windows'][$date] ?? null;
               $classes = 'cal-day' . ($date === $today ? ' is-today' : '') . ((int) date('N', strtotime($date)) >= 6 ? ' is-weekend' : '');
               $dot = $holiday !== null ? '<span class="cal-holiday-dot" aria-hidden="true"></span>' : '';
+              $dayPlans = $grid['plans'][$date] ?? [];
+              if ($dayPlans !== []) {
+                  // Activitat agendada: punt verd i el nom a l'etiqueta accessible.
+                  $dot .= '<span class="cal-activity-dot" aria-hidden="true"></span>';
+                  $holiday = trim(($holiday ?? '') . ($holiday !== null ? ' · ' : '') . t('Agendat: :list', ['list' => implode(', ', $dayPlans)]));
+              }
               $title = $holiday !== null ? ' title="' . e($holiday) . '"' : ''; ?>
             <?php if ($win !== null): ?>
               <a href="/calendari/<?= e($win['id']) ?>/edita" data-date="<?= e($date) ?>" data-marked="1"

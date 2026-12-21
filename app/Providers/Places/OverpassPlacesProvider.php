@@ -114,12 +114,45 @@ final class OverpassPlacesProvider implements PlacesProvider
                 'opening_hours' => isset($tags['opening_hours']) ? (string) $tags['opening_hours'] : null,
                 'wikipedia' => isset($tags['wikipedia']) ? (string) $tags['wikipedia'] : null,
                 'fee' => isset($tags['fee']) ? $tags['fee'] === 'yes' : null,
-            ] + (isset($tags['cuisine']) ? ['cuisine' => mb_substr((string) $tags['cuisine'], 0, 80)] : []);
+            ] + self::extra($tags) + (isset($tags['cuisine']) ? ['cuisine' => mb_substr((string) $tags['cuisine'], 0, 80)] : []);
             if (count($places) >= $limit) {
                 break;
             }
         }
         return ['places' => $places, 'attribution' => self::ATTRIBUTION];
+    }
+
+    /**
+     * Etiquetes que fan útil una activitat: Wikidata, població, descripció i accessibilitat (0.11.0).
+     *
+     * @param array<string, mixed> $tags
+     * @return array<string, string>
+     */
+    public static function extra(array $tags): array
+    {
+        $out = [];
+        $wikidata = (string) ($tags['wikidata'] ?? '');
+        if (preg_match('/^Q\d{1,12}$/', $wikidata)) {
+            $out['wikidata'] = $wikidata;
+        }
+        foreach (['addr:city', 'addr:municipality', 'is_in:city', 'addr:town', 'addr:village'] as $key) {
+            $value = trim((string) ($tags[$key] ?? ''));
+            if ($value !== '' && mb_strlen($value) <= 120) {
+                $out['locality'] = $value;
+                break;
+            }
+        }
+        foreach (['description:ca', 'description:es', 'description'] as $key) {
+            $value = trim((string) ($tags[$key] ?? ''));
+            if ($value !== '') {
+                $out['description'] = mb_substr($value, 0, 500);
+                break;
+            }
+        }
+        if (in_array($tags['wheelchair'] ?? null, ['yes', 'no', 'limited'], true)) {
+            $out['wheelchair'] = (string) $tags['wheelchair'];
+        }
+        return $out;
     }
 
     /** @param array<string, mixed> $tags */

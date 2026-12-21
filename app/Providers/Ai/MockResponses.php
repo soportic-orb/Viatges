@@ -37,8 +37,34 @@ final class MockResponses
             'discover_destinations' => self::discover($request->input),
             'compose_plan' => self::compose($request->input),
             'photo_pick' => self::photoPick($request->input),
+            'activity_guide' => self::activityGuide($request->input),
             default => null,
         };
+    }
+
+    /**
+     * Fitxa simulada d'una activitat, feta només amb el nom, el tipus i la població que rep.
+     *
+     * @param array<string, mixed> $in
+     */
+    private static function activityGuide(array $in): array
+    {
+        $name = (string) ($in['name'] ?? '');
+        $place = (string) ($in['place'] ?? '');
+        $where = $place !== '' ? " ({$place})" : '';
+        $hasHours = ($in['opening_hours'] ?? null) !== null;
+        return [
+            'ca' => [
+                'what' => "A {$name}{$where} podeu recórrer el recinte i descobrir-ne la història amb calma.",
+                'why' => 'És una visita curta i variada, fàcil de combinar amb un passeig pels voltants.',
+                'tip' => $hasHours ? '' : 'Abans d\'anar-hi, reviseu l\'horari al web.',
+            ],
+            'es' => [
+                'what' => "En {$name}{$where} podéis recorrer el recinto y descubrir su historia con calma.",
+                'why' => 'Es una visita corta y variada, fácil de combinar con un paseo por los alrededores.',
+                'tip' => $hasHours ? '' : 'Antes de ir, revisad el horario en la web.',
+            ],
+        ];
     }
 
     /** @param array<string, mixed> $in */
