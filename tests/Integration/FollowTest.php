@@ -159,7 +159,7 @@ final class FollowTest extends HttpTestCase
         $this->assertSame(404, $this->post("/propostes/{$this->proposal}/vota", ['value' => '5'])->status);
         $page = $this->get('/guardats');
         $this->assertSame(200, $page->status);
-        $this->assertMatchesRegularExpression('/A favor <span class="font-bold">1<\/span>/', $page->body);
+        $this->assertMatchesRegularExpression('/M&apos;agrada <span class="font-bold">1<\/span>/', $page->body);
         $this->assertStringContainsString('aria-pressed="false"', $this->get("/propostes/{$this->proposal}")->body);
     }
 

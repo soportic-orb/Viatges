@@ -63,7 +63,7 @@ $stars = static function (?int $n): string {
             <div>
               <p class="text-sm font-semibold"><?= e(t('Què en pensa la família?')) ?></p>
               <div class="mt-2 flex flex-wrap gap-2">
-                <?php foreach ([1 => ['thumb-up', t('A favor'), $s['votes']['up']], -1 => ['thumb-down', t('En contra'), $s['votes']['down']]] as $value => [$ic, $label, $count]): ?>
+                <?php foreach ([1 => ['heart', t('M\'agrada'), $s['votes']['up']], -1 => ['thumb-down', t('No m\'agrada'), $s['votes']['down']]] as $value => [$ic, $label, $count]): ?>
                   <form method="post" action="/propostes/<?= e($id) ?>/vota">
                     <?= csrf_field() ?>
                     <input type="hidden" name="value" value="<?= e($value) ?>">

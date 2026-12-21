@@ -47,4 +47,20 @@ final class TripDoneRepository extends FamilyScopedRepository
         }
         return $out;
     }
+
+    /**
+     * Valoracions per a l'assistent (FamilyFeedback): destinació, tema de la proposta, estrelles i nota.
+     *
+     * @return list<array{destination_name: string, rating: ?int, note: ?string, proposal_id: ?int, theme: ?string}>
+     */
+    public function feedbackRows(int $limit = 20): array
+    {
+        return Db::all(
+            'SELECT t.destination_name, t.rating, t.note, t.proposal_id, p.theme FROM trips_done t
+             LEFT JOIN proposals p ON p.id = t.proposal_id AND p.family_id = t.family_id
+             WHERE t.family_id = ? AND (t.rating IS NOT NULL OR t.note IS NOT NULL)
+             ORDER BY t.starts_on DESC, t.id DESC LIMIT ' . max(1, min(100, $limit)),
+            [$this->familyId()]
+        );
+    }
 }

@@ -108,27 +108,34 @@ final class FollowController extends Controller
     /** POST /propostes/{id}/vota (value = 1 | -1; tornar a votar el mateix retira el vot) */
     public function vote(Request $request): Response
     {
-        $p = $this->savedUpcoming($request);
+        $p = $this->proposals->find($this->intParam($request->param('id')));
+        if ($p === null || $p['status'] === 'discarded') {
+            $this->notFound();
+        }
         $value = (string) $request->input('value', '') === '-1' ? -1 : ((string) $request->input('value', '') === '1' ? 1 : 0);
         if ($value === 0) {
             $this->notFound();
         }
         $result = $this->votes->toggle((int) $p['id'], (int) Auth::id(), $value);
         return $this->redirect(ProposalsController::back($request, '/guardats'),
-            t($result === 0 ? 'S\'ha retirat el vot.' : ($result > 0 ? 'Has votat a favor.' : 'Has votat en contra.')));
+            t($result === 0 ? 'S\'ha retirat el vot.' : ($result > 0 ? 'Us agrada: en tindrem en compte els gustos.' : 'No us agrada: ho tindrem en compte.')));
     }
 
-    /** POST /propostes/{id}/fet: marca com a feta una proposta guardada que ja ha començat, amb valoració opcional. */
+    /**
+     * POST /propostes/{id}/fet: «L'hem fet» d'una proposta que ja ha començat (guardada o no), amb valoració
+     * d'1 a 5 estrelles i nota opcionals. L'assistent n'aprèn per a les properes propostes (FamilyFeedback).
+     */
     public function markDone(Request $request): Response
     {
         $p = $this->proposals->find($this->intParam($request->param('id'))) ?? $this->notFound();
-        if ($p['status'] !== 'saved' || $p['starts_on'] > self::today()) {
+        if ($p['status'] === 'discarded' || $p['starts_on'] > self::today()) {
             $this->notFound();
         }
+        $back = ProposalsController::back($request, '/guardats#fets');
         $v = Validator::make($request->all(), ['rating' => 'int|min_value:1|max_value:5', 'note' => 'max:500'],
             ['rating' => t('Valoració'), 'note' => t('Nota')]);
         if ($v->fails()) {
-            return $this->invalid('/guardats#fets', $v->errors(), $request->all());
+            return $this->invalid($back, $v->errors(), $request->all());
         }
         $data = $v->validated();
         $fields = [
@@ -144,7 +151,7 @@ final class FollowController extends Controller
                 'starts_on' => (string) $p['starts_on'], 'ends_on' => (string) $p['ends_on'], 'created_by' => Auth::id(),
             ]);
         }
-        return $this->redirect('/guardats#fets', t('S\'ha desat el viatge. Ho tindrem en compte a les properes propostes.'));
+        return $this->redirect($back, t('S\'ha desat el viatge. Ho tindrem en compte a les properes propostes.'));
     }
 
     /** POST /viatges-fets/{id}/esborra */

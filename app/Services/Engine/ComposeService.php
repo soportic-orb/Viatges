@@ -85,7 +85,8 @@ final class ComposeService
                 array_values((array) $prefs['child_interests']), $ctx)['places'];
         }
         $input = [
-            'destination' => ['name' => $proposal['destination_name'], 'country' => $proposal['country']],
+            // El tema diferencial (si n'hi ha) és el fil del pla: p. ex. «Tarraco romana».
+            'destination' => ['name' => $proposal['destination_name'], 'country' => $proposal['country'], 'theme' => (string) ($proposal['theme'] ?? '')],
             'kind' => $proposal['kind'],
             'starts_on' => $start->format('Y-m-d'),
             'ends_on' => $end->format('Y-m-d'),

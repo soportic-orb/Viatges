@@ -45,12 +45,16 @@ final class MockResponses
     private static function discover(array $in): array
     {
         $wanted = (array) ($in['trip_types'] ?? []);
-        $avoid = array_map('mb_strtolower', (array) ($in['history']['avoid'] ?? []));
+        // Com Claude: res de `history.avoid` ni de `never_again`; les de `already_proposed`, al final i amb un tema
+        // diferencial (el motor només les accepta si el tema és nou).
+        $avoid = array_map('mb_strtolower', array_merge((array) ($in['history']['avoid'] ?? []), (array) ($in['never_again'] ?? [])));
+        $proposed = array_map('mb_strtolower', array_column((array) ($in['already_proposed'] ?? []), 'name'));
         $list = array_values(array_filter(self::DESTINATIONS, static fn (array $d): bool => !in_array(mb_strtolower($d[0]), $avoid, true)));
-        // Primer les que encaixen amb els tipus demanats (ordre estable).
-        usort($list, static fn (array $a, array $b): int => (int) (array_intersect($b[7], $wanted) !== []) <=> (int) (array_intersect($a[7], $wanted) !== []));
+        // Primer les noves i, d'aquestes, les que encaixen amb els tipus demanats (ordre estable).
+        $rank = static fn (array $d): array => [in_array(mb_strtolower($d[0]), $proposed, true) ? 1 : 0, array_intersect($d[7], $wanted) !== [] ? 0 : 1];
+        usort($list, static fn (array $a, array $b): int => $rank($a) <=> $rank($b));
         $out = [];
-        foreach (array_slice($list, 0, 12) as $d) {
+        foreach (array_slice($list, 0, 15) as $d) {
             $out[] = [
                 'name' => $d[0], 'country' => $d[1], 'lat' => $d[2], 'lon' => $d[3], 'airport_iata' => $d[4],
                 'station' => $d[5], 'landmark' => $d[6], 'trip_types' => $d[7],
@@ -58,6 +62,8 @@ final class MockResponses
                     static fn (string $t): string => (string) (\App\Core\Config::get('catalog.trip_types', [])[$t] ?? $t), array_slice($d[7], 0, 2)
                 ))) . ', amb activitats per a totes les edats.',
                 'reason_es' => 'Buena opción para estas fechas, con actividades para todas las edades.',
+                'theme' => in_array(mb_strtolower($d[0]), $proposed, true) ? 'Ruta alternativa' : '',
+                'theme_es' => in_array(mb_strtolower($d[0]), $proposed, true) ? 'Ruta alternativa' : '',
             ];
         }
         return ['candidates' => $out];

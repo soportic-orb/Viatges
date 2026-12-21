@@ -12,9 +12,9 @@ final class ProposalRepository extends FamilyScopedRepository
 {
     protected string $table = 'proposals';
     protected array $columns = [
-        'proposal_run_id', 'kind', 'destination_key', 'destination_name', 'country', 'lat', 'lon', 'starts_on', 'ends_on',
+        'proposal_run_id', 'kind', 'destination_key', 'destination_name', 'theme', 'theme_es', 'country', 'lat', 'lon', 'starts_on', 'ends_on',
         'transport_mode', 'travel_minutes', 'reason', 'reason_es', 'score', 'score_breakdown', 'total_cents', 'currency', 'total_is_estimate',
-        'price_delta_cents', 'photo_id', 'status', 'composed_at', 'composition', 'compose_status', 'source_proposal_id', 'origin_family_id',
+        'price_delta_cents', 'photo_id', 'status', 'planned_at', 'planned_by', 'composed_at', 'composition', 'compose_status', 'source_proposal_id', 'origin_family_id',
     ];
     protected string $orderBy = 'score DESC, id';
 
@@ -54,6 +54,74 @@ final class ProposalRepository extends FamilyScopedRepository
         return $out;
     }
 
+    /**
+     * Destinacions que la família ja farà («Genial, ho farem!») o que ja ha fet: no es tornen a proposar
+     * en cap altre període, ni amb un altre tema.
+     *
+     * @return list<string> Claus de destinació
+     */
+    public function committedKeys(): array
+    {
+        $rows = Db::all(
+            "SELECT destination_key FROM proposals WHERE family_id = ? AND planned_at IS NOT NULL AND status <> 'discarded'
+             UNION SELECT destination_key FROM trips_done WHERE family_id = ?",
+            [$this->familyId(), $this->familyId()]
+        );
+        return array_values(array_unique(array_map(static fn (array $r): string => (string) $r['destination_key'], $rows)));
+    }
+
+    /**
+     * Noms de les destinacions (els de les propostes o dels viatges fets).
+     *
+     * @param list<string> $keys
+     * @return list<string>
+     */
+    public function namesFor(array $keys): array
+    {
+        if ($keys === []) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($keys), '?'));
+        $rows = Db::all(
+            "SELECT destination_key, MAX(destination_name) AS name FROM proposals WHERE family_id = ? AND destination_key IN ({$in}) GROUP BY destination_key
+             UNION SELECT destination_key, MAX(destination_name) FROM trips_done WHERE family_id = ? AND destination_key IN ({$in}) GROUP BY destination_key",
+            array_merge([$this->familyId()], $keys, [$this->familyId()], $keys)
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(string) $r['destination_key']] ??= (string) $r['name'];
+        }
+        return array_values($out);
+    }
+
+    /**
+     * Destinacions ja proposades (no descartades, encara vigents) en altres períodes de disponibilitat:
+     * clau => temes (en català; '' per a la proposta general). Una destinació no es torna a proposar en un
+     * altre període si no és amb un tema diferent.
+     *
+     * @return array<string, array{name: string, themes: list<string>}>
+     */
+    public function activeElsewhere(int $exceptWindowId, string $from): array
+    {
+        $rows = Db::all(
+            "SELECT p.destination_key, p.destination_name, p.theme FROM proposals p
+             LEFT JOIN proposal_runs r ON r.id = p.proposal_run_id AND r.family_id = p.family_id
+             WHERE p.family_id = ? AND p.status <> 'discarded' AND p.ends_on >= ?
+               AND (r.availability_window_id IS NULL OR r.availability_window_id <> ?)",
+            [$this->familyId(), $from, $exceptWindowId]
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $key = (string) $r['destination_key'];
+            $out[$key] ??= ['name' => (string) $r['destination_name'], 'themes' => []];
+            $theme = trim((string) ($r['theme'] ?? ''));
+            if (!in_array($theme, $out[$key]['themes'], true)) {
+                $out[$key]['themes'][] = $theme;
+            }
+        }
+        return $out;
+    }
+
     /** Claus de destinació ja proposades (no descartades) per a les mateixes dates: evita duplicats. */
     public function keysForDates(string $startsOn, string $endsOn): array
     {
@@ -62,6 +130,15 @@ final class ProposalRepository extends FamilyScopedRepository
             [$this->familyId(), $startsOn, $endsOn]
         );
         return array_map(static fn (array $r): string => (string) $r['destination_key'], $rows);
+    }
+
+    /** En moure una proposta: esborra les noves (no guardades) de la mateixa destinació per a les mateixes dates. */
+    public function deleteUnsavedSame(string $destinationKey, string $startsOn, string $endsOn, int $exceptId): int
+    {
+        return Db::query(
+            "DELETE FROM proposals WHERE family_id = ? AND destination_key = ? AND starts_on = ? AND ends_on = ? AND status = 'new' AND id <> ?",
+            [$this->familyId(), $destinationKey, $startsOn, $endsOn, $exceptId]
+        )->rowCount();
     }
 
     /** Esborra les propostes noves (no guardades) d'execucions anteriors de la mateixa finestra. */
