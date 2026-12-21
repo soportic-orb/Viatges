@@ -180,6 +180,8 @@ return static function (Router $router): void {
             $r->group('/admin', [RequireSuperadmin::class], static function (Router $r): void {
                 $r->get('/', [AdminDashboardController::class, 'index'], 'admin');
                 $r->get('/registre', [AdminDashboardController::class, 'audit'], 'admin.audit');
+                $r->post('/propostes/refer', [AdminDashboardController::class, 'refreshProposals']);
+                $r->post('/propostes/refer/atura', [AdminDashboardController::class, 'cancelRefresh']);
                 $r->get('/errors', [ErrorsController::class, 'index'], 'admin.errors');
                 $r->post('/errors/exporta', [ErrorsController::class, 'export']);
 

@@ -599,6 +599,15 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
   - Commons `imageinfo`: https://www.mediawiki.org/wiki/API:Imageinfo (`iiurlwidth`, `extmetadata` amb `Artist`, `LicenseShortName`, `LicenseUrl`).
   - Nominatim: política https://operations.osmfoundation.org/policies/nominatim/ (màxim 1 petició per segon, User-Agent identificatiu, resultats en memòria cau, res d'ús massiu) i `reverse` https://nominatim.org/release-docs/latest/api/Reverse/ (`format=jsonv2`, `zoom`, `layer`, `accept-language`). Per complir-la: només activitats sense població d'OSM ni de Wikidata, com a màxim 30 per lot, 1,1 s entre crides, memòria cau d'un any i quota pròpia.
 
+
+### Després de 0.11.0 — Refer totes les propostes des del panell (0.12.0)
+
+- **Botó al panell** (inici d'Administració, `POST /admin/propostes/refer`, només superadmin, a `audit_log`): programa per a la nit el refet de les propostes vigents de **totes les famílies actives** (decisió de l'usuari). Es pot aturar (`POST /admin/propostes/refer/atura`); les execucions ja començades acaben.
+- **Què es refà:** els períodes futurs que ja tenien propostes tornen a passar pel motor actual (les propostes noves se substitueixen, com sempre). Les **guardades** i les de «Genial, ho farem!» es **recalculen al seu període** amb la mateixa destinació i tema, com en «moure» (decisió de l'usuari): conserven l'id, l'estat, els vots, les comparticions i la vigilància de preu (que es rebasa al preu nou). El pla dia a dia es torna a redactar quan s'obre la proposta. Les descartades i les de dates passades no es toquen.
+- **De nit** (decisió de l'usuari: franja amb límit): la tasca `proposals-refresh` comença a la 01:05 i la feina `proposals.refresh` es torna a encuar cada 5 minuts fins a les 06:00, amb com a molt 2 execucions alhora i 20 per nit. S'atura si el pressupost de Claude del mes s'esgota (per no omplir les propostes de preus estimats) i continua la nit següent. Configurable amb `ENGINE_REFRESH_START_HOUR`, `ENGINE_REFRESH_END_HOUR`, `ENGINE_REFRESH_PER_NIGHT` i `ENGINE_REFRESH_PARALLEL` (valors per defecte al codi).
+- **Estat:** a `settings` (`proposals.refresh`): data de la petició, comptadors, ids de propostes ja intentades i execucions en curs; cap dada personal. Un període compta com a refet si té una execució posterior a la petició; una guardada, si la seva execució és posterior. El panell només mostra comptadors (fets i pendents per tipus, execucions de la nit i el motiu d'aturada).
+- **OTA:** sense migració ni passos manuals; claus noves opcionals de `.env`.
+
 ## 13. Decisions preses
 
 Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):

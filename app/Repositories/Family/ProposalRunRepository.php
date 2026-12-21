@@ -44,6 +44,25 @@ final class ProposalRunRepository extends FamilyScopedRepository
         return $out;
     }
 
+    /**
+     * Finestres futures que ja havien tingut propostes i que no s'han tornat a calcular des de $since
+     * (per refer-les amb el motor actual). Les més properes primer.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function windowsToRefresh(string $today, string $since, int $limit): array
+    {
+        return Db::all(
+            "SELECT w.id, w.starts_on, w.ends_on FROM availability_windows w
+             WHERE w.family_id = ? AND w.starts_on > ?
+               AND EXISTS (SELECT 1 FROM proposal_runs r WHERE r.family_id = w.family_id AND r.availability_window_id = w.id)
+               AND NOT EXISTS (SELECT 1 FROM proposal_runs r WHERE r.family_id = w.family_id AND r.availability_window_id = w.id
+                                 AND (r.created_at >= ? OR r.status IN ('pending', 'running')))
+             ORDER BY w.starts_on LIMIT " . max(1, $limit),
+            [$this->familyId(), $today, $since]
+        );
+    }
+
     /** @return array<string, mixed> Estat intermedi descodificat */
     public static function state(array $run): array
     {

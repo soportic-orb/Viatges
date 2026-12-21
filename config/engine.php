@@ -24,6 +24,15 @@ return [
         'horizon_days' => (int) Config::env('ENGINE_AUTO_HORIZON_DAYS', 365),
     ],
 
+    // Refer les propostes des del panell (0.12.0): de nit, entre start_hour i end_hour (hora de Madrid), com a molt
+    // per_night execucions del motor per nit i parallel alhora. S'atura si s'esgota el pressupost de Claude.
+    'refresh' => [
+        'start_hour' => (int) Config::env('ENGINE_REFRESH_START_HOUR', 1),
+        'end_hour' => (int) Config::env('ENGINE_REFRESH_END_HOUR', 6),
+        'per_night' => (int) Config::env('ENGINE_REFRESH_PER_NIGHT', 20),
+        'parallel' => (int) Config::env('ENGINE_REFRESH_PARALLEL', 2),
+    ],
+
     // Pesos per defecte de la puntuació (la família els pot sobreescriure a preferences.score_weights).
     'score_weights' => [
         'price' => 30,

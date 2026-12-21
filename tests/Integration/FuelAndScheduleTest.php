@@ -62,20 +62,20 @@ final class FuelAndScheduleTest extends DatabaseTestCase
     {
         $tz = new \DateTimeZone('Europe/Madrid');
         $scheduler = new Scheduler();
-        self::assertSame(['db-backup', 'cache-cleanup'], $scheduler->tick(new \DateTimeImmutable('2027-01-10 03:20', $tz)));
+        self::assertSame(['proposals-refresh', 'db-backup', 'cache-cleanup'], $scheduler->tick(new \DateTimeImmutable('2027-01-10 03:20', $tz)));
         self::assertSame([], $scheduler->tick(new \DateTimeImmutable('2027-01-10 05:00', $tz)));
         self::assertSame(['fuel-prices'], $scheduler->tick(new \DateTimeImmutable('2027-01-10 06:31', $tz)));
         self::assertSame(['price-watch', 'auto-proposals'], $scheduler->tick(new \DateTimeImmutable('2027-01-10 23:59', $tz)));
         self::assertSame([], $scheduler->tick(new \DateTimeImmutable('2027-01-10 23:59', $tz)));
-        self::assertSame(['db-backup', 'cache-cleanup', 'fuel-prices'], $scheduler->tick(new \DateTimeImmutable('2027-01-11 07:00', $tz)));
+        self::assertSame(['proposals-refresh', 'db-backup', 'cache-cleanup', 'fuel-prices'], $scheduler->tick(new \DateTimeImmutable('2027-01-11 07:00', $tz)));
         // Les escapades del divendres només es llancen en divendres (2027-01-15).
         self::assertSame(['price-watch'], $scheduler->tick(new \DateTimeImmutable('2027-01-11 08:30', $tz)));
         self::assertSame(['auto-proposals'], $scheduler->tick(new \DateTimeImmutable('2027-01-11 09:30', $tz)));
-        self::assertSame(['db-backup', 'cache-cleanup', 'fuel-prices', 'price-watch', 'weekly-getaways'],
+        self::assertSame(['proposals-refresh', 'db-backup', 'cache-cleanup', 'fuel-prices', 'price-watch', 'weekly-getaways'],
             $scheduler->tick(new \DateTimeImmutable('2027-01-15 08:06', $tz)));
-        self::assertSame(['backup.db', 'cache.cleanup', 'fuel.refresh', 'prices.watch', 'proposals.auto',
-            'backup.db', 'cache.cleanup', 'fuel.refresh', 'prices.watch', 'proposals.auto',
-            'backup.db', 'cache.cleanup', 'fuel.refresh', 'prices.watch', 'getaways.weekly'],
+        self::assertSame(['proposals.refresh', 'backup.db', 'cache.cleanup', 'fuel.refresh', 'prices.watch', 'proposals.auto',
+            'proposals.refresh', 'backup.db', 'cache.cleanup', 'fuel.refresh', 'prices.watch', 'proposals.auto',
+            'proposals.refresh', 'backup.db', 'cache.cleanup', 'fuel.refresh', 'prices.watch', 'getaways.weekly'],
             array_column(Db::all('SELECT type FROM jobs ORDER BY id'), 'type'));
     }
 
