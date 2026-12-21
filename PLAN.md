@@ -608,6 +608,14 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - **Estat:** a `settings` (`proposals.refresh`): data de la petició, comptadors, ids de propostes ja intentades i execucions en curs; cap dada personal. Un període compta com a refet si té una execució posterior a la petició; una guardada, si la seva execució és posterior. El panell només mostra comptadors (fets i pendents per tipus, execucions de la nit i el motiu d'aturada).
 - **OTA:** sense migració ni passos manuals; claus noves opcionals de `.env`.
 
+### Després de 0.12.0 — On dinar i on sopar al pla dia a dia (0.13.0)
+
+- **Causa:** el servidor d'Overpass per defecte (overpass.private.coffee) respon des del desembre del 2026 amb un error intern (HTTP 200 amb una pàgina HTML) i l'únic servidor de recanvi configurat era el mateix. Per això el pla no rebia cap restaurant. Les consultes fallides no es desen a la memòria cau.
+- **Servidor de recanvi:** s'hi afegeix sempre `https://ovp.dresel.systems/api/interpreter` (constant `OverpassPlacesProvider::BUILTIN_FALLBACKS`), encara que el `.env` tingui un `OVERPASS_FALLBACK_URLS` antic. És una instància europea gratuïta per a aplicacions, sense clau, amb un màxim de 4 consultes simultànies per IP i User-Agent identificatiu. Condicions consultades el 21-12-2026 a https://wiki.openstreetmap.org/wiki/Overpass_API. Les respostes amb `remark` d'error (consulta interrompuda) també fan saltar al servidor següent.
+- **On menjar el tria el servidor, no Claude** (decisió de l'usuari): Claude ja no rep restaurants i redacta les franges del dia. `MealPicker` hi afegeix 2 opcions per dinar, a prop de les parades del matí, i 2 per sopar, a prop de l'última parada del dia. Primer surten els restaurants, després les cafeteries, sense repetir el dinar al sopar. Si n'hi ha pocs, el radi s'amplia (1,2 km, 3 km i 8 km). Les consultes passen per la memòria cau compartida de 30 dies, amb el punt arrodonit (~100 m). No es crida Claude de més.
+- **Plans ja redactats** (decisió de l'usuari): en obrir un pla amb dies sense on menjar, s'encua la feina `engine.meals`, com a molt una vegada al dia per proposta. Aquesta feina els busca sense tornar a cridar Claude. Mentrestant, el pla diu que s'estan buscant. Si OpenStreetMap no en té cap a prop, es diu i es mostra «Busca restaurants a prop», que obre el mapa d'OpenStreetMap a la zona del dia. Si el proveïdor no respon, el dia no es marca com a cercat i es torna a provar l'endemà.
+- **OTA:** sense migració ni passos manuals. Els dies desen `lunch`, `dinner`, `meal_anchors` i `meals_checked_on` dins de `proposal_items.data`.
+
 ## 13. Decisions preses
 
 Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):
@@ -624,7 +632,7 @@ Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):
 10. **OTA**: per **tags `vX.Y.Z`** de la branca principal, amb *deploy key* de només lectura si el repositori és privat.
 11. **Correus**: en l'idioma de l'usuari destinatari (català o castellà, decisió 16); remitent configurable a `.env` (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`).
 
-12. **Overpass** (validada el 20-12-2026, opció a): Viatges es considera ús no comercial (sense ingressos) i fa servir la instància principal (`https://overpass-api.de/api/interpreter`) amb un ritme molt baix i memòria cau de 30 dies. Si la política o l'ús canvien, n'hi ha prou de canviar `OVERPASS_URL`.
+12. **Overpass** (validada el 20-12-2026, opció a): Viatges es considera ús no comercial (sense ingressos) i fa servir la instància principal (`https://overpass-api.de/api/interpreter`) amb un ritme molt baix i memòria cau de 30 dies. Si la política o l'ús canvien, n'hi ha prou de canviar `OVERPASS_URL`. *Actualització:* vegeu la nota d'Overpass al §12 (Private.coffee per defecte) i la secció de 0.13.0 (servidor de recanvi dresel.systems).
 
 14. **Destinatari d'una compartició** (validada el 20-12-2026): desplegable amb les famílies actives (nom visible en compartir, `share_display_name`, o el nom si no n'hi ha), més l'opció «Totes les famílies».
 15. **Dates d'un clon** (validada el 20-12-2026): la família que clona tria una finestra pròpia del calendari (primer les de durada semblant) i es recalculen transport, allotjament i activitats amb les seves dades.

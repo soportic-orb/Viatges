@@ -27,6 +27,7 @@ final class ComposeService
         private readonly ProposalRepository $proposals = new ProposalRepository(),
         private readonly ProposalItemRepository $items = new ProposalItemRepository(),
         private readonly AiService $ai = new AiService(),
+        private readonly MealPicker $meals = new MealPicker(),
     ) {
     }
 
@@ -176,44 +177,52 @@ final class ComposeService
             array_values(array_unique($ids))
         )));
         $walkPoints = $resolve((array) ($data['walk']['point_ids'] ?? []));
-        Db::transaction(function () use ($proposalId, $data, $built, $lodgingItem, $result, $resolve, $walkPoints): void {
-            $this->items->deleteKind($proposalId, 'day');
-            $days = $data['days'];
-            usort($days, static fn (array $a, array $b): int => $a['day_number'] <=> $b['day_number']);
-            foreach ($days as $pos => $day) {
-                $slots = [];
-                $catalogIds = [];
-                foreach (self::orderedSlots((array) $day['slots']) as $slot) {
-                    $stops = [];
-                    foreach ((array) $slot['stops'] as $stop) {
-                        $place = $resolve([(string) $stop['place_id']])[0] ?? null;
-                        if ($place === null) {
-                            continue;
-                        }
-                        if (isset($place['activity_id'])) {
-                            $catalogIds[] = (int) $place['activity_id'];
-                        }
-                        $stops[] = ['place' => $place, 'time' => self::time((string) $stop['time']),
-                            'duration_min' => (int) $stop['duration_min'], 'why' => (string) $stop['why'], 'why_es' => (string) $stop['why_es']];
+        $days = $data['days'];
+        usort($days, static fn (array $a, array $b): int => $a['day_number'] <=> $b['day_number']);
+        $rows = [];
+        $center = ['lat' => (float) $p['lat'], 'lon' => (float) $p['lon']];
+        foreach ($days as $pos => $day) {
+            $slots = [];
+            $catalogIds = [];
+            foreach (self::orderedSlots((array) $day['slots']) as $slot) {
+                $stops = [];
+                foreach ((array) $slot['stops'] as $stop) {
+                    $place = $resolve([(string) $stop['place_id']])[0] ?? null;
+                    if ($place === null) {
+                        continue;
                     }
-                    if ($stops !== []) {
-                        $slots[] = ['part' => $slot['part'], 'stops' => $stops];
+                    if (isset($place['activity_id'])) {
+                        $catalogIds[] = (int) $place['activity_id'];
                     }
+                    $stops[] = ['place' => $place, 'time' => self::time((string) $stop['time']),
+                        'duration_min' => (int) $stop['duration_min'], 'why' => (string) $stop['why'], 'why_es' => (string) $stop['why_es']];
                 }
-                $this->items->insert([
-                    'proposal_id' => $proposalId, 'kind' => 'day', 'position' => $pos, 'day_number' => (int) $day['day_number'],
-                    'title' => mb_substr((string) $day['title'], 0, 190),
-                    'data' => ['summary' => $day['summary'], 'pace' => $day['pace'],
-                        'title_es' => mb_substr((string) ($day['title_es'] ?? ''), 0, 190), 'summary_es' => $day['summary_es'] ?? null,
-                        'slots' => $slots,
-                        'lunch' => $resolve((array) $day['lunch_ids']),
-                        'dinner' => $resolve((array) $day['dinner_ids']),
-                        // Compatibilitat amb la vista compartida: activitats de la proposta que surten al dia.
-                        'activity_item_ids' => array_values(array_filter(array_map(
-                            static fn (int $id): ?int => $built['activity_items'][$id] ?? null, array_values(array_unique($catalogIds))
-                        )))],
-                    'price_kind' => 'estimated',
-                ]);
+                if ($stops !== []) {
+                    $slots[] = ['part' => $slot['part'], 'stops' => $stops];
+                }
+            }
+            $dayData = ['summary' => $day['summary'], 'pace' => $day['pace'],
+                'title_es' => mb_substr((string) ($day['title_es'] ?? ''), 0, 190), 'summary_es' => $day['summary_es'] ?? null,
+                'slots' => $slots,
+                // Compatibilitat amb la vista compartida: activitats de la proposta que surten al dia.
+                'activity_item_ids' => array_values(array_filter(array_map(
+                    static fn (int $id): ?int => $built['activity_items'][$id] ?? null, array_values(array_unique($catalogIds))
+                )))];
+            // On dinar i on sopar: els tria el servidor a prop de les parades del dia (no Claude).
+            $dayData = MealPicker::withMeals($dayData, $p['lat'] !== null && $p['lon'] !== null
+                ? $this->meals->forDay($dayData, $center, $ctx)
+                : ['lunch' => [], 'dinner' => [], 'anchors' => ['lunch' => $center, 'dinner' => $center], 'fetched' => false]);
+            $rows[] = [
+                'proposal_id' => $proposalId, 'kind' => 'day', 'position' => $pos, 'day_number' => (int) $day['day_number'],
+                'title' => mb_substr((string) $day['title'], 0, 190),
+                'data' => $dayData,
+                'price_kind' => 'estimated',
+            ];
+        }
+        Db::transaction(function () use ($proposalId, $data, $lodgingItem, $result, $walkPoints, $rows): void {
+            $this->items->deleteKind($proposalId, 'day');
+            foreach ($rows as $row) {
+                $this->items->insert($row);
             }
             $this->proposals->update($proposalId, [
                 'composition' => [

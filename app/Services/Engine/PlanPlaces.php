@@ -10,17 +10,17 @@ use App\Services\Providers\CallContext;
 use App\Services\Travel\TravelData;
 
 /**
- * Llocs reals per al pla dia a dia d'una destinació: activitats adequades a les edats (catàleg global),
- * punts d'interès del centre històric i on menjar (OSM via Overpass, una sola consulta per destinació
- * amb memòria cau compartida de 30 dies). Cada lloc rep un identificador curt per a Claude
- * (a = activitat, p = punt d'interès, r = on menjar) i es desa sencer al pla: Claude no pot inventar llocs.
+ * Llocs reals per al pla dia a dia d'una destinació: activitats adequades a les edats (catàleg global) i
+ * punts d'interès del centre històric (OSM via Overpass, una sola consulta per destinació amb memòria cau
+ * compartida de 30 dies). Cada lloc rep un identificador curt per a Claude (a = activitat, p = punt
+ * d'interès) i es desa sencer al pla: Claude no pot inventar llocs. On menjar no passa per Claude: des de
+ * 0.13.0 el tria el servidor a prop de les parades de cada dia (MealPicker).
  */
 final class PlanPlaces
 {
     public const GUIDE_RADIUS_M = 2500;
     private const MAX_ACTIVITIES = 14;
     private const MAX_SIGHTS = 12;
-    private const MAX_FOOD = 15;
 
     public function __construct(
         private readonly TravelData $travel = new TravelData(),
@@ -50,41 +50,29 @@ final class PlanPlaces
             ]);
         }
 
-        $query = new PlacesQuery($lat, $lon, self::GUIDE_RADIUS_M, array_merge(array_keys(PlacesQuery::FOOD), array_keys(PlacesQuery::SIGHTS)), 150);
+        $query = new PlacesQuery($lat, $lon, self::GUIDE_RADIUS_M, array_keys(PlacesQuery::SIGHTS), 60);
         $result = $this->travel->places($query, $ctx);
         $sights = [];
-        $food = [];
         $taken = array_map(static fn (array $p): string => mb_strtolower($p['name']), $places);
         foreach ((array) ($result->data['places'] ?? []) as $place) {
             $category = (string) ($place['category'] ?? '');
             if (!isset($place['lat'], $place['lon']) || in_array(mb_strtolower((string) $place['name']), $taken, true)) {
                 continue;
             }
-            $isFood = isset(PlacesQuery::FOOD[$category]);
-            if (!$isFood && !isset(PlacesQuery::SIGHTS[$category])) {
+            if (!isset(PlacesQuery::SIGHTS[$category])) {
                 continue;
             }
-            $snap = self::snapshot($isFood ? 'food' : 'sight', $category, (string) $place['name'], (float) $place['lat'], (float) $place['lon'], $lat, $lon, [
+            $sights[] = self::snapshot('sight', $category, (string) $place['name'], (float) $place['lat'], (float) $place['lon'], $lat, $lon, [
                 'url' => $place['website'] ?? null,
                 'osm_ref' => (string) ($place['osm_id'] ?? ''),
                 'opening_hours' => $place['opening_hours'] ?? null,
-                'cuisine' => $place['cuisine'] ?? null,
             ]);
-            if ($isFood) {
-                $food[] = $snap;
-            } else {
-                $sights[] = $snap;
-            }
         }
         // Els més cèntrics primer: el centre de la destinació sol ser el nucli antic.
         $byDistance = static fn (array $x, array $y): int => $x['distance_m'] <=> $y['distance_m'];
         usort($sights, $byDistance);
-        usort($food, static fn (array $x, array $y): int => [$x['type'] !== 'restaurant', $x['distance_m']] <=> [$y['type'] !== 'restaurant', $y['distance_m']]);
         foreach (array_slice($sights, 0, self::MAX_SIGHTS) as $i => $snap) {
             $places['p' . ($i + 1)] = $snap;
-        }
-        foreach (array_slice($food, 0, self::MAX_FOOD) as $i => $snap) {
-            $places['r' . ($i + 1)] = $snap;
         }
         return ['places' => $places, 'fetched' => $result->hasData()];
     }
@@ -93,11 +81,11 @@ final class PlanPlaces
      * Entrada per a Claude: només el que cal per triar (sense enllaços ni coordenades).
      *
      * @param array<string, array<string, mixed>> $places
-     * @return array{activities: list<array<string, mixed>>, sights: list<array<string, mixed>>, restaurants: list<array<string, mixed>>}
+     * @return array{activities: list<array<string, mixed>>, sights: list<array<string, mixed>>}
      */
     public static function forPrompt(array $places): array
     {
-        $out = ['activities' => [], 'sights' => [], 'restaurants' => []];
+        $out = ['activities' => [], 'sights' => []];
         foreach ($places as $id => $p) {
             $base = ['id' => $id, 'name' => $p['name'], 'type' => $p['type'], 'distance_km' => round($p['distance_m'] / 1000, 1)];
             if ($p['group'] === 'activity') {
@@ -105,8 +93,6 @@ final class PlanPlaces
                     'effort' => $p['effort'] ?? null, 'free' => $p['is_free'] ?? null, 'opening_hours' => $p['opening_hours'] ?? null];
             } elseif ($p['group'] === 'sight') {
                 $out['sights'][] = $base;
-            } else {
-                $out['restaurants'][] = $base + ['cuisine' => $p['cuisine'] ?? null, 'opening_hours' => $p['opening_hours'] ?? null];
             }
         }
         return $out;

@@ -52,12 +52,21 @@ final class OverpassPlacesProvider implements PlacesProvider
         throw $last ?? new ProviderException('Overpass: cap servidor configurat');
     }
 
+    /**
+     * Servidors de recanvi que s'afegeixen sempre al final, encara que el .env en tingui d'altres (un .env
+     * copiat d'un .env.example antic podria no tenir-ne cap que funcioni).
+     */
+    public const BUILTIN_FALLBACKS = ['https://ovp.dresel.systems/api/interpreter'];
+
     /** @return list<string> Servidor principal i alternatius, sense repetits. */
     public static function urls(): array
     {
         $urls = [(string) Config::get('providers.overpass.url')];
         foreach (explode(',', (string) Config::get('providers.overpass.fallback_urls', '')) as $url) {
             $urls[] = trim($url);
+        }
+        foreach (self::BUILTIN_FALLBACKS as $url) {
+            $urls[] = $url;
         }
         return array_values(array_unique(array_filter($urls, static fn (string $u): bool => $u !== '')));
     }
@@ -87,6 +96,11 @@ final class OverpassPlacesProvider implements PlacesProvider
     {
         if (!isset($data['elements']) || !is_array($data['elements'])) {
             throw new ProviderException('Overpass: resposta sense elements');
+        }
+        // Si el servidor s'atura a mitja consulta (temps o memòria), ho diu a `remark` i la llista pot quedar
+        // buida o a mitges: no es dona per bona (ni es desa a la memòria cau) i es prova el servidor següent.
+        if (preg_match('/runtime error|timed out|out of memory/i', (string) ($data['remark'] ?? '')) === 1) {
+            throw new ProviderException('Overpass: consulta interrompuda pel servidor');
         }
         $places = [];
         $seen = [];

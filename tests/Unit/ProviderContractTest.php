@@ -200,7 +200,9 @@ final class ProviderContractTest extends TestCase
     {
         Config::set('providers.overpass.url', 'https://principal.example/api/interpreter');
         Config::set('providers.overpass.fallback_urls', 'https://alternatiu.example/api/interpreter, https://principal.example/api/interpreter');
-        $this->assertSame(['https://principal.example/api/interpreter', 'https://alternatiu.example/api/interpreter'], OverpassPlacesProvider::urls());
+        // El servidor integrat de recanvi va sempre al final, encara que el .env no el tingui.
+        $this->assertSame(['https://principal.example/api/interpreter', 'https://alternatiu.example/api/interpreter',
+            ...OverpassPlacesProvider::BUILTIN_FALLBACKS], OverpassPlacesProvider::urls());
 
         $stack = HandlerStack::create(new MockHandler([
             new Response(406),
@@ -210,6 +212,24 @@ final class ProviderContractTest extends TestCase
         $stack->push(Middleware::history($this->history));
         $data = (new OverpassPlacesProvider(new HttpClient(new Client(['handler' => $stack]))))->around(new PlacesQuery(41.98, 2.82, 2000, ['museum']));
         $this->assertSame('alternatiu.example', $this->request(1)->getUri()->getHost());
+        $this->assertNotSame([], $data['places']);
+    }
+
+    public function testOverpassSaltaUnServidorAmbErrorIntern(): void
+    {
+        Config::set('providers.overpass.url', 'https://principal.example/api/interpreter');
+        Config::set('providers.overpass.fallback_urls', 'https://alternatiu.example/api/interpreter');
+        $stack = HandlerStack::create(new MockHandler([
+            // Com overpass.private.coffee el desembre del 2026: 200 amb una pàgina d'error en HTML.
+            new Response(200, ['Content-Type' => 'text/html'], '<html><p><strong>Error</strong>: runtime error: open64: 2 No such file</p></html>'),
+            // Consulta interrompuda: JSON vàlid però amb `remark` d'error (no es pot donar per bona).
+            new Response(200, ['Content-Type' => 'application/json'], '{"elements":[],"remark":"runtime error: Query timed out"}'),
+            new Response(200, ['Content-Type' => 'application/json'], (string) file_get_contents(dirname(__DIR__) . '/Fixtures/providers/overpass.json')),
+        ]));
+        $this->history = [];
+        $stack->push(Middleware::history($this->history));
+        $data = (new OverpassPlacesProvider(new HttpClient(new Client(['handler' => $stack]))))->around(new PlacesQuery(41.98, 2.82, 2000, ['museum']));
+        $this->assertSame(parse_url(OverpassPlacesProvider::BUILTIN_FALLBACKS[0], PHP_URL_HOST), $this->request(2)->getUri()->getHost());
         $this->assertNotSame([], $data['places']);
     }
 

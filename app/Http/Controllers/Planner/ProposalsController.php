@@ -16,6 +16,7 @@ use App\Repositories\Family\ProposalRunRepository;
 use App\Repositories\Family\ShareRepository;
 use App\Repositories\FamilyRepository;
 use App\Services\Engine\ComposeService;
+use App\Services\Engine\MealPicker;
 use App\Services\Engine\Engine;
 use App\Services\Engine\ProposalPresenter;
 use App\Services\Engine\Scorer;
@@ -231,6 +232,10 @@ final class ProposalsController extends Controller
             $p = $this->proposals->find($id) ?? $p;
         }
         $items = $this->items->forProposal($id);
+        // Dies sense on menjar (plans anteriors a 0.13.0 o sense dades aleshores): es busquen en segon pla.
+        if (MealPicker::requestIfMissing($p, array_values(array_filter($items, static fn (array $i): bool => $i['kind'] === 'day')))) {
+            $p = $this->proposals->find($id) ?? $p;
+        }
         $stored = json_decode((string) ($p['score_breakdown'] ?? 'null'), true) ?: [];
         $ctx = FamilyContext::require();
         $access = new SharedAccess();

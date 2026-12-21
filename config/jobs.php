@@ -11,6 +11,7 @@ return [
     'cache.cleanup' => App\Jobs\CleanupCacheJob::class,
     'engine.phase' => App\Jobs\EngineJob::class,
     'engine.compose' => App\Jobs\ComposePlanJob::class,
+    'engine.meals' => App\Jobs\MealsJob::class,
     'prices.watch' => App\Jobs\PriceWatchJob::class,
     'getaways.weekly' => App\Jobs\WeeklyGetawaysJob::class,
     'proposals.auto' => App\Jobs\AutoProposalsJob::class,

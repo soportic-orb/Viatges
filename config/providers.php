@@ -95,7 +95,9 @@ return [
         // gran part del trànsit d'aplicacions. Per defecte, la instància pública de Private.coffee (sense
         // límits, ús en aplicacions permès); si falla, es proven les alternatives (separades per comes).
         'url' => (string) Config::env('OVERPASS_URL', 'https://overpass.private.coffee/api/interpreter'),
-        'fallback_urls' => (string) Config::env('OVERPASS_FALLBACK_URLS', 'https://overpass.private.coffee/api/interpreter'),
+        // dresel.systems: instància europea lliure per a aplicacions (màx. 4 consultes simultànies per IP,
+        // amb User-Agent identificatiu). Consultat el 21-12-2026 a https://wiki.openstreetmap.org/wiki/Overpass_API.
+        'fallback_urls' => (string) Config::env('OVERPASS_FALLBACK_URLS', 'https://ovp.dresel.systems/api/interpreter'),
     ],
     'wikivoyage' => [
         // ca.wikivoyage.org no existeix: es consulta l'edició en castellà i, si no hi ha l'article, l'anglesa.
