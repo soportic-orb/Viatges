@@ -35,7 +35,7 @@ final class OverpassPlacesProvider implements PlacesProvider
     public function around(PlacesQuery $query): array
     {
         $form = ['data' => self::buildQuery($query)];
-        // Una àrea sencera (cerca per zones de Catalunya) triga més que el voltant d'un punt.
+        // Una àrea sencera (cerca per zones d'una comunitat) triga més que el voltant d'un punt.
         $timeout = $query->bbox !== null ? 100.0 : 35.0;
         $last = null;
         // Si un servidor rebutja la petició (406, 429, 5xx) o no respon, es prova el següent.

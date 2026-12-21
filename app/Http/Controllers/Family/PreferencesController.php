@@ -12,6 +12,7 @@ use App\Core\FamilyContext;
 use App\Repositories\Family\PreferencesRepository;
 use App\Services\Providers\CallContext;
 use App\Services\Family\OriginLocator;
+use App\Services\Geo\SpainRegions;
 
 /**
  * Preferències de la família (només family_admin): origen, pressupost, tipus de viatge,
@@ -36,7 +37,9 @@ final class PreferencesController extends Controller
                 'child_interests' => $this->catalog('child_interests'),
                 'effort_levels' => $this->catalog('effort_levels'),
                 'getaway_scope' => $this->catalog('getaway_scope'),
+                'regions' => SpainRegions::options(),
             ],
+            'region' => OriginLocator::regionOf($this->preferences->current()),
         ]);
     }
 
@@ -71,6 +74,12 @@ final class PreferencesController extends Controller
         $existing = $this->preferences->current();
         $place = $c['origin_place'];
         [$lat, $lon, $label] = [$existing['origin_lat'] ?? null, $existing['origin_lon'] ?? null, $existing['origin_label'] ?? null];
+        // Comunitat autònoma: la triada al formulari; si s'ha canviat la població i la família no ha tocat
+        // el desplegable, la que indiqui la nova localització.
+        $previousRegion = OriginLocator::regionOf($existing);
+        $postedRegion = (string) $request->input('origin_region', '');
+        $postedRegion = SpainRegions::isCode($postedRegion) ? $postedRegion : null;
+        $region = $postedRegion ?? ($existing['origin_region'] ?? null);
         $notice = null;
         if ($place === null) {
             [$lat, $lon, $label] = [null, null, null];
@@ -78,6 +87,9 @@ final class PreferencesController extends Controller
             // Geocodificació un sol cop (memòria cau compartida): només el text de la població, cap altra dada.
             $found = (new OriginLocator())->locate((string) $place, new CallContext(FamilyContext::require()->familyId, 'config'));
             [$lat, $lon, $label] = [$found['lat'], $found['lon'], $found['label']];
+            if ($found['region'] !== null && ($postedRegion === null || $postedRegion === $previousRegion)) {
+                $region = $found['region'];
+            }
             if ($lat === null) {
                 $notice = $found['estimate']
                     ? ' ' . t('Ara no s\'ha pogut localitzar la població; es tornarà a provar en desar de nou.')
@@ -91,6 +103,7 @@ final class PreferencesController extends Controller
             'origin_label' => $label,
             'origin_lat' => $lat,
             'origin_lon' => $lon,
+            'origin_region' => $region,
             'budget_per_night_cents' => (int) $c['budget_per_night'] * 100,
             'getaway_max_cents' => (int) $c['getaway_max'] * 100,
             'trip_max_travel_minutes' => (int) round((float) $c['trip_max_travel_hours'] * 60),

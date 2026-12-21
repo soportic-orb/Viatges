@@ -171,8 +171,15 @@ final class CalendarTest extends HttpTestCase
 
     public function testLaMigracioCarregaElsFestiusOficials(): void
     {
-        self::assertSame(12, (int) Db::first("SELECT COUNT(*) AS n FROM holidays WHERE YEAR(date) = 2026")['n']);
-        self::assertSame(12, (int) Db::first("SELECT COUNT(*) AS n FROM holidays WHERE YEAR(date) = 2027")['n']);
-        self::assertSame('Divendres Sant', Db::first("SELECT name FROM holidays WHERE date = '2027-03-26'")['name']);
+        self::assertSame(12, (int) Db::first("SELECT COUNT(*) AS n FROM holidays WHERE region = 'CT' AND YEAR(date) = 2026")['n']);
+        self::assertSame(12, (int) Db::first("SELECT COUNT(*) AS n FROM holidays WHERE region = 'CT' AND YEAR(date) = 2027")['n']);
+        self::assertSame('Divendres Sant', Db::first("SELECT name FROM holidays WHERE region = 'CT' AND date = '2027-03-26'")['name']);
+        // Migració 014: totes les comunitats i Ceuta i Melilla (BOE), amb les nacionals i les pròpies.
+        foreach ([2026, 2027] as $year) {
+            self::assertSame(19, (int) Db::first('SELECT COUNT(DISTINCT region) AS n FROM holidays WHERE YEAR(date) = ?', [$year])['n']);
+        }
+        self::assertSame('Fiesta de la Comunidad de Madrid', Db::first("SELECT name FROM holidays WHERE region = 'MD' AND date = '2026-05-02'")['name']);
+        self::assertNull(Db::first("SELECT id FROM holidays WHERE region = 'MD' AND date = '2026-12-26'"), 'Sant Esteve només és festiu a Catalunya i les Balears');
+        self::assertSame(12, (int) Db::first("SELECT COUNT(*) AS n FROM holidays WHERE region = 'AN' AND YEAR(date) = 2027")['n']);
     }
 }

@@ -201,7 +201,6 @@ return [
     'Festius dels propers 12 mesos' => 'Festivos de los próximos 12 meses',
     'No hi ha festius carregats per a aquest període.' => 'No hay festivos cargados para este período.',
     'Festius locals' => 'Festivos locales',
-    'Afegiu la festa major o els festius del vostre municipi.' => 'Añadid la fiesta mayor o los festivos de vuestro municipio.',
     'Nom del festiu' => 'Nombre del festivo',
     'Afegeix el festiu' => 'Añadir el festivo',
     'Edita la finestra' => 'Editar la ventana',

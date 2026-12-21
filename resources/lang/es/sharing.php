@@ -10,8 +10,6 @@ return [
     // Activitats
     'Activitats per als :em' => 'Actividades para los :em',
     'petits' => 'pequeños',
-    'Llocs de tot Catalunya, a prop de casa i dels destins proposats, adequats a les edats de la família. Les que amagueu no sortiran a les propostes; les preferides hi passen al davant.'
-        => 'Lugares de toda Cataluña, cerca de casa y de los destinos propuestos, adecuados a las edades de la familia. Las que ocultéis no saldrán en las propuestas; las favoritas pasan delante.',
     // Activitats a tot Catalunya (0.8.0)
     'Tot Catalunya' => 'Toda Cataluña',
     'Zona de Barcelona' => 'Zona de Barcelona',

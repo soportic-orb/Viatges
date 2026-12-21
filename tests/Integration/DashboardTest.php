@@ -241,7 +241,7 @@ final class DashboardTest extends HttpTestCase
         $this->assertSame(200, $first->status);
         $this->assertStringContainsString('Tot Catalunya', $first->body);
         $this->assertStringContainsString('carregant les activitats', $first->body);
-        $regions = array_keys((array) Config::get('engine.activity_regions'));
+        $regions = (array) Config::get('regions.communities.CT.zones');
         $count = static fn (): int => (int) Db::first("SELECT COUNT(*) n FROM jobs WHERE type = 'activities.region'")['n'];
         $this->assertSame(count($regions), $count(), 'una feina per zona');
         $this->get('/activitats', ['zona' => 'girona']);
@@ -261,7 +261,7 @@ final class DashboardTest extends HttpTestCase
         $this->assertStringContainsString('Ordenades per distància des de casa', $body);
 
         // Una zona concreta només mostra el que hi ha dins la seva caixa.
-        $box = Config::get('engine.activity_regions.lleida');
+        $box = Config::get('regions.zones.lleida');
         $inside = (int) Db::first('SELECT COUNT(*) n FROM activities WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?',
             [$box[0], $box[2], $box[1], $box[3]])['n'];
         $this->assertGreaterThan(0, $inside);
@@ -274,6 +274,64 @@ final class DashboardTest extends HttpTestCase
         // Ja carregades: cap feina nova fins que caduquin.
         $this->get('/activitats');
         $this->assertSame(0, (int) Db::first("SELECT COUNT(*) n FROM jobs WHERE type = 'activities.region' AND status = 'pending'")['n']);
+    }
+
+    public function testFamiliaDeMadridVeuActivitatsIFestiusDeLaSevaComunitat(): void
+    {
+        $form = [
+            'origin_place' => 'Madrid', 'budget_per_night' => '150', 'getaway_max' => '400',
+            'trip_max_travel_hours' => '8', 'getaway_max_travel_hours' => '3', 'transport_modes' => ['train'],
+            'child_effort_level' => 'medium', 'child_effort_max_minutes' => '90',
+        ];
+        $this->post('/familia/preferencies', $form);
+        $this->assertSame('MD', Db::first('SELECT origin_region FROM preferences WHERE family_id = ?', [$this->family])['origin_region']);
+        $this->assertStringContainsString('<option value="MD" selected>', $this->get('/familia/preferencies')->body);
+
+        // Activitats: la comunitat sencera per defecte, sense cap zona de Catalunya, i només es carrega Madrid.
+        $page = $this->get('/activitats')->body;
+        $this->assertStringContainsString('Tota la comunitat (Comunitat de Madrid)', $page);
+        $this->assertStringNotContainsString('Tot Catalunya', $page);
+        $this->assertStringNotContainsString('Zona de Girona', $page);
+        $regions = array_column(Db::all("SELECT JSON_UNQUOTE(JSON_EXTRACT(payload, '$.region')) AS r FROM jobs WHERE type = 'activities.region'"), 'r');
+        $this->assertSame(['madrid'], $regions);
+        $handlers = Config::get('jobs', []);
+        while (($job = Queue::reserve('test')) !== null) {
+            Queue::complete((int) $job['id'], (new $handlers[$job['type']]())->handle((int) $job['id'], $job['payload']));
+        }
+        $box = Config::get('regions.zones.madrid');
+        $inside = (int) Db::first('SELECT COUNT(*) n FROM activities WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?',
+            [$box[0], $box[2], $box[1], $box[3]])['n'];
+        $this->assertGreaterThan(0, $inside);
+        $this->assertStringContainsString(tn(':n activitat', ':n activitats', $inside), $this->get('/activitats')->body);
+        // Una zona d'una altra comunitat no s'accepta: torna a la de la família.
+        $this->assertStringContainsString('Tota la comunitat (Comunitat de Madrid)', $this->get('/activitats', ['zona' => 'girona'])->body);
+
+        // Mapa: activitats de Madrid i enllaç a la comunitat.
+        preg_match('#<script type="application/json" id="mapa-general-dades">(.*?)</script>#s', $this->get('/mapa', ['tipus' => 'activitats'])->body, $m);
+        $data = json_decode($m[1], true, 512, JSON_THROW_ON_ERROR);
+        foreach (array_filter($data['points'], static fn (array $p): bool => $p['type'] === 'activity') as $p) {
+            $this->assertTrue($p['lat'] >= $box[0] && $p['lat'] <= $box[2] && $p['lon'] >= $box[1] && $p['lon'] <= $box[3]);
+        }
+
+        // Festius: els de la comunitat de Madrid, no els de Catalunya.
+        $soon = (new \DateTimeImmutable('today'))->modify('+20 days');
+        Db::query('INSERT INTO holidays (region, date, name) VALUES (?, ?, ?), (?, ?, ?)', [
+            'MD', $soon->format('Y-m-d'), 'Festa de prova de Madrid', 'CT', $soon->modify('+1 day')->format('Y-m-d'), 'Festa de prova de Catalunya',
+        ]);
+        $calendar = $this->get('/calendari')->body;
+        $this->assertStringContainsString('Festa de prova de Madrid', $calendar);
+        $this->assertStringNotContainsString('Festa de prova de Catalunya', $calendar);
+        $this->assertStringContainsString('Nacionals i de Comunitat de Madrid', $calendar);
+
+        // La família pot corregir la comunitat a mà; es manté mentre no canviï la població.
+        $this->post('/familia/preferencies', ['origin_region' => 'CM'] + $form);
+        $this->assertSame('CM', Db::first('SELECT origin_region FROM preferences WHERE family_id = ?', [$this->family])['origin_region']);
+        $this->post('/familia/preferencies', ['origin_region' => 'CM'] + $form);
+        $this->assertSame('CM', Db::first('SELECT origin_region FROM preferences WHERE family_id = ?', [$this->family])['origin_region']);
+        $this->assertStringContainsString('Tota la comunitat (Castella-la Manxa)', $this->get('/activitats')->body);
+        // En canviar de població, es torna a deduir.
+        $this->post('/familia/preferencies', ['origin_place' => 'Girona', 'origin_region' => 'CM'] + $form);
+        $this->assertSame('CT', Db::first('SELECT origin_region FROM preferences WHERE family_id = ?', [$this->family])['origin_region']);
     }
 
     public function testMapaAmbEscapadesActivitatsIFiltres(): void
@@ -309,7 +367,11 @@ final class DashboardTest extends HttpTestCase
         $this->assertStringContainsString('data-map-filter="getaway" checked', $filtered);
         $this->assertStringNotContainsString('data-map-filter="activity" checked', $filtered);
 
-        // La CSP permet les teseles del servidor de mapes configurat.
-        $this->assertStringContainsString('https://tile.openstreetmap.org', $page->headers['Content-Security-Policy'] ?? '');
+        // Les teseles passen pel servidor (MapTileTest); sense intermediari, la CSP permet el servidor de mapes.
+        Config::set('providers.map.proxy', false);
+        $direct = $this->get('/mapa');
+        $this->assertStringContainsString('https://tile.openstreetmap.org', $direct->headers['Content-Security-Policy'] ?? '');
+        $this->assertStringContainsString('data-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png"', $direct->body);
+        Config::set('providers.map.proxy', true);
     }
 }

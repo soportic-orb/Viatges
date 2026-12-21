@@ -18,18 +18,20 @@ use App\Repositories\Family\ProposalRepository;
 use App\Services\Engine\ActivityCatalog;
 use App\Services\Engine\ActivityRegions;
 use App\Services\Engine\EngineProfile;
+use App\Services\Family\OriginLocator;
+use App\Services\Geo\SpainRegions;
 use App\Services\Providers\CallContext;
 
 /**
- * Activitats per a infants per zona: tot Catalunya (per defecte) o una de les seves zones, el voltant de
- * casa i els destins proposats. A les zones de Catalunya la distància es compta des de casa.
+ * Activitats per a infants per zona: tota la comunitat autònoma de la família (per defecte) o una de les
+ * seves zones, el voltant de casa i els destins proposats. A les zones de la comunitat la distància es
+ * compta des de casa.
  * Cada família pot marcar-ne de preferides, amagar-ne i afegir-ne de pròpies.
  */
 final class ActivitiesController extends Controller
 {
-    /** Coordenades per defecte si la família no ha indicat el punt de sortida (Barcelona). */
+    /** Coordenades per defecte si la família de Catalunya no ha indicat el punt de sortida (Barcelona). */
     private const DEFAULT_ORIGIN = [41.39, 2.17];
-    private const DEFAULT_ZONE = 'catalunya';
     private const PER_PAGE = 60;
 
     public function __construct(
@@ -42,8 +44,8 @@ final class ActivitiesController extends Controller
     public function index(Request $request): Response
     {
         $zones = $this->zones();
-        $zoneKey = (string) $request->query('zona', self::DEFAULT_ZONE);
-        $zone = $zones[$zoneKey] ?? $zones[self::DEFAULT_ZONE];
+        $default = (string) array_key_first($zones);
+        $zone = $zones[(string) $request->query('zona', $default)] ?? $zones[$default];
         $zoneKey = $zone['key'];
 
         $filters = [
@@ -57,7 +59,7 @@ final class ActivitiesController extends Controller
         $notice = null;
         $loading = false;
         if ($zone['bbox'] !== null) {
-            // Zona de Catalunya: el catàleg s'alimenta en segon pla, una consulta per zona.
+            // Zona de la comunitat: el catàleg s'alimenta en segon pla, una consulta per zona.
             $loading = (new ActivityRegions())->ensure($zone['regions']) !== [];
             $nearby = $this->activities->inBox($zone['bbox'], $zone['ref_lat'], $zone['ref_lon'], 3000);
             if ($loading) {
@@ -133,6 +135,7 @@ final class ActivitiesController extends Controller
             'title' => t('Activitats'),
             'zones' => $zones,
             'zone' => $zone,
+            'regionName' => SpainRegions::name($this->regionCode()),
             'filters' => $filters,
             'items' => $items,
             'total' => $total,
@@ -234,7 +237,8 @@ final class ActivitiesController extends Controller
     }
 
     /**
-     * Zones disponibles: tot Catalunya i les seves zones, la de sortida i les dels destins de les propostes vigents.
+     * Zones disponibles: tota la comunitat autònoma de la família (la primera, per defecte) i les seves
+     * zones, la de sortida i les dels destins de les propostes vigents.
      * `lat`/`lon` situen les activitats pròpies; `ref_lat`/`ref_lon` són l'origen de les distàncies.
      *
      * @return array<string, array{key: string, label: string, group: string, lat: float, lon: float, ref_lat: float,
@@ -243,27 +247,33 @@ final class ActivitiesController extends Controller
     private function zones(): array
     {
         $prefs = (new PreferencesRepository())->current();
+        $code = OriginLocator::regionOf($prefs);
+        $regionName = SpainRegions::name($code);
+        $union = SpainRegions::union($code);
         $hasOrigin = ($prefs['origin_lat'] ?? null) !== null && ($prefs['origin_lon'] ?? null) !== null;
         $place = trim((string) ($prefs['origin_place'] ?? ''));
-        $home = [
-            $hasOrigin ? (float) $prefs['origin_lat'] : self::DEFAULT_ORIGIN[0],
-            $hasOrigin ? (float) $prefs['origin_lon'] : self::DEFAULT_ORIGIN[1],
-        ];
+        // Sense punt de sortida: Barcelona a Catalunya; a la resta, el centre de la comunitat.
+        $fallback = $code === 'CT' ? self::DEFAULT_ORIGIN : [round(($union[0] + $union[2]) / 2, 6), round(($union[1] + $union[3]) / 2, 6)];
+        $home = $hasOrigin ? [(float) $prefs['origin_lat'], (float) $prefs['origin_lon']] : $fallback;
         $area = static fn (string $key, string $label, array $bbox, array $regions): array => [
-            'key' => $key, 'label' => $label, 'group' => 'catalunya',
+            'key' => $key, 'label' => $label, 'group' => 'comunitat',
             'lat' => round(($bbox[0] + $bbox[2]) / 2, 6), 'lon' => round(($bbox[1] + $bbox[3]) / 2, 6),
             'ref_lat' => $home[0], 'ref_lon' => $home[1], 'bbox' => $bbox, 'regions' => $regions, 'from_home' => true,
         ];
-        $regions = ActivityRegions::all();
-        $zones = [self::DEFAULT_ZONE => $area(self::DEFAULT_ZONE, t('Tot Catalunya'), ActivityRegions::union(), array_keys($regions))];
-        $labels = self::regionLabels();
-        foreach ($regions as $key => $bbox) {
-            $zones[$key] = $area($key, $labels[$key] ?? ucfirst($key), $bbox, [$key]);
+        $communityKey = (string) SpainRegions::communities()[$code]['key'];
+        $regionZones = SpainRegions::zonesOf($code);
+        $zones = [$communityKey => $area($communityKey, $code === 'CT' ? t('Tot Catalunya')
+            : t('Tota la comunitat (:region)', ['region' => $regionName]), $union, $regionZones)];
+        if (count($regionZones) > 1) {
+            $boxes = SpainRegions::zones();
+            foreach ($regionZones as $key) {
+                $zones[$key] = $area($key, SpainRegions::zoneName($key), $boxes[$key], [$key]);
+            }
         }
         $zones['origen'] = [
             'key' => 'origen',
             'label' => $place !== '' ? t('Prop de casa (:place)', ['place' => $place])
-                : ($hasOrigin ? t('Prop de casa') : t('Prop de casa (:place)', ['place' => 'Barcelona'])),
+                : ($hasOrigin ? t('Prop de casa') : t('Prop de casa (:place)', ['place' => $code === 'CT' ? 'Barcelona' : $regionName])),
             'group' => 'casa',
             'lat' => $home[0], 'lon' => $home[1], 'ref_lat' => $home[0], 'ref_lon' => $home[1],
             'bbox' => null, 'regions' => [], 'from_home' => true,
@@ -284,17 +294,9 @@ final class ActivitiesController extends Controller
         return $zones;
     }
 
-    /** @return array<string, string> Nom visible de cada zona de Catalunya (config `engine.activity_regions`) */
-    private static function regionLabels(): array
+    private function regionCode(): string
     {
-        return [
-            'barcelona' => t('Zona de Barcelona'),
-            'girona' => t('Zona de Girona'),
-            'tarragona' => t('Zona de Tarragona'),
-            'lleida' => t('Zona de Lleida'),
-            'pirineu' => t('Pirineu'),
-            'central' => t('Catalunya Central'),
-        ];
+        return OriginLocator::regionOf((new PreferencesRepository())->current());
     }
 
     /** @return list<int> Edats actuals dels infants de la família */

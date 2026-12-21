@@ -7,7 +7,7 @@ namespace App\Jobs;
 use App\Services\Engine\ActivityRegions;
 
 /**
- * Carrega al catàleg global les activitats d'una zona de Catalunya (una consulta d'àrea a Overpass).
+ * Carrega al catàleg global les activitats d'una zona (província o comarca) (una consulta d'àrea a Overpass).
  */
 final class ActivityRegionJob implements Job
 {
