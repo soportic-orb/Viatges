@@ -95,4 +95,55 @@ final class TravelData
         }
         return $last;
     }
+    /**
+     * Entitats de Wikidata (etiquetes, descripcions, imatge, municipi i articles), com a màxim 50.
+     *
+     * @param list<string> $ids
+     * @param list<string> $langs
+     */
+    public function wikidataEntities(array $ids, array $langs, CallContext $ctx): ProviderResult
+    {
+        $p = Providers::wikimedia();
+        $ids = array_values(array_unique($ids));
+        sort($ids);
+        return $this->gateway->fetch('places', $p->source(), $p->quotaProvider(), ['op' => 'entities', 'ids' => $ids, 'langs' => $langs],
+            self::ttl('wikimedia'), fn (): array => $p->entities($ids, $langs), $ctx);
+    }
+
+    /**
+     * Introducció d'articles de la Viquipèdia o la Wikipedia (com a màxim 20).
+     *
+     * @param list<string> $titles
+     */
+    public function wikipediaExtracts(array $titles, string $lang, CallContext $ctx): ProviderResult
+    {
+        $p = Providers::wikimedia();
+        $titles = array_values(array_unique($titles));
+        sort($titles);
+        return $this->gateway->fetch('places', $p->source(), $p->quotaProvider(), ['op' => 'extracts', 'titles' => $titles, 'lang' => $lang],
+            self::ttl('wikimedia'), fn (): array => $p->extracts($titles, $lang), $ctx);
+    }
+
+    /**
+     * Miniatura i atribució de fitxers de Wikimedia Commons (com a màxim 50).
+     *
+     * @param list<string> $files
+     */
+    public function commonsFiles(array $files, CallContext $ctx): ProviderResult
+    {
+        $p = Providers::wikimedia();
+        $files = array_values(array_unique($files));
+        sort($files);
+        return $this->gateway->fetch('places', $p->source(), $p->quotaProvider(), ['op' => 'files', 'files' => $files],
+            self::ttl('wikimedia'), fn (): array => $p->files($files), $ctx);
+    }
+
+    /** Població d'unes coordenades (Nominatim). Només coordenades de llocs públics, mai de persones. */
+    public function locality(float $lat, float $lon, string $lang, CallContext $ctx): ProviderResult
+    {
+        $p = Providers::geocoder();
+        return $this->gateway->fetch('places', $p->source(), $p->quotaProvider(),
+            ['op' => 'reverse', 'lat' => round($lat, 4), 'lon' => round($lon, 4), 'lang' => $lang],
+            self::ttl('reverse'), fn (): array => $p->locality($lat, $lon, $lang), $ctx);
+    }
 }

@@ -23,13 +23,17 @@ $services = [
     'ors' => ['title' => 'OpenRouteService', 'kicker' => t('Rutes en cotxe'), 'help' => t('Distàncies i temps de conducció.'), 'mode' => 'routes_mode', 'fields' => ['ors_key' => t('Clau de l\'API')], 'check' => 'ors'],
     'unsplash' => ['title' => 'Unsplash', 'kicker' => t('Fotos'), 'help' => t('Fotos dels destins. La clau mai arriba al navegador.'), 'mode' => 'photos_mode', 'fields' => ['unsplash_key' => t('Clau d\'accés (Access Key)'), 'unsplash_app_name' => t('Nom de l\'aplicació (per a l\'atribució)')], 'check' => 'unsplash'],
     'openverse' => ['title' => 'Openverse', 'kicker' => t('Fotos de reserva'), 'help' => t('Opcional: sense credencials s\'accedeix de manera anònima, amb límits més baixos.'), 'mode' => null, 'fields' => ['openverse_client_id' => t('Identificador de client'), 'openverse_client_secret' => t('Secret de client')], 'check' => 'openverse'],
-    'free' => ['title' => t('Serveis sense clau'), 'kicker' => t('Dades obertes'), 'help' => t('Carburants (Ministeri), llocs (OpenStreetMap) i Wikipedia no necessiten clau.'), 'mode' => ['fuel_mode' => t('Mode dels carburants'), 'places_mode' => t('Mode dels llocs'), 'wiki_mode' => t('Mode de Wikipedia')], 'fields' => [], 'check' => null],
+    'free' => ['title' => t('Serveis sense clau'), 'kicker' => t('Dades obertes'), 'help' => t('Carburants (Ministeri), llocs (OpenStreetMap), Wikipedia, Wikidata i Nominatim no necessiten clau.'), 'mode' => ['fuel_mode' => t('Mode dels carburants'), 'places_mode' => t('Mode dels llocs'), 'wiki_mode' => t('Mode de Wikipedia'), 'wikimedia_mode' => t('Mode de Wikidata i Viquipèdia (activitats)'), 'geocoder_mode' => t('Mode de Nominatim (poblacions)')], 'fields' => [], 'check' => null],
 ];
 $modeLabels = ['mock' => t('Simulat (dades de prova)'), 'real' => t('Real')];
 
 /** Selector de mode simulat / real. */
 $modeSelect = static function (string $name, string $label) use ($fields, $modeLabels): string {
     $current = (string) old($name, $fields[$name]['value'] ?? 'mock');
+    if ($current === '') {
+        // Sense mode propi (Wikidata i Nominatim): segueix el dels llocs.
+        $current = (string) ($fields['places_mode']['value'] ?? 'mock');
+    }
     $id = 'camp-' . $name;
     $html = '<div><label class="field-label" for="' . e($id) . '">' . e($label) . '</label>'
         . '<select class="field-select" id="' . e($id) . '" name="' . e($name) . '">';

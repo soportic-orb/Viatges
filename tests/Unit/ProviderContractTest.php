@@ -244,7 +244,7 @@ final class ProviderContractTest extends TestCase
     public function testOverpassPerArea(): void
     {
         $query = PlacesQuery::area([41.65, 2.3, 42.5, 3.33], ['museum', 'castle'], 400);
-        $this->assertSame(['bbox' => [41.65, 2.3, 42.5, 3.33], 'categories' => ['castle', 'museum'], 'limit' => 400], $query->toArray());
+        $this->assertSame(['bbox' => [41.65, 2.3, 42.5, 3.33], 'categories' => ['castle', 'museum'], 'limit' => 400, 'v' => PlacesQuery::DATA_VERSION], $query->toArray(), 'la versió de dades invalida la memòria cau quan canvien els camps desats');
         $ql = OverpassPlacesProvider::buildQuery($query);
         $this->assertStringContainsString('nwr(41.6500,2.3000,42.5000,3.3300)["tourism"~"^(museum)$"]["name"];', $ql);
         $this->assertStringContainsString('[timeout:90]', $ql);

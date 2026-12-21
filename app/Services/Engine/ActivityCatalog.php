@@ -137,6 +137,11 @@ final class ActivityCatalog
                 'url' => preg_match('#^https?://#i', (string) ($place['website'] ?? '')) ? (string) $place['website'] : null,
                 'opening_hours' => $place['opening_hours'] ?? null,
                 'attribution' => (string) ($result->data['attribution'] ?? '© OpenStreetMap contributors (ODbL)'),
+                'wikidata' => $place['wikidata'] ?? null,
+                'wikipedia' => $place['wikipedia'] ?? null,
+                'locality' => $place['locality'] ?? null,
+                'osm_description' => $place['description'] ?? null,
+                'wheelchair' => $place['wheelchair'] ?? null,
             ]);
         }
 

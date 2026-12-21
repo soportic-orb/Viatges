@@ -14,7 +14,10 @@ final class ActivityRegionJob implements Job
     public function handle(int $jobId, array $payload): ?array
     {
         $region = (string) ($payload['region'] ?? '');
-        return ['region' => $region, 'count' => (new ActivityRegions())->load($region)];
+        $count = (new ActivityRegions())->load($region);
+        // Les activitats noves que enllacen amb Wikidata s'enriqueixen tot seguit (0.11.0).
+        $enrich = $count !== null ? ActivityEnrichJob::scheduleCatalog() : null;
+        return ['region' => $region, 'count' => $count, 'enrich_job' => $enrich];
     }
 
     public function stopsWorker(): bool

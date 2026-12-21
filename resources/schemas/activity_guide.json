@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "properties": {
+    "ca": {
+      "type": "object",
+      "properties": {
+        "what": {"type": "string", "maxLength": 420},
+        "why": {"type": "string", "maxLength": 320},
+        "tip": {"type": "string", "maxLength": 220}
+      },
+      "required": ["what", "why", "tip"],
+      "additionalProperties": false
+    },
+    "es": {
+      "type": "object",
+      "properties": {
+        "what": {"type": "string", "maxLength": 420},
+        "why": {"type": "string", "maxLength": 320},
+        "tip": {"type": "string", "maxLength": 220}
+      },
+      "required": ["what", "why", "tip"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["ca", "es"],
+  "additionalProperties": false
+}

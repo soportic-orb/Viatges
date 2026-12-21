@@ -9,6 +9,7 @@ use App\Core\FamilyContext;
 use App\Core\Request;
 use App\Core\Response;
 use App\Http\Controllers\Controller;
+use App\Repositories\Family\ActivityPlanRepository;
 use App\Services\Calendar\MonthGrid;
 use App\Services\Engine\Dashboard;
 
@@ -45,6 +46,9 @@ final class DashboardController extends Controller
             $range = MonthGrid::range(substr((string) $selected['window']['starts_on'], 0, 7));
         }
 
+        // Activitats agendades als mesos de la graella (punt verd al dia i llista a sota).
+        $plans = (new ActivityPlanRepository())->between($range['start']->format('Y-m-d'), $range['end']->format('Y-m-d'));
+
         return $this->view('dashboard.index', [
             'title' => t('Inici'),
             'family' => FamilyContext::require(),
@@ -57,7 +61,9 @@ final class DashboardController extends Controller
             'grid' => $range + [
                 'windows' => MonthGrid::windowsByDate(array_column($all, 'window'), $range['start'], $range['end']),
                 'periods' => $periods,
+                'plans' => self::plansByDate($plans),
             ],
+            'agenda' => array_values(array_filter($plans, static fn (array $p): bool => (string) $p['planned_on'] >= date('Y-m-d'))),
             'selected' => $selected,
             'today' => date('Y-m-d'),
         ]);
@@ -76,5 +82,18 @@ final class DashboardController extends Controller
             'prices' => array_map(static fn (string $label): string => t($label), self::GETAWAY_PRICES),
             'discarded' => $request->query('descartades') === '1' ? $dashboard->discarded() : null,
         ]);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $plans
+     * @return array<string, list<string>> data => noms de les activitats agendades
+     */
+    public static function plansByDate(array $plans): array
+    {
+        $out = [];
+        foreach ($plans as $p) {
+            $out[(string) $p['planned_on']][] = (string) ($p['name'] ?? '');
+        }
+        return $out;
     }
 }

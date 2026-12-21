@@ -21,6 +21,8 @@ final class Providers
         'fuel' => ['mock' => P\Fuel\MockFuelProvider::class, 'real' => P\Fuel\OpenDataFuelProvider::class],
         'places' => ['mock' => P\Places\MockPlacesProvider::class, 'real' => P\Places\OverpassPlacesProvider::class],
         'wiki' => ['mock' => P\Wiki\MockWikiProvider::class, 'real' => P\Wiki\WikivoyageProvider::class],
+        'wikimedia' => ['mock' => P\Wiki\MockWikimediaProvider::class, 'real' => P\Wiki\WikimediaApiProvider::class],
+        'geocoder' => ['mock' => P\Geocoding\MockReverseGeocoder::class, 'real' => P\Geocoding\NominatimReverseGeocoder::class],
     ];
 
     private const PHOTOS = [
@@ -47,9 +49,16 @@ final class Providers
         self::$fakes = [];
     }
 
+    /** Àmbits que, si no tenen mode propi, segueixen el dels llocs. */
+    private const FOLLOW_PLACES = ['wikimedia', 'geocoder'];
+
     public static function isReal(string $area): bool
     {
-        return in_array((string) Config::get("providers.drivers.{$area}", 'mock'), ['real', 'serpapi', 'liteapi', 'ors', 'overpass', 'wikivoyage'], true);
+        $mode = (string) Config::get("providers.drivers.{$area}", 'mock');
+        if ($mode === '' && in_array($area, self::FOLLOW_PLACES, true)) {
+            $mode = (string) Config::get('providers.drivers.places', 'mock');
+        }
+        return in_array($mode, ['real', 'serpapi', 'liteapi', 'ors', 'overpass', 'wikivoyage', 'wikimedia', 'nominatim'], true);
     }
 
     private static function make(string $area): object
@@ -94,6 +103,16 @@ final class Providers
     public static function wiki(): P\Wiki\WikiProvider
     {
         return self::make('wiki');
+    }
+
+    public static function wikimedia(): P\Wiki\WikimediaProvider
+    {
+        return self::make('wikimedia');
+    }
+
+    public static function geocoder(): P\Geocoding\ReverseGeocoder
+    {
+        return self::make('geocoder');
     }
 
     /** @return list<P\Photos\PhotoProvider> En l'ordre de preferència. */

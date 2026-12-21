@@ -55,7 +55,7 @@ $daysTo = $next !== null ? (int) (new DateTimeImmutable('today'))->diff(new Date
   </section>
 <?php endif; ?>
 
-<?= $view->partial('dashboard._calendar', ['grid' => $grid, 'selected' => $selected, 'today' => $today]) ?>
+<?= $view->partial('dashboard._calendar', ['grid' => $grid, 'selected' => $selected, 'today' => $today, 'agenda' => $agenda]) ?>
 
 <?php if ($saved !== []): ?>
   <section class="mt-10" aria-labelledby="guardades">

@@ -258,7 +258,7 @@ final class DashboardTest extends HttpTestCase
         $body = $this->get('/activitats')->body;
         $this->assertStringNotContainsString('carregant les activitats', $body);
         $this->assertStringContainsString('km de casa', $body);
-        $this->assertStringContainsString('Ordenades per distància des de casa', $body);
+        $this->assertStringContainsString('Primer les que tenen descripció o foto; dins de cada grup, per distància des de casa.', $body);
 
         // Una zona concreta només mostra el que hi ha dins la seva caixa.
         $box = Config::get('regions.zones.lleida');
@@ -267,7 +267,7 @@ final class DashboardTest extends HttpTestCase
         $this->assertGreaterThan(0, $inside);
         $outside = Db::first('SELECT id FROM activities WHERE NOT (lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?) LIMIT 1',
             [$box[0], $box[2], $box[1], $box[3]]);
-        $lleida = $this->get('/activitats', ['zona' => 'lleida'])->body;
+        $lleida = $this->get('/activitats', ['zona' => 'lleida', 'totes' => '1'])->body;
         $this->assertStringContainsString(tn(':n activitat', ':n activitats', $inside), $lleida);
         $this->assertStringNotContainsString("/activitats/{$outside['id']}/amaga", $lleida);
 
@@ -302,7 +302,7 @@ final class DashboardTest extends HttpTestCase
         $inside = (int) Db::first('SELECT COUNT(*) n FROM activities WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?',
             [$box[0], $box[2], $box[1], $box[3]])['n'];
         $this->assertGreaterThan(0, $inside);
-        $this->assertStringContainsString(tn(':n activitat', ':n activitats', $inside), $this->get('/activitats')->body);
+        $this->assertStringContainsString(tn(':n activitat', ':n activitats', $inside), $this->get('/activitats', ['totes' => '1'])->body);
         // Una zona d'una altra comunitat no s'accepta: torna a la de la família.
         $this->assertStringContainsString('Tota la comunitat (Comunitat de Madrid)', $this->get('/activitats', ['zona' => 'girona'])->body);
 

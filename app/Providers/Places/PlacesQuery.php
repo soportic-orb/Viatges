@@ -80,13 +80,19 @@ final class PlacesQuery
         return $list;
     }
 
+    /**
+     * Versió de les dades normalitzades: canviar-la invalida la memòria cau compartida (0.11.0 hi afegeix
+     * Wikidata, població, descripció i accessibilitat).
+     */
+    public const DATA_VERSION = 2;
+
     /** @return array<string, mixed> */
     public function toArray(): array
     {
         if ($this->bbox !== null) {
-            return ['bbox' => $this->bbox, 'categories' => $this->categories(), 'limit' => $this->limit];
+            return ['bbox' => $this->bbox, 'categories' => $this->categories(), 'limit' => $this->limit, 'v' => self::DATA_VERSION];
         }
         return ['lat' => round($this->lat, 2), 'lon' => round($this->lon, 2), 'radius_m' => $this->radiusM,
-            'categories' => $this->categories(), 'limit' => $this->limit];
+            'categories' => $this->categories(), 'limit' => $this->limit, 'v' => self::DATA_VERSION];
     }
 }

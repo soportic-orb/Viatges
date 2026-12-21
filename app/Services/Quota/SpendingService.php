@@ -276,6 +276,8 @@ final class SpendingService
             'overpass' => t('Overpass (llocs)'),
             'fuel' => t('Preus de carburant'),
             'wikivoyage' => 'Wikivoyage',
+            'wikimedia' => t('Wikimedia (Wikidata i Viquipèdia)'),
+            'nominatim' => t('Nominatim (poblacions)'),
             'claude' => 'Claude',
             'unsplash' => 'Unsplash',
             'openverse' => 'Openverse',

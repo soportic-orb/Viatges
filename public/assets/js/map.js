@@ -62,13 +62,15 @@
 
     var groups = {};
     var bounds = [];
+    var focused = null;
     (data.points || []).forEach(function (point) {
       if (typeof point.lat !== 'number' || typeof point.lon !== 'number') { return; }
       var group = groups[point.type] || (groups[point.type] = L.layerGroup().addTo(map));
-      L.marker([point.lat, point.lon], { icon: pin(point, el.getAttribute('data-sprite') || '/assets/icons/sprite.svg'), title: point.title, alt: point.title, keyboard: true,
-        zIndexOffset: Z[point.type] || 0 })
+      var marker = L.marker([point.lat, point.lon], { icon: pin(point, el.getAttribute('data-sprite') || '/assets/icons/sprite.svg'), title: point.title, alt: point.title, keyboard: true,
+        zIndexOffset: point.focus ? 2000 : (Z[point.type] || 0) })
         .bindPopup(popup(point), { maxWidth: 300, maxHeight: 280, autoPanPaddingTopLeft: [56, 16], autoPanPaddingBottomRight: [16, 16] })
         .addTo(group);
+      if (point.focus) { focused = marker; }
       bounds.push([point.lat, point.lon]);
     });
     if (data.route && data.route.length > 1) {
@@ -87,7 +89,11 @@
       apply();
     });
 
-    if (bounds.length > 1) {
+    if (focused) {
+      // «Mostrar al mapa»: centrat en el punt i amb la fitxa oberta.
+      map.setView(focused.getLatLng(), 15);
+      focused.openPopup();
+    } else if (bounds.length > 1) {
       map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
     } else if (bounds.length === 1) {
       map.setView(bounds[0], 14);

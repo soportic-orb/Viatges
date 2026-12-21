@@ -21,6 +21,11 @@ return [
         'places' => (string) Config::env('PROVIDER_PLACES', 'mock'),
         'wiki' => (string) Config::env('PROVIDER_WIKI', (string) Config::env('PROVIDER_PLACES', 'mock')),
         'photos' => (string) Config::env('PROVIDER_PHOTOS', 'mock'),
+        // 0.11.0: dades de les activitats (Wikidata, Viquipèdia, Commons) i població (Nominatim). Buit: segueixen
+        // el mode dels llocs (també el desat al panell), de manera que una instal·lació que ja fa servir
+        // Overpass real les activa sense tocar res.
+        'wikimedia' => (string) Config::env('PROVIDER_WIKIMEDIA', ''),
+        'geocoder' => (string) Config::env('PROVIDER_GEOCODER', ''),
         'ai' => (string) Config::env('PROVIDER_AI', 'mock'),
     ],
 
@@ -40,6 +45,8 @@ return [
         'geocode' => 180 * 86400,
         'places' => 30 * 86400,
         'wiki' => 30 * 86400,
+        'wikimedia' => 90 * 86400,
+        'reverse' => 365 * 86400,
         'photos' => 90 * 86400,
     ],
     // Les entrades de més d'aquests dies s'esborren a la neteja diària.
@@ -93,6 +100,9 @@ return [
     'wikivoyage' => [
         // ca.wikivoyage.org no existeix: es consulta l'edició en castellà i, si no hi ha l'article, l'anglesa.
         'languages' => ['es', 'en'],
+    ],
+    'nominatim' => [
+        'reverse_url' => (string) Config::env('NOMINATIM_REVERSE_URL', 'https://nominatim.openstreetmap.org/reverse'),
     ],
     'unsplash' => [
         'key' => (string) Config::env('UNSPLASH_ACCESS_KEY', ''),

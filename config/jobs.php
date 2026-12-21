@@ -15,6 +15,8 @@ return [
     'getaways.weekly' => App\Jobs\WeeklyGetawaysJob::class,
     'proposals.auto' => App\Jobs\AutoProposalsJob::class,
     'activities.region' => App\Jobs\ActivityRegionJob::class,
+    'activities.enrich' => App\Jobs\ActivityEnrichJob::class,
+    'activities.guide' => App\Jobs\ActivityGuideJob::class,
     'photos.destination' => App\Jobs\DestinationPhotoJob::class,
     'mail.send' => App\Jobs\SendMailJob::class,
     'backup.db' => App\Jobs\BackupJob::class,

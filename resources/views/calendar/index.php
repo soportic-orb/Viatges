@@ -2,6 +2,8 @@
 /** @var \App\Core\View $view */
 /** @var bool $past */
 /** @var list<array<string, mixed>> $windows */
+/** @var list<array<string, mixed>> $agenda Activitats agendades als mesos de la graella, d'avui endavant */
+/** @var string $gridMonth AAAA-MM del primer mes de la graella */
 /** @var array<string, string> $holidays */
 /** @var list<array<string, mixed>> $localHolidays */
 /** @var string $regionName Comunitat autònoma de la família */
@@ -25,6 +27,10 @@ $days = static fn (array $w): int => (new DateTimeImmutable((string) $w['starts_
 <p class="mt-2 max-w-2xl text-ink-soft"><?= e(t('Marqueu les dates en què podeu viatjar. A partir d\'aquestes finestres es generaran les propostes de viatges i d\'escapades.')) ?></p>
 
 <?= $view->partial('calendar._grid', ['grid' => $grid, 'kinds' => $kinds, 'today' => $today]) ?>
+
+<div id="agenda-calendari" class="scroll-mt-4">
+  <?= $view->partial('activities._agenda-list', ['plans' => $agenda, 'back' => '/calendari?mes=' . $gridMonth, 'headingId' => 'agenda-calendari-titol']) ?>
+</div>
 
 <div class="mt-12 grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
   <section aria-labelledby="finestres">

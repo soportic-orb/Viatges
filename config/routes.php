@@ -117,6 +117,10 @@ return static function (Router $router): void {
                 // Activitats: catàleg per zones amb preferides, amagades i pròpies de la família.
                 $r->get('/activitats', [ActivitiesController::class, 'index'], 'activities');
                 $r->post('/activitats', [ActivitiesController::class, 'store'], 'activities.store');
+                $r->get('/activitats/{id:\d+}', [ActivitiesController::class, 'detail'], 'activities.show');
+                $r->post('/activitats/{id:\d+}/agenda', [ActivitiesController::class, 'plan']);
+                $r->post('/activitats/propies/{id:\d+}/agenda', [ActivitiesController::class, 'planOwn']);
+                $r->post('/activitats/agenda/{id:\d+}/esborra', [ActivitiesController::class, 'unplan']);
                 $r->post('/activitats/{id:\d+}/preferida', [ActivitiesController::class, 'favorite']);
                 $r->post('/activitats/{id:\d+}/amaga', [ActivitiesController::class, 'hide']);
                 $r->post('/activitats/{id:\d+}/mostra', [ActivitiesController::class, 'show']);
