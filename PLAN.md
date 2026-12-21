@@ -569,6 +569,8 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - **Reintent diferit:** quan no es troba foto, el motor programa la feina `photos.destination` (`DestinationPhotoJob`) a 6 h; si torna a fallar, a 1 dia i a 3 dies, i prou. Un sol reintent pendent per destinació.
 - **Posada al dia:** la neteja diària programa, com a molt 20 per dia i esglaonades, les destinacions de la taula compartida `destinations` sense foto vigent i sense cap intent en els últims 30 dies (cobreix les propostes creades abans de 0.9.1). No llegeix propostes de les famílies.
 - **Targetes:** si la proposta no té `photo_id`, la targeta (tauler, seguiment, safata de compartides) mostra la foto vigent de la destinació (`DestinationPhotoRepository::forRows/forRow`). No cal reescriure les propostes.
+- **Menú superior:** icones d'idioma, tema i sortida més petites (el cercle visible és de 32 px, però l'àrea de toc continua sent de 44 px), Administració com a icona de configuració, Guardats com a icona de marcador a l'esquerra d'una pastilla gris clar amb la família (a dalt) i l'usuari (a sota). Al menú mòbil no canvia res.
+- **Inici:** les guardades es mostren en targetes de resum (foto baixa, nom, dates, total i encaix) amb l'enllaç «Veure-les totes»; els viatges, amb la mateixa targeta compacta que les escapades.
 - **OTA:** sense migració ni claus noves de `.env`.
 
 ## 13. Decisions preses
