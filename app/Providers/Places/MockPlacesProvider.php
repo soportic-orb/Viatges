@@ -18,6 +18,9 @@ final class MockPlacesProvider implements PlacesProvider
         'attraction' => 'Torre de guaita', 'viewpoint' => 'Mirador del turó', 'playground' => 'Parc infantil de la plaça',
         'park' => 'Parc de la ribera', 'water_park' => 'Parc aquàtic', 'nature_reserve' => 'Paratge natural',
         'castle' => 'Castell vell', 'beach' => 'Platja gran',
+        'restaurant' => 'Restaurant de la plaça', 'cafe' => 'Cafeteria del mercat', 'ice_cream' => 'Gelateria del passeig',
+        'monument' => 'Monument als pescadors', 'archaeological_site' => 'Muralla antiga', 'ruins' => 'Restes del convent',
+        'city_gate' => 'Portal de la vila', 'cathedral' => 'Catedral', 'square' => 'Plaça Major',
     ];
 
     public function source(): string
@@ -51,7 +54,7 @@ final class MockPlacesProvider implements PlacesProvider
                 'opening_hours' => $i % 2 === 0 ? 'Mo-Su 10:00-19:00' : null,
                 'wikipedia' => null,
                 'fee' => in_array($category, ['museum', 'zoo', 'aquarium', 'theme_park', 'water_park'], true),
-            ];
+            ] + ($category === 'restaurant' ? ['cuisine' => 'mediterranean'] : []);
         }
         return ['places' => array_slice($places, 0, $query->limit), 'attribution' => OverpassPlacesProvider::ATTRIBUTION];
     }

@@ -5,17 +5,19 @@
 (function () {
   'use strict';
 
-  var ICONS = { trip: 'plane', getaway: 'tent', activity: 'ticket', home: 'home' };
+  var ICONS = { trip: 'plane', getaway: 'tent', activity: 'ticket', home: 'home', meal: 'tools-kitchen-2' };
   // Viatges i escapades per sobre de les activitats (n'hi pot haver moltes al mateix lloc).
   var Z = { trip: 1000, getaway: 900, home: 800, stop: 700, meal: 600 };
 
   function pin(point, sprite) {
     var html = '';
     if (point.number) {
-      html = String(point.number);
+      html = String(parseInt(point.number, 10));
     } else if (ICONS[point.type]) {
       html = '<svg aria-hidden="true" focusable="false"><use href="' + sprite + '#' + ICONS[point.type] + '"></use></svg>';
     }
+    // Contenidor propi: el CSS de Leaflet (sense capa) mana sobre el display de .map-pin.
+    html = '<span class="map-pin-inner">' + html + '</span>';
     return L.divIcon({
       className: 'map-pin map-pin--' + point.type,
       html: html,
@@ -95,6 +97,17 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('[data-map]').forEach(init);
+    document.querySelectorAll('[data-map]').forEach(function (el) {
+      // Dins d'un <details> tancat el mapa no té mida: s'inicia en obrir-lo per primer cop.
+      var details = el.closest('details');
+      if (details && !details.open) {
+        var onToggle = function () {
+          if (details.open) { details.removeEventListener('toggle', onToggle); init(el); }
+        };
+        details.addEventListener('toggle', onToggle);
+      } else {
+        init(el);
+      }
+    });
   });
 })();

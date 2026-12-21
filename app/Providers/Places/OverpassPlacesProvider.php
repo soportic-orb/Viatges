@@ -66,7 +66,7 @@ final class OverpassPlacesProvider implements PlacesProvider
     {
         $byKey = [];
         foreach ($query->categories() as $category) {
-            [$key, $value] = PlacesQuery::CATEGORIES[$category];
+            [$key, $value] = PlacesQuery::all()[$category];
             $byKey[$key][] = $value;
         }
         $filter = $query->bbox !== null
@@ -114,7 +114,7 @@ final class OverpassPlacesProvider implements PlacesProvider
                 'opening_hours' => isset($tags['opening_hours']) ? (string) $tags['opening_hours'] : null,
                 'wikipedia' => isset($tags['wikipedia']) ? (string) $tags['wikipedia'] : null,
                 'fee' => isset($tags['fee']) ? $tags['fee'] === 'yes' : null,
-            ];
+            ] + (isset($tags['cuisine']) ? ['cuisine' => mb_substr((string) $tags['cuisine'], 0, 80)] : []);
             if (count($places) >= $limit) {
                 break;
             }
@@ -125,7 +125,7 @@ final class OverpassPlacesProvider implements PlacesProvider
     /** @param array<string, mixed> $tags */
     private static function category(array $tags): ?string
     {
-        foreach (PlacesQuery::CATEGORIES as $category => [$key, $value]) {
+        foreach (PlacesQuery::all() as $category => [$key, $value]) {
             if (($tags[$key] ?? null) === $value) {
                 return $category;
             }

@@ -25,8 +25,29 @@ final class PlacesQuery
         'beach' => ['natural', 'beach'],
     ];
 
+    /** Categories per al pla dia a dia (on menjar i centre històric). No surten al catàleg d'activitats. */
+    public const FOOD = [
+        'restaurant' => ['amenity', 'restaurant'],
+        'cafe' => ['amenity', 'cafe'],
+        'ice_cream' => ['amenity', 'ice_cream'],
+    ];
+    public const SIGHTS = [
+        'monument' => ['historic', 'monument'],
+        'archaeological_site' => ['historic', 'archaeological_site'],
+        'ruins' => ['historic', 'ruins'],
+        'city_gate' => ['historic', 'city_gate'],
+        'cathedral' => ['building', 'cathedral'],
+        'square' => ['place', 'square'],
+    ];
+
+    /** @return array<string, array{0: string, 1: string}> Totes les categories conegudes */
+    public static function all(): array
+    {
+        return self::CATEGORIES + self::FOOD + self::SIGHTS;
+    }
+
     /**
-     * @param list<string> $categories
+     * @param list<string> $categories Buit: les categories d'activitats
      * @param array{0: float, 1: float, 2: float, 3: float}|null $bbox [sud, oest, nord, est]: si hi és, substitueix el radi
      */
     public function __construct(
@@ -54,7 +75,7 @@ final class PlacesQuery
     /** @return list<string> */
     public function categories(): array
     {
-        $list = $this->categories === [] ? array_keys(self::CATEGORIES) : array_values(array_intersect($this->categories, array_keys(self::CATEGORIES)));
+        $list = $this->categories === [] ? array_keys(self::CATEGORIES) : array_values(array_intersect($this->categories, array_keys(self::all())));
         sort($list);
         return $list;
     }

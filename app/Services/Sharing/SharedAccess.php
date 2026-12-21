@@ -139,14 +139,23 @@ final class SharedAccess
                 case 'day':
                     // Títol del dia en l'idioma actiu si Claude també l'ha redactat en castellà.
                     $dayTitle = (string) (localized($d, 'title') ?: $it['title']);
+                    // Pla detallat (0.8.0): les parades del dia són llocs públics d'OSM, sense dades de la família.
+                    $stops = [];
+                    foreach ((array) ($d['slots'] ?? []) as $slot) {
+                        foreach ((array) ($slot['stops'] ?? []) as $stop) {
+                            $stops[] = (string) ($stop['place']['name'] ?? '');
+                        }
+                    }
                     $out['days'][] = ['day_number' => (int) $it['day_number'], 'title' => $dayTitle,
+                        'stops' => array_values(array_filter($stops)),
                         'activity_item_ids' => array_map('intval', (array) ($d['activity_item_ids'] ?? []))];
                     break;
             }
         }
         foreach ($out['days'] as &$day) {
-            $day['activities'] = array_values(array_filter(array_map(static fn (int $id): ?string => $activityTitles[$id] ?? null, $day['activity_item_ids'])));
-            unset($day['activity_item_ids']);
+            $day['activities'] = $day['stops'] !== [] ? $day['stops']
+                : array_values(array_filter(array_map(static fn (int $id): ?string => $activityTitles[$id] ?? null, $day['activity_item_ids'])));
+            unset($day['activity_item_ids'], $day['stops']);
         }
         unset($day);
         return $out;

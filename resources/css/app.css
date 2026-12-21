@@ -234,6 +234,7 @@
   .map-sm { @apply h-80 min-h-0; }
   .map-pin { @apply flex items-center justify-center rounded-full border-2 border-white text-white shadow-md; }
   .map-pin svg { @apply size-4; }
+  .map-pin-inner { @apply flex size-full items-center justify-center leading-none; }
   .map-pin--trip { background: #006D9E; }
   .map-pin--getaway { background: #009FE3; color: #26292C; }
   .map-pin--activity { background: #2E7D32; }
