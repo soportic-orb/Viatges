@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Router;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\ErrorsController;
 use App\Http\Controllers\Admin\FamiliesController;
 use App\Http\Controllers\Admin\HolidaysController;
 use App\Http\Controllers\Admin\InvitationsController;
@@ -166,6 +167,8 @@ return static function (Router $router): void {
             $r->group('/admin', [RequireSuperadmin::class], static function (Router $r): void {
                 $r->get('/', [AdminDashboardController::class, 'index'], 'admin');
                 $r->get('/registre', [AdminDashboardController::class, 'audit'], 'admin.audit');
+                $r->get('/errors', [ErrorsController::class, 'index'], 'admin.errors');
+                $r->post('/errors/exporta', [ErrorsController::class, 'export']);
 
                 $r->get('/families', [FamiliesController::class, 'index'], 'admin.families');
                 $r->get('/families/nova', [FamiliesController::class, 'create'], 'admin.families.create');
