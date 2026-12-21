@@ -528,6 +528,27 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - Les preferències mostren «Els trajectes es calculen des de: …» per poder comprovar-ho; si no és correcte, n'hi ha prou d'afegir la comarca o la província.
 - Quan el pre-filtre descarta totes les destinacions, el missatge recomana revisar la població i el temps màxim, i el registre `engine` anota només xifres (candidats, transports, minuts màxims) per diagnosticar-ho.
 
+### Després de F8 — Activitats a tot Catalunya, mapa i pla detallat (0.8.0)
+- Demanat per l'usuari el 21-12-2026 i aprovat («Approve all three»).
+- **Activitats a tot Catalunya.** «Activitats per als petits» té un selector agrupat: *Catalunya* («Tot Catalunya», per defecte, i sis zones: Barcelona, Girona, Tarragona, Lleida, Pirineu i Catalunya Central, caixes a `engine.activity_regions`), *Casa* i *Destins proposats*.
+  - Cada zona es carrega amb **una sola consulta d'àrea** a Overpass (`PlacesQuery::area`, `nwr(sud,oest,nord,est)`), en segon pla (feina `activities.region`, sense família), i es renova cada 30 dies. L'estat es desa a `settings` (`activities.regions`); després d'un intent fallit s'espera una hora. Mentre es carrega, la pàgina ho diu i mostra el que ja hi ha.
+  - A escala de zona s'ometen parcs i parcs infantils (n'hi ha milers; surten a «Prop de casa»). Límit de 400 llocs per zona.
+  - A les zones de Catalunya els resultats s'ordenen per **distància des de casa** («A 34 km de casa»), amb els filtres d'edat i tipus de sempre i pàgines de 60.
+  - Cost: 6 consultes a Overpass cada 30 dies per a tota la plataforma (memòria cau compartida). Private.coffee demana consultes optimitzades i poca concurrència: les zones es carreguen d'una en una pel worker.
+- **Vista de mapa** (`/mapa`): viatges (blau fosc, avió), escapades (blau clar, tenda) i activitats (verd, tiquet) de la família, i casa. Una marca per destinació; la finestra mostra les dates i el preu de cada proposta i l'enllaç a la fitxa. Les activitats enllacen a la web del lloc, a OSM i a la pàgina d'activitats.
+  - Accessos: «Veure en mapa» a l'inici (tot), «Veure les escapades en un mapa» a Escapades (`?tipus=escapades`) i «Veure les activitats en un mapa» a Activitats (`?tipus=activitats`, amb la zona si n'és una). Al mapa, caselles per mostrar o amagar cada tipus.
+  - Activitats al mapa: les preferides i les pròpies sempre, i les 300 més properes a casa de la zona; mai les amagades. Només dades de la família activa (`MapIsolationTest`).
+  - **Dependència nova (justificada):** Leaflet 1.9.4 (BSD-2-Clause, ~150 KB sense comprimir, ~40 KB amb gzip), servit localment a `public/assets/vendor/leaflet/` (no és de Composer). És la darrera versió estable; la 2.0 encara és beta (https://leafletjs.com/install.html, consultada el 21-12-2026). Alternativa descartada: OpenFreeMap (només teseles vectorials; caldria MapLibre GL, molt més pesant).
+  - **Teseles:** `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, carregades pel navegador (Referer i User-Agent del navegador, memòria cau del navegador), amb atribució visible i enllaç «Informeu d'un error al mapa». Sense descàrregues massives ni ús fora de línia. Política consultada el 21-12-2026 a https://operations.osmfoundation.org/policies/tiles/: sense SLA, poden bloquejar l'ús abusiu. Es pot canviar el servidor sense actualitzar el programari (`MAP_TILE_URL`, `MAP_ATTRIBUTION`, `MAP_MAX_ZOOM`); la CSP afegeix el seu origen a `img-src`. `Referrer-Policy: strict-origin-when-cross-origin` ja envia el Referer que demana la política.
+- **Pla dia a dia detallat** (esquema `compose_plan` v2):
+  - Cada dia: matí, tarda i vespre amb 1–3 parades (activitat o punt d'interès) amb hora aproximada, durada i per què encaixa amb les edats; on dinar i on sopar (2–3 llocs reals); un mapa del dia amb les parades numerades i els àpats.
+  - Un passeig pel nucli antic amb punts ordenats, distància aproximada (en línia recta entre punts) i mapa.
+  - Llocs: activitats adequades del catàleg (fins a 14) i **una consulta més a Overpass per destinació** (radi de 2,5 km, memòria cau de 30 dies) per a restaurants, cafeteries, gelateries, monuments, jaciments, restes, portals, catedrals i places. Claude rep només nom, tipus, distància al centre, cuina i horari; l'esquema de la crida enumera els identificadors vàlids per a cada camp i el servidor desa el lloc sencer (coordenades, web o enllaç a OSM). Sense restaurants, el pla diu «Busqueu on menjar a la zona».
+  - Cost: sortida de Sonnet més llarga (`max_tokens` 20.000; temps d'espera de Claude a 420 s), visible a Administració → Despesa. Els plans anteriors (sense `version: 2`) es tornen a preparar en obrir-los.
+  - La vista compartida mostra els noms de les parades de cada dia (llocs públics d'OSM).
+  - Wikivoyage («See») no s'hi afegeix: els punts d'interès surten d'OSM, que ja dona coordenades per al mapa.
+- **OTA**: sense migracions; claus noves de `.env` opcionals amb valor per defecte; la feina nova s'executa amb el cron del worker de sempre; Leaflet i el CSS compilat són al repositori.
+
 ## 13. Decisions preses
 
 Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):

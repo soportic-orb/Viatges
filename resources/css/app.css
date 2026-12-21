@@ -226,3 +226,24 @@
   .cal-holiday-dot.is-legend { @apply relative bottom-auto left-auto inline-block translate-x-0 bg-ink-soft; }
   .cal-bar { @apply sticky bottom-3 z-10 mt-4 flex flex-wrap items-center gap-4 rounded-card border border-line bg-surface p-4 shadow-lg; }
 }
+
+/* Mapes (Leaflet, servit localment a /assets/vendor/leaflet). Colors per tipus: viatge blau fosc,
+   escapada blau clar, activitat verd; parades del pla en gris fosc numerades. */
+@layer components {
+  .map { @apply relative z-0 h-[60vh] min-h-80 w-full overflow-hidden rounded-card border border-line bg-surface-alt; }
+  .map-sm { @apply h-80 min-h-0; }
+  .map-pin { @apply flex items-center justify-center rounded-full border-2 border-white text-white shadow-md; }
+  .map-pin svg { @apply size-4; }
+  .map-pin-inner { @apply flex size-full items-center justify-center leading-none; }
+  .map-pin--trip { background: #006D9E; }
+  .map-pin--getaway { background: #009FE3; color: #26292C; }
+  .map-pin--activity { background: #2E7D32; }
+  .map-pin--home { background: #616161; }
+  .map-pin--stop { @apply text-xs font-bold; background: #303336; }
+  .map-pin--meal { @apply text-xs font-bold; background: #B45309; }
+  .map-legend-dot { @apply inline-block size-3 rounded-full; }
+  .map-popup { @apply grid gap-1 font-sans text-sm text-ink; }
+  .map-popup strong { @apply font-display text-base; }
+  .map-popup a { @apply font-semibold text-accent-ink underline; }
+  .leaflet-container .map-popup a.btn-primary { @apply mt-1 text-white no-underline; }
+}

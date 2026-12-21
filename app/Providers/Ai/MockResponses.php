@@ -82,12 +82,33 @@ final class MockResponses
     private static function compose(array $in): array
     {
         $days = max(1, (int) ($in['days_count'] ?? 1));
-        $ids = array_column((array) ($in['activities'] ?? []), 'id');
+        $acts = array_column((array) ($in['activities'] ?? []), 'id');
+        $sights = array_column((array) ($in['sights'] ?? []), 'id');
+        $food = array_column((array) ($in['restaurants'] ?? []), 'id');
+        $stops = array_merge($acts, $sights);
         $plan = [];
         for ($d = 1; $d <= $days; $d++) {
             $first = $d === 1;
             $last = $d === $days && $days > 1;
-            $chosen = ($first || $last) ? array_slice($ids, ($d - 1) * 2, 1) : array_slice($ids, ($d - 1) * 2, 2);
+            $slots = [];
+            foreach (['morning' => '10:00', 'afternoon' => '16:30', 'evening' => '19:00'] as $part => $time) {
+                if ($stops === [] || (($first || $last) && $part !== 'afternoon')) {
+                    continue;
+                }
+                $id = $stops[($d * 3 + count($slots)) % count($stops)];
+                $slots[] = ['part' => $part, 'stops' => [[
+                    'place_id' => $id, 'time' => $time, 'duration_min' => 90,
+                    'why' => 'Encaixa amb les edats dels infants i queda a prop del centre.',
+                    'why_es' => 'Encaja con la edad de los niños y queda cerca del centro.',
+                ]]];
+            }
+            if ($slots === [] && $stops !== []) {
+                $slots[] = ['part' => 'afternoon', 'stops' => [['place_id' => $stops[0], 'time' => '17:00', 'duration_min' => 60,
+                    'why' => 'Una primera visita tranquil·la.', 'why_es' => 'Una primera visita tranquila.']]];
+            }
+            if ($slots === []) {
+                $slots[] = ['part' => 'afternoon', 'stops' => []];
+            }
             $plan[] = [
                 'day_number' => $d,
                 'title' => $first ? 'Arribada i primer tomb' : ($last ? 'Últim matí i tornada' : 'Dia ' . $d . ' a ' . ($in['destination']['name'] ?? 'la destinació')),
@@ -96,8 +117,10 @@ final class MockResponses
                     : ($last ? 'Matí lleuger abans de tornar, sense presses.' : 'Activitat principal al matí, dinar sense pressa i tarda tranquil·la.'),
                 'summary_es' => $first ? 'Viaje, instalación en el alojamiento y paseo tranquilo para situaros.'
                     : ($last ? 'Mañana ligera antes de volver, sin prisas.' : 'Actividad principal por la mañana, comida sin prisa y tarde tranquila.'),
-                'activity_ids' => array_values($chosen),
                 'pace' => ($first || $last) ? 'calm' : 'balanced',
+                'slots' => $slots,
+                'lunch_ids' => $first ? [] : array_slice($food, 0, 2),
+                'dinner_ids' => $last ? [] : (array_slice($food, 2, 2) ?: array_slice($food, 0, 1)),
             ];
         }
         $lodging = $in['lodgings'][0]['id'] ?? null;
@@ -105,6 +128,10 @@ final class MockResponses
             'why' => 'Encaixa amb el que busqueu: ' . ($in['destination']['name'] ?? 'la destinació') . ' té activitats adequades per a les edats dels infants i un trajecte assumible.',
             'why_es' => 'Encaja con lo que buscáis: ' . ($in['destination']['name'] ?? 'el destino') . ' tiene actividades adecuadas para la edad de los niños y un trayecto asumible.',
             'days' => $plan,
+            'walk' => ['title' => 'Passeig pel nucli antic', 'title_es' => 'Paseo por el casco antiguo',
+                'intro' => 'Un recorregut curt i pla pels llocs més interessants del centre, amb parades per descansar.',
+                'intro_es' => 'Un recorrido corto y llano por los lugares más interesantes del centro, con paradas para descansar.',
+                'point_ids' => array_slice($sights, 0, 5)],
             'lodging' => ['lodging_id' => $lodging, 'reason' => $lodging !== null ? 'Bona relació entre preu i valoració per a famílies.' : 'No hi ha opcions consultades.',
                 'reason_es' => $lodging !== null ? 'Buena relación entre precio y valoración para familias.' : 'No hay opciones consultadas.'],
             'tips' => ['Reserveu les activitats amb places limitades amb antelació.'],

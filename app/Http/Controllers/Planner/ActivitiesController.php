@@ -16,17 +16,21 @@ use App\Repositories\Family\ActivityCustomRepository;
 use App\Repositories\Family\PreferencesRepository;
 use App\Repositories\Family\ProposalRepository;
 use App\Services\Engine\ActivityCatalog;
+use App\Services\Engine\ActivityRegions;
 use App\Services\Engine\EngineProfile;
 use App\Services\Providers\CallContext;
 
 /**
- * Activitats per a infants per zona: la de sortida de la família i les dels destins proposats.
+ * Activitats per a infants per zona: tot Catalunya (per defecte) o una de les seves zones, el voltant de
+ * casa i els destins proposats. A les zones de Catalunya la distància es compta des de casa.
  * Cada família pot marcar-ne de preferides, amagar-ne i afegir-ne de pròpies.
  */
 final class ActivitiesController extends Controller
 {
     /** Coordenades per defecte si la família no ha indicat el punt de sortida (Barcelona). */
     private const DEFAULT_ORIGIN = [41.39, 2.17];
+    private const DEFAULT_ZONE = 'catalunya';
+    private const PER_PAGE = 60;
 
     public function __construct(
         private readonly ActivityCustomRepository $custom = new ActivityCustomRepository(),
@@ -34,12 +38,12 @@ final class ActivitiesController extends Controller
     ) {
     }
 
-    /** GET /activitats?zona=origen&edat=4&tipus=cultural&preferides=1&amagades=1 */
+    /** GET /activitats?zona=catalunya&edat=4&tipus=cultural&preferides=1&amagades=1&pagina=2 */
     public function index(Request $request): Response
     {
         $zones = $this->zones();
-        $zoneKey = (string) $request->query('zona', 'origen');
-        $zone = $zones[$zoneKey] ?? $zones['origen'];
+        $zoneKey = (string) $request->query('zona', self::DEFAULT_ZONE);
+        $zone = $zones[$zoneKey] ?? $zones[self::DEFAULT_ZONE];
         $zoneKey = $zone['key'];
 
         $filters = [
@@ -50,9 +54,23 @@ final class ActivitiesController extends Controller
         ];
 
         $radius = (int) Config::get('engine.activities_radius_m', 15000);
-        $nearby = $this->activities->near($zone['lat'], $zone['lon'], $radius, 200);
         $notice = null;
-        if ($nearby === []) {
+        $loading = false;
+        if ($zone['bbox'] !== null) {
+            // Zona de Catalunya: el catàleg s'alimenta en segon pla, una consulta per zona.
+            $loading = (new ActivityRegions())->ensure($zone['regions']) !== [];
+            $nearby = $this->activities->inBox($zone['bbox'], $zone['ref_lat'], $zone['ref_lon'], 3000);
+            if ($loading) {
+                $notice = $nearby === []
+                    ? t('S\'estan carregant les activitats d\'aquesta zona. Torneu-hi d\'aquí a uns minuts.')
+                    : t('Encara s\'estan carregant activitats d\'algunes zones: la llista es completarà d\'aquí a uns minuts.');
+            } elseif ($nearby === []) {
+                $notice = t('Ara mateix no s\'han pogut consultar les activitats d\'aquesta zona. Torna-ho a provar més tard.');
+            }
+        } else {
+            $nearby = $this->activities->near($zone['lat'], $zone['lon'], $radius, 200);
+        }
+        if ($zone['bbox'] === null && $nearby === []) {
             // Primera consulta d'aquesta zona: s'alimenta el catàleg global (memòria cau compartida).
             $ok = (new ActivityCatalog())->ingest($zone['lat'], $zone['lon'], new CallContext(FamilyContext::require()->familyId));
             $nearby = $this->activities->near($zone['lat'], $zone['lon'], $radius, 200);
@@ -72,7 +90,10 @@ final class ActivitiesController extends Controller
             $hiddenCount += (int) $a['is_hidden'];
             $items[] = $a;
         }
-        foreach ($this->custom->ownNear($zone['lat'], $zone['lon'], $radius) as $own) {
+        $ownList = $zone['bbox'] !== null
+            ? $this->custom->ownInBox($zone['bbox'], $zone['ref_lat'], $zone['ref_lon'])
+            : $this->custom->ownNear($zone['lat'], $zone['lon'], $radius);
+        foreach ($ownList as $own) {
             $own['own'] = true;
             $own['subtype'] = null;
             $own['effort'] = null;
@@ -102,12 +123,22 @@ final class ActivitiesController extends Controller
         usort($items, static fn (array $x, array $y): int => [$y['own'] || $y['is_favorite'], (float) $x['distance_m']]
             <=> [$x['own'] || $x['is_favorite'], (float) $y['distance_m']]);
 
+        $total = count($items);
+        $pages = max(1, (int) ceil($total / self::PER_PAGE));
+        $pageParam = (string) $request->query('pagina', '1');
+        $page = min($pages, ctype_digit($pageParam) ? max(1, (int) $pageParam) : 1);
+        $items = array_slice($items, ($page - 1) * self::PER_PAGE, self::PER_PAGE);
+
         return $this->view('activities.index', [
             'title' => t('Activitats'),
             'zones' => $zones,
             'zone' => $zone,
             'filters' => $filters,
             'items' => $items,
+            'total' => $total,
+            'page' => $page,
+            'pages' => $pages,
+            'loading' => $loading,
             'hiddenCount' => $hiddenCount,
             'notice' => $notice,
             'ages' => $this->childAges(),
@@ -203,31 +234,67 @@ final class ActivitiesController extends Controller
     }
 
     /**
-     * Zones disponibles: la de sortida i les dels destins de les propostes vigents.
+     * Zones disponibles: tot Catalunya i les seves zones, la de sortida i les dels destins de les propostes vigents.
+     * `lat`/`lon` situen les activitats pròpies; `ref_lat`/`ref_lon` són l'origen de les distàncies.
      *
-     * @return array<string, array{key: string, label: string, lat: float, lon: float}>
+     * @return array<string, array{key: string, label: string, group: string, lat: float, lon: float, ref_lat: float,
+     *     ref_lon: float, bbox: array{0: float, 1: float, 2: float, 3: float}|null, regions: list<string>, from_home: bool}>
      */
     private function zones(): array
     {
         $prefs = (new PreferencesRepository())->current();
         $hasOrigin = ($prefs['origin_lat'] ?? null) !== null && ($prefs['origin_lon'] ?? null) !== null;
         $place = trim((string) ($prefs['origin_place'] ?? ''));
-        $zones = ['origen' => [
+        $home = [
+            $hasOrigin ? (float) $prefs['origin_lat'] : self::DEFAULT_ORIGIN[0],
+            $hasOrigin ? (float) $prefs['origin_lon'] : self::DEFAULT_ORIGIN[1],
+        ];
+        $area = static fn (string $key, string $label, array $bbox, array $regions): array => [
+            'key' => $key, 'label' => $label, 'group' => 'catalunya',
+            'lat' => round(($bbox[0] + $bbox[2]) / 2, 6), 'lon' => round(($bbox[1] + $bbox[3]) / 2, 6),
+            'ref_lat' => $home[0], 'ref_lon' => $home[1], 'bbox' => $bbox, 'regions' => $regions, 'from_home' => true,
+        ];
+        $regions = ActivityRegions::all();
+        $zones = [self::DEFAULT_ZONE => $area(self::DEFAULT_ZONE, t('Tot Catalunya'), ActivityRegions::union(), array_keys($regions))];
+        $labels = self::regionLabels();
+        foreach ($regions as $key => $bbox) {
+            $zones[$key] = $area($key, $labels[$key] ?? ucfirst($key), $bbox, [$key]);
+        }
+        $zones['origen'] = [
             'key' => 'origen',
             'label' => $place !== '' ? t('Prop de casa (:place)', ['place' => $place])
                 : ($hasOrigin ? t('Prop de casa') : t('Prop de casa (:place)', ['place' => 'Barcelona'])),
-            'lat' => $hasOrigin ? (float) $prefs['origin_lat'] : self::DEFAULT_ORIGIN[0],
-            'lon' => $hasOrigin ? (float) $prefs['origin_lon'] : self::DEFAULT_ORIGIN[1],
-        ]];
+            'group' => 'casa',
+            'lat' => $home[0], 'lon' => $home[1], 'ref_lat' => $home[0], 'ref_lon' => $home[1],
+            'bbox' => null, 'regions' => [], 'from_home' => true,
+        ];
         foreach ((new ProposalRepository())->destinations() as $d) {
-            $zones[(string) $d['destination_key']] = [
-                'key' => (string) $d['destination_key'],
-                'label' => (string) $d['destination_name'],
-                'lat' => round((float) $d['lat'], 6),
-                'lon' => round((float) $d['lon'], 6),
+            $key = (string) $d['destination_key'];
+            if (isset($zones[$key])) {
+                continue; // una clau de destinació no pot tapar una zona fixa
+            }
+            $lat = round((float) $d['lat'], 6);
+            $lon = round((float) $d['lon'], 6);
+            $zones[$key] = [
+                'key' => $key, 'label' => (string) $d['destination_name'], 'group' => 'destins',
+                'lat' => $lat, 'lon' => $lon, 'ref_lat' => $lat, 'ref_lon' => $lon,
+                'bbox' => null, 'regions' => [], 'from_home' => false,
             ];
         }
         return $zones;
+    }
+
+    /** @return array<string, string> Nom visible de cada zona de Catalunya (config `engine.activity_regions`) */
+    private static function regionLabels(): array
+    {
+        return [
+            'barcelona' => t('Zona de Barcelona'),
+            'girona' => t('Zona de Girona'),
+            'tarragona' => t('Zona de Tarragona'),
+            'lleida' => t('Zona de Lleida'),
+            'pirineu' => t('Pirineu'),
+            'central' => t('Catalunya Central'),
+        ];
     }
 
     /** @return list<int> Edats actuals dels infants de la família */

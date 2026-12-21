@@ -70,6 +70,14 @@ return [
         // País sense dades pròpies → país de referència.
         'fallback_country' => 'ES',
     ],
+    // Mapes (vista /mapa i mapes del pla dia a dia): rasters d'OpenStreetMap carregats pel navegador
+    // (Leaflet). Política: https://operations.osmfoundation.org/policies/tiles/ (consultada el 21-12-2026).
+    // L'URL es pot canviar sense actualitzar el programari, tal com recomana la política.
+    'map' => [
+        'tile_url' => (string) Config::env('MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
+        'attribution' => (string) Config::env('MAP_ATTRIBUTION', '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'),
+        'max_zoom' => (int) Config::env('MAP_MAX_ZOOM', 19),
+    ],
     'overpass' => [
         // overpass-api.de (FOSSGIS) és per a la comunitat d'OSM i des de l'abril del 2026 rebutja amb 406
         // gran part del trànsit d'aplicacions. Per defecte, la instància pública de Private.coffee (sense
@@ -110,7 +118,7 @@ return [
             'main' => (string) Config::env('CLAUDE_MODEL_MAIN', 'claude-sonnet-5-5'),
             'deep' => (string) Config::env('CLAUDE_MODEL_DEEP', 'claude-opus-5-5'),
         ],
-        'timeout' => (float) Config::env('CLAUDE_TIMEOUT', 240),
+        'timeout' => (float) Config::env('CLAUDE_TIMEOUT', 420),
         // Fallback del servidor quan el model rebutja la petició (no disponible per a Haiku).
         'server_fallbacks' => (bool) Config::env('CLAUDE_SERVER_FALLBACKS', true),
         // USD per milió de tokens: entrada, sortida i lectura de memòria cau. L'escriptura a la

@@ -25,7 +25,7 @@ final class ActivitiesIsolationTest extends HttpTestCase
         $this->loginAs('pere@example.com');
         $this->post('/familia/preferencies', ['origin_place' => 'Girona', 'budget_per_night' => '100', 'getaway_max' => '300',
             'trip_max_travel_hours' => '6', 'getaway_max_travel_hours' => '3', 'transport_modes' => ['train']]);
-        $this->assertSame(200, $this->get('/activitats')->status);
+        $this->assertSame(200, $this->get('/activitats', ['zona' => 'origen'])->status);
         $activity = (int) Db::first('SELECT id FROM activities ORDER BY id LIMIT 1')['id'];
         $this->post("/activitats/{$activity}/amaga");
         $this->post('/activitats', ['zone' => 'origen', 'name' => 'Racó secret Vidal', 'kind' => 'sport']);
@@ -37,7 +37,7 @@ final class ActivitiesIsolationTest extends HttpTestCase
             'trip_max_travel_hours' => '6', 'getaway_max_travel_hours' => '3', 'transport_modes' => ['train']]);
         $before = json_encode(Db::all('SELECT * FROM activities_custom'), JSON_THROW_ON_ERROR);
 
-        $body = $this->get('/activitats')->body;
+        $body = $this->get('/activitats', ['zona' => 'origen'])->body;
         $this->assertStringNotContainsString('Racó secret Vidal', $body);
         $this->assertStringContainsString("/activitats/{$activity}/amaga", $body, 'la marca d\'amagada d\'una altra família no afecta');
         $this->assertSame(404, $this->post("/activitats/propies/{$own}/esborra")->status);

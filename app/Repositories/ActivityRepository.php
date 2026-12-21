@@ -56,6 +56,24 @@ final class ActivityRepository
         );
     }
 
+    /**
+     * Activitats dins d'una caixa de coordenades, ordenades per distància a un punt de referència (casa).
+     *
+     * @param array{0: float, 1: float, 2: float, 3: float} $bbox [sud, oest, nord, est]
+     * @return list<array<string, mixed>> amb `distance_m` des del punt de referència
+     */
+    public function inBox(array $bbox, float $lat, float $lon, int $limit = 1000): array
+    {
+        return Db::all(
+            'SELECT a.*, 6371000 * 2 * ASIN(SQRT(POW(SIN(RADIANS(a.lat - ?) / 2), 2)
+                    + COS(RADIANS(?)) * COS(RADIANS(a.lat)) * POW(SIN(RADIANS(a.lon - ?) / 2), 2))) AS distance_m
+             FROM activities a
+             WHERE a.lat BETWEEN ? AND ? AND a.lon BETWEEN ? AND ?
+             ORDER BY distance_m LIMIT ' . max(1, min(3000, $limit)),
+            [$lat, $lat, $lon, $bbox[0], $bbox[2], $bbox[1], $bbox[3]]
+        );
+    }
+
     /** @return array<string, mixed>|null */
     public function find(int $id): ?array
     {

@@ -13,6 +13,9 @@
 use App\Services\Engine\ProposalPresenter;
 
 $view->extends('layouts.app', ['title' => (string) $p['destination_name']]);
+$view->start('head');
+echo $view->partial('partials.map-assets');
+$view->end();
 $byKind = ['transport' => [], 'lodging' => [], 'activity' => [], 'day' => []];
 $byId = [];
 foreach ($items as $it) {
@@ -139,21 +142,25 @@ $priceLine = static function (array $it): string {
       <?php if ($p['compose_status'] === 'done' && is_array($composition)): ?>
         <p class="mt-3 max-w-3xl"><?= e((string) localized($composition, 'why')) ?></p>
         <h3 class="mt-8 text-xl"><?= e(t('Pla dia a dia')) ?></h3>
-        <ol class="mt-3 grid gap-3">
-          <?php foreach ($byKind['day'] as $day): ?>
-            <li class="panel">
-              <p class="kicker"><?= e(t('Dia :n', ['n' => (int) $day['day_number']])) ?></p>
-              <h4 class="mt-1 text-lg font-semibold"><?= e((string) (localized($day['data'] ?? [], 'title') ?: $day['title'])) ?></h4>
-              <p class="mt-1 text-ink-soft"><?= e((string) localized($day['data'] ?? [], 'summary')) ?></p>
-              <?php $acts = array_filter(array_map(static fn ($id) => $byId[(int) $id] ?? null, (array) ($day['data']['activity_item_ids'] ?? []))); ?>
-              <?php if ($acts !== []): ?>
-                <ul class="mt-2 flex flex-wrap gap-2">
-                  <?php foreach ($acts as $a): ?><li class="tag"><?= icon('ticket', 'size-4') ?><?= e($a['title']) ?></li><?php endforeach; ?>
-                </ul>
-              <?php endif; ?>
-            </li>
-          <?php endforeach; ?>
-        </ol>
+        <?php if (\App\Services\Engine\ComposeService::isDetailed($composition)): ?>
+          <?= $view->partial('proposals._plan', ['days' => $byKind['day'], 'composition' => $composition]) ?>
+        <?php else: ?>
+          <ol class="mt-3 grid gap-3">
+            <?php foreach ($byKind['day'] as $day): ?>
+              <li class="panel">
+                <p class="kicker"><?= e(t('Dia :n', ['n' => (int) $day['day_number']])) ?></p>
+                <h4 class="mt-1 text-lg font-semibold"><?= e((string) (localized($day['data'] ?? [], 'title') ?: $day['title'])) ?></h4>
+                <p class="mt-1 text-ink-soft"><?= e((string) localized($day['data'] ?? [], 'summary')) ?></p>
+                <?php $acts = array_filter(array_map(static fn ($id) => $byId[(int) $id] ?? null, (array) ($day['data']['activity_item_ids'] ?? []))); ?>
+                <?php if ($acts !== []): ?>
+                  <ul class="mt-2 flex flex-wrap gap-2">
+                    <?php foreach ($acts as $a): ?><li class="tag"><?= icon('ticket', 'size-4') ?><?= e($a['title']) ?></li><?php endforeach; ?>
+                  </ul>
+                <?php endif; ?>
+              </li>
+            <?php endforeach; ?>
+          </ol>
+        <?php endif; ?>
         <?php if (!empty($composition['tips'])): ?>
           <h3 class="mt-8 text-xl"><?= e(t('Consells')) ?></h3>
           <ul class="mt-2 list-disc pl-5 text-ink-soft">

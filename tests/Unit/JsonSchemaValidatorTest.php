@@ -79,7 +79,7 @@ final class JsonSchemaValidatorTest extends TestCase
     public function testApiSchemaPassaLesEnumeracionsNullablesAAnyOf(): void
     {
         // El pla dia a dia limita l'allotjament als identificadors rebuts o null; l'API no accepta enum amb tipus múltiple.
-        $schema = \App\Services\Engine\ComposeService::schemaFor(['a1'], ['h1', 'h2'], 2);
+        $schema = \App\Services\Engine\ComposeService::schemaFor(['a1', 'p1', 'r1'], ['h1', 'h2'], 2);
         $lodging = ClaudeAiClient::apiSchema($schema)['properties']['lodging']['properties']['lodging_id'];
         $this->assertSame([['type' => 'string', 'enum' => ['h1', 'h2']], ['type' => 'null']], $lodging['anyOf']);
         $this->assertArrayNotHasKey('enum', $lodging);

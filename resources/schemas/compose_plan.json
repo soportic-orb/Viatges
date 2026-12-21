@@ -5,6 +5,7 @@
     "why",
     "why_es",
     "days",
+    "walk",
     "lodging",
     "tips",
     "tips_es"
@@ -31,8 +32,10 @@
           "title_es",
           "summary",
           "summary_es",
-          "activity_ids",
-          "pace"
+          "pace",
+          "slots",
+          "lunch_ids",
+          "dinner_ids"
         ],
         "properties": {
           "day_number": {
@@ -50,18 +53,11 @@
           },
           "summary": {
             "type": "string",
-            "maxLength": 600
+            "maxLength": 500
           },
           "summary_es": {
             "type": "string",
-            "maxLength": 600
-          },
-          "activity_ids": {
-            "type": "array",
-            "maxItems": 4,
-            "items": {
-              "type": "string"
-            }
+            "maxLength": 500
           },
           "pace": {
             "type": "string",
@@ -70,6 +66,117 @@
               "balanced",
               "active"
             ]
+          },
+          "slots": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "part",
+                "stops"
+              ],
+              "properties": {
+                "part": {
+                  "type": "string",
+                  "enum": [
+                    "morning",
+                    "afternoon",
+                    "evening"
+                  ]
+                },
+                "stops": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "place_id",
+                      "time",
+                      "duration_min",
+                      "why",
+                      "why_es"
+                    ],
+                    "properties": {
+                      "place_id": {
+                        "type": "string"
+                      },
+                      "time": {
+                        "type": "string",
+                        "maxLength": 5
+                      },
+                      "duration_min": {
+                        "type": "integer",
+                        "minimum": 15,
+                        "maximum": 480
+                      },
+                      "why": {
+                        "type": "string",
+                        "maxLength": 240
+                      },
+                      "why_es": {
+                        "type": "string",
+                        "maxLength": 240
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "lunch_ids": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "string"
+            }
+          },
+          "dinner_ids": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "walk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "title_es",
+        "intro",
+        "intro_es",
+        "point_ids"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "title_es": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "intro": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "intro_es": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "point_ids": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string"
           }
         }
       }
@@ -101,18 +208,18 @@
     },
     "tips": {
       "type": "array",
-      "maxItems": 5,
+      "maxItems": 6,
       "items": {
         "type": "string",
-        "maxLength": 200
+        "maxLength": 220
       }
     },
     "tips_es": {
       "type": "array",
-      "maxItems": 5,
+      "maxItems": 6,
       "items": {
         "type": "string",
-        "maxLength": 200
+        "maxLength": 220
       }
     }
   }

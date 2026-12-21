@@ -156,12 +156,37 @@ final class EngineTest extends HttpTestCase
         $request = end(MockAiClient::$requests);
         $this->assertSame('compose_plan', $request->task);
         $this->assertSame('claude-sonnet-5-5', $request->model);
-        // L'esquema de la crida enumera només els ids de l'entrada.
-        $allowed = $request->schema['properties']['days']['items']['properties']['activity_ids']['items']['enum'];
-        $this->assertSame(array_column($request->input['activities'], 'id'), $allowed);
+        // L'esquema de la crida enumera només els ids de l'entrada: parades (activitats i punts d'interès),
+        // àpats (on menjar) i passeig (punts d'interès).
+        $dayProps = $request->schema['properties']['days']['items']['properties'];
+        $this->assertNotSame([], $request->input['activities']);
+        $this->assertNotSame([], $request->input['sights']);
+        $this->assertNotSame([], $request->input['restaurants']);
+        $this->assertSame(array_merge(array_column($request->input['activities'], 'id'), array_column($request->input['sights'], 'id')),
+            $dayProps['slots']['items']['properties']['stops']['items']['properties']['place_id']['enum']);
+        $this->assertSame(array_column($request->input['restaurants'], 'id'), $dayProps['lunch_ids']['items']['enum']);
+        $this->assertSame(array_column($request->input['sights'], 'id'), $request->schema['properties']['walk']['properties']['point_ids']['items']['enum']);
+        // Els llocs arriben sense enllaços ni coordenades (només nom, tipus i distància).
+        $this->assertArrayNotHasKey('lat', $request->input['restaurants'][0]);
+
+        // El pla desa els llocs sencers: parades per franja, on menjar i passeig amb distància.
+        $day2 = json_decode((string) $days[1]['data'], true);
+        $this->assertSame('morning', $day2['slots'][0]['part']);
+        $this->assertArrayHasKey('lat', $day2['slots'][0]['stops'][0]['place']);
+        $this->assertNotSame([], $day2['lunch']);
+        $composition = json_decode((string) $row['composition'], true);
+        $this->assertSame(2, $composition['version']);
+        $this->assertNotSame([], $composition['walk']['points']);
+        $this->assertGreaterThan(0, $composition['walk']['distance_m']);
 
         $body = $this->get('/propostes/' . $p['id'])->body;
         $this->assertStringContainsString('Pla dia a dia', $body);
+        $this->assertStringContainsString('On dinar', $body);
+        $this->assertStringContainsString('Passeig a peu', $body);
+        $this->assertStringContainsString('mapa-dia-2', $body);
+        $this->assertStringContainsString('vendor/leaflet/leaflet.js', $body);
+        // El primer dia el mock no proposa on dinar: la família ho ha de buscar.
+        $this->assertStringContainsString('Busqueu on menjar a la zona', $body);
         $this->assertStringContainsString('Desglossament del preu', $body);
         $this->assertTrue(json_decode($this->get('/propostes/' . $p['id'] . '/estat')->body, true)['finished']);
     }
@@ -173,8 +198,9 @@ final class EngineTest extends HttpTestCase
         $p = Db::first('SELECT * FROM proposals ORDER BY score DESC LIMIT 1');
         MockAiClient::handle('compose_plan', static fn (AiRequest $r): array => [
             'why' => 'Prova',
-            'days' => array_map(static fn (int $d): array => ['day_number' => $d, 'title' => 'Dia', 'summary' => 'Res',
-                'activity_ids' => ['a999'], 'pace' => 'calm'], range(1, (int) $r->input['days_count'])),
+            'days' => array_map(static fn (int $d): array => ['day_number' => $d, 'title' => 'Dia', 'summary' => 'Res', 'pace' => 'calm',
+                'slots' => [['part' => 'morning', 'stops' => [['place_id' => 'a999', 'time' => '10:00', 'duration_min' => 60, 'why' => 'x', 'why_es' => 'x']]]],
+                'lunch_ids' => ['r999'], 'dinner_ids' => []], range(1, (int) $r->input['days_count'])),
             'lodging' => ['lodging_id' => 'h77', 'reason' => 'Inventat'],
             'tips' => [],
         ]);

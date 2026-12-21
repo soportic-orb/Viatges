@@ -9,6 +9,7 @@ use App\Core\Db;
 use App\Core\FamilyContext;
 use App\Providers\Ai\MockAiClient;
 use App\Providers\Mock;
+use App\Providers\Places\MockPlacesProvider;
 use App\Repositories\Family\ActivityCustomRepository;
 use App\Services\Ai\AiService;
 use App\Services\Engine\ActivityCatalog;
@@ -173,7 +174,7 @@ final class DashboardTest extends HttpTestCase
 
     public function testActivitatsPreferidesIAmagades(): void
     {
-        $page = $this->get('/activitats');
+        $page = $this->get('/activitats', ['zona' => 'origen']);
         $this->assertSame(200, $page->status);
         $this->assertStringContainsString('Prop de casa (Girona)', $page->body);
         $this->assertStringContainsString('OpenStreetMap', $page->body);
@@ -182,11 +183,11 @@ final class DashboardTest extends HttpTestCase
         $id = (int) $activity['id'];
 
         $this->assertRedirect($this->post("/activitats/{$id}/preferida", ['back' => '/activitats?zona=origen']), '/activitats?zona=origen');
-        $this->assertStringContainsString(e($activity['name']), $this->get('/activitats', ['preferides' => '1'])->body);
+        $this->assertStringContainsString(e($activity['name']), $this->get('/activitats', ['zona' => 'origen', 'preferides' => '1'])->body);
 
         $this->post("/activitats/{$id}/amaga");
-        $this->assertStringNotContainsString("/activitats/{$id}/", $this->get('/activitats')->body);
-        $this->assertStringContainsString("/activitats/{$id}/mostra", $this->get('/activitats', ['amagades' => '1'])->body);
+        $this->assertStringNotContainsString("/activitats/{$id}/", $this->get('/activitats', ['zona' => 'origen'])->body);
+        $this->assertStringContainsString("/activitats/{$id}/mostra", $this->get('/activitats', ['zona' => 'origen', 'amagades' => '1'])->body);
 
         // El motor no fa servir les activitats amagades.
         $around = FamilyContext::runAs($this->family, static fn (): array => (new ActivityCatalog())->around(
@@ -196,19 +197,19 @@ final class DashboardTest extends HttpTestCase
         $this->assertNotContains($id, array_map('intval', array_column($around['items'], 'id')));
 
         $this->post("/activitats/{$id}/mostra");
-        $this->assertStringContainsString("/activitats/{$id}/amaga", $this->get('/activitats')->body);
+        $this->assertStringContainsString("/activitats/{$id}/amaga", $this->get('/activitats', ['zona' => 'origen'])->body);
         $this->assertSame(404, $this->post('/activitats/999999/amaga')->status);
     }
 
     public function testFiltresDEdatITipus(): void
     {
-        $this->get('/activitats');
+        $this->get('/activitats', ['zona' => 'origen']);
         $museum = Db::first("SELECT * FROM activities WHERE min_age >= 4 ORDER BY id LIMIT 1");
         $this->assertNotNull($museum);
-        $this->assertStringNotContainsString("/activitats/{$museum['id']}/amaga", $this->get('/activitats', ['edat' => '1'])->body);
+        $this->assertStringNotContainsString("/activitats/{$museum['id']}/amaga", $this->get('/activitats', ['zona' => 'origen', 'edat' => '1'])->body);
         $other = $museum['kind'] === 'cultural' ? 'sport' : 'cultural';
-        $this->assertStringNotContainsString("/activitats/{$museum['id']}/amaga", $this->get('/activitats', ['tipus' => $other])->body);
-        $this->assertStringContainsString("/activitats/{$museum['id']}/amaga", $this->get('/activitats', ['tipus' => $museum['kind'], 'edat' => '6'])->body);
+        $this->assertStringNotContainsString("/activitats/{$museum['id']}/amaga", $this->get('/activitats', ['zona' => 'origen', 'tipus' => $other])->body);
+        $this->assertStringContainsString("/activitats/{$museum['id']}/amaga", $this->get('/activitats', ['zona' => 'origen', 'tipus' => $museum['kind'], 'edat' => '6'])->body);
     }
 
     public function testActivitatsPropies(): void
@@ -219,7 +220,7 @@ final class DashboardTest extends HttpTestCase
         $own = Db::first('SELECT * FROM activities_custom WHERE activity_id IS NULL');
         $this->assertSame($this->family, (int) $own['family_id']);
         $this->assertSame('Prop de casa (Girona)', $own['zone_label']);
-        $body = $this->get('/activitats')->body;
+        $body = $this->get('/activitats', ['zona' => 'origen'])->body;
         $this->assertStringContainsString('Granja dels avis', $body);
         $this->assertStringContainsString('Millor al matí', $body);
 
@@ -232,5 +233,83 @@ final class DashboardTest extends HttpTestCase
         $this->assertRedirect($this->post("/activitats/propies/{$own['id']}/esborra"), '/activitats');
         $this->assertSame(0, (int) Db::first('SELECT COUNT(*) n FROM activities_custom')['n']);
         $this->assertSame(404, $this->post("/activitats/propies/{$own['id']}/esborra")->status);
+    }
+
+    public function testActivitatsDeTotCatalunyaEsCarreguenEnSegonPla(): void
+    {
+        $first = $this->get('/activitats');
+        $this->assertSame(200, $first->status);
+        $this->assertStringContainsString('Tot Catalunya', $first->body);
+        $this->assertStringContainsString('carregant les activitats', $first->body);
+        $regions = array_keys((array) Config::get('engine.activity_regions'));
+        $count = static fn (): int => (int) Db::first("SELECT COUNT(*) n FROM jobs WHERE type = 'activities.region'")['n'];
+        $this->assertSame(count($regions), $count(), 'una feina per zona');
+        $this->get('/activitats', ['zona' => 'girona']);
+        $this->assertSame(count($regions), $count(), 'no es repeteixen feines pendents');
+
+        $handlers = Config::get('jobs', []);
+        while (($job = Queue::reserve('test')) !== null) {
+            Queue::complete((int) $job['id'], (new $handlers[$job['type']]())->handle((int) $job['id'], $job['payload']));
+        }
+        $this->assertSame(count($regions), MockPlacesProvider::$calls, 'una consulta d\'àrea per zona');
+        $state = json_decode((string) Db::first("SELECT value FROM settings WHERE `key` = 'activities.regions'")['value'], true);
+        $this->assertEqualsCanonicalizing($regions, array_keys($state));
+
+        $body = $this->get('/activitats')->body;
+        $this->assertStringNotContainsString('carregant les activitats', $body);
+        $this->assertStringContainsString('km de casa', $body);
+        $this->assertStringContainsString('Ordenades per distància des de casa', $body);
+
+        // Una zona concreta només mostra el que hi ha dins la seva caixa.
+        $box = Config::get('engine.activity_regions.lleida');
+        $inside = (int) Db::first('SELECT COUNT(*) n FROM activities WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?',
+            [$box[0], $box[2], $box[1], $box[3]])['n'];
+        $this->assertGreaterThan(0, $inside);
+        $outside = Db::first('SELECT id FROM activities WHERE NOT (lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?) LIMIT 1',
+            [$box[0], $box[2], $box[1], $box[3]]);
+        $lleida = $this->get('/activitats', ['zona' => 'lleida'])->body;
+        $this->assertStringContainsString(tn(':n activitat', ':n activitats', $inside), $lleida);
+        $this->assertStringNotContainsString("/activitats/{$outside['id']}/amaga", $lleida);
+
+        // Ja carregades: cap feina nova fins que caduquin.
+        $this->get('/activitats');
+        $this->assertSame(0, (int) Db::first("SELECT COUNT(*) n FROM jobs WHERE type = 'activities.region' AND status = 'pending'")['n']);
+    }
+
+    public function testMapaAmbEscapadesActivitatsIFiltres(): void
+    {
+        $proposals = $this->proposals();
+        $this->get('/activitats', ['zona' => 'origen']);
+        $hidden = Db::first('SELECT * FROM activities ORDER BY id LIMIT 1');
+        $this->post("/activitats/{$hidden['id']}/amaga");
+
+        $page = $this->get('/mapa');
+        $this->assertSame(200, $page->status);
+        $this->assertStringContainsString('vendor/leaflet/leaflet.js', $page->body);
+        $this->assertStringContainsString('data-map-filter="getaway" checked', $page->body);
+        $this->assertStringContainsString('data-map-filter="activity" checked', $page->body);
+        preg_match('#<script type="application/json" id="mapa-general-dades">(.*?)</script>#s', $page->body, $m);
+        $data = json_decode($m[1], true, 512, JSON_THROW_ON_ERROR);
+        $types = array_count_values(array_column($data['points'], 'type'));
+        $this->assertSame(1, $types['home']);
+        $this->assertGreaterThan(0, $types['getaway']);
+        $this->assertGreaterThan(0, $types['activity']);
+        $links = array_merge(...array_column($data['points'], 'links'));
+        $this->assertContains('/propostes/' . $proposals[0]['id'], array_column($links, 'href'));
+        $this->assertNotContains((string) $hidden['name'] . '|' . $hidden['lat'], array_map(
+            static fn (array $p): string => $p['title'] . '|' . number_format($p['lat'], 6, '.', ''),
+            array_filter($data['points'], static fn (array $p): bool => $p['type'] === 'activity')
+        ), 'les activitats amagades no surten al mapa');
+
+        // Des d'Escapades i d'Activitats el mapa s'obre filtrat.
+        $this->assertStringContainsString('/mapa?tipus=escapades', $this->get('/escapades')->body);
+        $this->assertStringContainsString('/mapa?tipus=activitats', $this->get('/activitats', ['zona' => 'origen'])->body);
+        $this->assertStringContainsString('href="/mapa"', $this->get('/')->body);
+        $filtered = $this->get('/mapa', ['tipus' => 'escapades'])->body;
+        $this->assertStringContainsString('data-map-filter="getaway" checked', $filtered);
+        $this->assertStringNotContainsString('data-map-filter="activity" checked', $filtered);
+
+        // La CSP permet les teseles del servidor de mapes configurat.
+        $this->assertStringContainsString('https://tile.openstreetmap.org', $page->headers['Content-Security-Policy'] ?? '');
     }
 }

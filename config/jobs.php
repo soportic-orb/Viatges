@@ -14,6 +14,7 @@ return [
     'prices.watch' => App\Jobs\PriceWatchJob::class,
     'getaways.weekly' => App\Jobs\WeeklyGetawaysJob::class,
     'proposals.auto' => App\Jobs\AutoProposalsJob::class,
+    'activities.region' => App\Jobs\ActivityRegionJob::class,
     'mail.send' => App\Jobs\SendMailJob::class,
     'backup.db' => App\Jobs\BackupJob::class,
     'auth.password_reset' => App\Jobs\PasswordResetJob::class,

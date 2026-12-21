@@ -239,6 +239,17 @@ final class ProviderContractTest extends TestCase
         $this->assertStringContainsString('OpenStreetMap', $data['attribution']);
     }
 
+    public function testOverpassPerArea(): void
+    {
+        $query = PlacesQuery::area([41.65, 2.3, 42.5, 3.33], ['museum', 'castle'], 400);
+        $this->assertSame(['bbox' => [41.65, 2.3, 42.5, 3.33], 'categories' => ['castle', 'museum'], 'limit' => 400], $query->toArray());
+        $ql = OverpassPlacesProvider::buildQuery($query);
+        $this->assertStringContainsString('nwr(41.6500,2.3000,42.5000,3.3300)["tourism"~"^(museum)$"]["name"];', $ql);
+        $this->assertStringContainsString('[timeout:90]', $ql);
+        $this->assertStringContainsString('out center tags 800;', $ql);
+        $this->assertStringNotContainsString('around:', $ql);
+    }
+
     public function testWikivoyage(): void
     {
         $data = (new WikivoyageProvider($this->http('wikivoyage_es.json')))->summary('Girona', 'es');

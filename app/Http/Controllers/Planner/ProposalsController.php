@@ -152,7 +152,9 @@ final class ProposalsController extends Controller
         if ($p === null) {
             $this->notFound();
         }
-        if ($p['compose_status'] === 'none') {
+        // Sense pla, o amb un pla anterior al format detallat (0.8.0): es prepara en obrir el detall.
+        $current = json_decode((string) ($p['composition'] ?? 'null'), true);
+        if ($p['compose_status'] === 'none' || ($p['compose_status'] === 'done' && !ComposeService::isDetailed(is_array($current) ? $current : null))) {
             (new ComposeService())->request($id);
             $p = $this->proposals->find($id) ?? $p;
         }

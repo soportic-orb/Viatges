@@ -10,6 +10,7 @@ $back = '/escapades' . ($max !== null ? '?preu=' . $max : '');
 <p class="kicker"><?= e(t('Escapades')) ?></p>
 <h1 class="mt-2 text-4xl"><?= th('Escapades :em', ['em' => '<em>low cost</em>']) ?></h1>
 <p class="mt-2 max-w-2xl text-ink-soft"><?= e(t('Propostes per als caps de setmana i ponts que teniu lliures, a prop i a preu ajustat.')) ?></p>
+<p class="mt-4"><a href="/mapa?tipus=escapades" class="btn-ghost"><?= icon('map-pin', 'size-4') ?><?= e(t('Veure les escapades en un mapa')) ?></a></p>
 
 <nav class="mt-6 flex flex-wrap gap-2" aria-label="<?= e(t('Filtra per preu')) ?>">
   <a href="/escapades" class="chip no-underline" <?= $max === null ? 'aria-current="page"' : '' ?>><?= e(t('Totes')) ?></a>
