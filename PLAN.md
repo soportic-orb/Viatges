@@ -506,6 +506,14 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 
 ---
 
+### Després de F8 — Control de la despesa (0.7.0)
+- Demanat per l'usuari el 21-12-2026: controlar des del panell la despesa en IA i en les API dels serveis.
+- Decisions validades: quota fixa mensual + preu per crida per servei; avís per correu al 80 % i aturada al 100 %; pàgina pròpia **Administració → Despesa** (`/admin/despesa`). «Consum i quotes» continua amb els límits de crides.
+- Migració `012_spending.sql`: taula `spend_budgets` (per servei: quota fixa, preu per crida i pressupost en microeuros; mes i nivell de l'últim avís). El tipus de canvi dòlar → euro per a Claude es desa a `settings` (`spend.usd_eur_rate`, 0,92 per defecte).
+- `App\Services\Quota\SpendingService`: Claude = cost real dels tokens × tipus de canvi; la resta = crides reals facturables (sense memòria cau) × preu per crida; tots + quota fixa. Previsió a final de mes extrapolant la part variable. Despesa per família (només la part variable) i dels últims 6 mesos (amb els preus actuals; la quota fixa només els mesos amb ús).
+- `QuotaService::denialReason` torna `budget` quan un servei arriba al pressupost: com amb una quota esgotada, el sistema continua amb preus estimats i Claude no genera text. Al 80 % i al 100 % s'envia el correu `spend-alert` als superadmins, un sol cop per nivell i mes (si es canvia el pressupost, es reactiven).
+- Mesos naturals en UTC, com les quotes. Canvis registrats a `audit_log` (`spend.updated`, `spend.rate_updated`).
+
 ## 13. Decisions preses
 
 Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):

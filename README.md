@@ -81,7 +81,7 @@ Node **no** és necessari: el CSS compilat es versiona.
    | Fotos | `PROVIDER_PHOTOS`, `UNSPLASH_ACCESS_KEY`, `UNSPLASH_APP_NAME`, `OPENVERSE_CLIENT_ID`, `OPENVERSE_CLIENT_SECRET` | unsplash.com/developers; api.openverse.org (registre opcional) |
    | Claude | `PROVIDER_AI`, `ANTHROPIC_API_KEY` | console.anthropic.com |
 
-   Les quotes, el consum del mes (també el cost estimat de Claude), els preus del carburant i la taula de peatges es veuen i s'editen a **Administració → Consum i quotes**. Si una quota s'esgota o un proveïdor falla, l'aplicació continua amb l'última dada coneguda marcada com a «preu estimat».
+   Les quotes, el consum del mes (també el cost estimat de Claude), els preus del carburant i la taula de peatges es veuen i s'editen a **Administració → Consum i quotes**. La despesa en euros (Claude i API de pagament), la previsió del mes i els pressupostos per servei, a **Administració → Despesa**. Si una quota s'esgota o un proveïdor falla, l'aplicació continua amb l'última dada coneguda marcada com a «preu estimat».
 
 ## Còpies de seguretat
 
