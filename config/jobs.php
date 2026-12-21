@@ -14,6 +14,7 @@ return [
     'prices.watch' => App\Jobs\PriceWatchJob::class,
     'getaways.weekly' => App\Jobs\WeeklyGetawaysJob::class,
     'proposals.auto' => App\Jobs\AutoProposalsJob::class,
+    'proposals.refresh' => App\Jobs\ProposalRefreshJob::class,
     'activities.region' => App\Jobs\ActivityRegionJob::class,
     'activities.enrich' => App\Jobs\ActivityEnrichJob::class,
     'activities.guide' => App\Jobs\ActivityGuideJob::class,

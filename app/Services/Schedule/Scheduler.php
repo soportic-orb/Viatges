@@ -16,6 +16,8 @@ final class Scheduler
 {
     /** nom => [tipus de feina, hora, minut, dia de la setmana ISO o null] */
     public const TASKS = [
+        // Refer les propostes, si s'ha demanat des del panell (la feina es torna a encuar fins a les 06:00).
+        'proposals-refresh' => ['proposals.refresh', 1, 5, null],
         'db-backup' => ['backup.db', 2, 40, null],
         'cache-cleanup' => ['cache.cleanup', 3, 15, null],
         'fuel-prices' => ['fuel.refresh', 6, 30, null],

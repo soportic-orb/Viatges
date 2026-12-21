@@ -179,6 +179,26 @@ final class ProposalRepository extends FamilyScopedRepository
         );
     }
 
+    /**
+     * Propostes guardades futures calculades abans de $since, amb el període on són (per recalcular-les).
+     *
+     * @param list<int> $skip Ids ja intentats
+     * @return list<array{id: int|string, window_id: int|string}>
+     */
+    public function savedToRefresh(string $today, string $since, array $skip, int $limit): array
+    {
+        $skip = array_values(array_map('intval', $skip)) ?: [0];
+        return Db::all(
+            "SELECT p.id, r.availability_window_id AS window_id FROM proposals p
+             JOIN proposal_runs r ON r.id = p.proposal_run_id AND r.family_id = p.family_id
+             JOIN availability_windows w ON w.id = r.availability_window_id AND w.family_id = p.family_id
+             WHERE p.family_id = ? AND p.status = 'saved' AND p.starts_on > ? AND r.created_at < ?
+               AND p.id NOT IN (" . implode(',', array_fill(0, count($skip), '?')) . ")
+             ORDER BY p.starts_on LIMIT " . max(1, $limit),
+            array_merge([$this->familyId(), $today, $since], $skip)
+        );
+    }
+
     /** @return list<array<string, mixed>> Propostes guardades que ja han començat (per marcar-les com a fetes) */
     public function pastSaved(string $today, int $limit = 20): array
     {
