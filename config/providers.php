@@ -106,7 +106,7 @@ return [
             'main' => (string) Config::env('CLAUDE_MODEL_MAIN', 'claude-sonnet-5-5'),
             'deep' => (string) Config::env('CLAUDE_MODEL_DEEP', 'claude-opus-5-5'),
         ],
-        'timeout' => (float) Config::env('CLAUDE_TIMEOUT', 120),
+        'timeout' => (float) Config::env('CLAUDE_TIMEOUT', 240),
         // Fallback del servidor quan el model rebutja la petició (no disponible per a Haiku).
         'server_fallbacks' => (bool) Config::env('CLAUDE_SERVER_FALLBACKS', true),
         // USD per milió de tokens: entrada, sortida i lectura de memòria cau. L'escriptura a la

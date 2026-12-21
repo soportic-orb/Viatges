@@ -42,7 +42,7 @@ Node **no** és necessari: el CSS compilat es versiona.
    ```
 
    ```bash
-   cd ~/htdocs/viatges.soportic.es && git checkout v0.5.0
+   cd ~/htdocs/viatges.soportic.es && git checkout v0.7.0
    ```
 
 6. **Dependències i instal·lació**:
@@ -67,7 +67,7 @@ Node **no** és necessari: el CSS compilat es versiona.
    * * * * *   php /home/USUARI/htdocs/viatges.soportic.es/bin/worker.php
    ```
 
-   El worker executa les feines de la cua (actualitzacions llançades des del panell, propostes…) i també encua les tasques periòdiques (còpia de seguretat de la BD a les 2:40, neteja de la memòria cau a les 3:15, preus del carburant a les 6:30, vigilància de preus a les 7:10 i escapades del divendres a les 8:05). Per això una actualització mai demana crons nous. Per llançar-ne una a mà: `php bin/schedule.php fuel-prices`.
+   El worker executa les feines de la cua (actualitzacions llançades des del panell, propostes…) i també encua les tasques periòdiques (còpia de seguretat de la BD a les 2:40, neteja de la memòria cau a les 3:15, preus del carburant a les 6:30, vigilància de preus a les 7:10, escapades del divendres a les 8:05 i propostes automàtiques per a les dates que encara no en tenen a les 9:20). Per això una actualització mai demana crons nous. Per llançar-ne una a mà: `php bin/schedule.php fuel-prices`.
 
 10. **Proveïdors externs** (opcional; per defecte tot funciona en mode simulat, `PROVIDER_X=mock`). Per activar-ne un, posa la clau i el mode «Real» a **Administració → Configuració** (on també pots provar la clau), o bé posa la clau al `.env` i canvia el seu `PROVIDER_X` a `real`:
 
@@ -81,7 +81,7 @@ Node **no** és necessari: el CSS compilat es versiona.
    | Fotos | `PROVIDER_PHOTOS`, `UNSPLASH_ACCESS_KEY`, `UNSPLASH_APP_NAME`, `OPENVERSE_CLIENT_ID`, `OPENVERSE_CLIENT_SECRET` | unsplash.com/developers; api.openverse.org (registre opcional) |
    | Claude | `PROVIDER_AI`, `ANTHROPIC_API_KEY` | console.anthropic.com |
 
-   Les quotes, el consum del mes (també el cost estimat de Claude), els preus del carburant i la taula de peatges es veuen i s'editen a **Administració → Consum i quotes**. Si una quota s'esgota o un proveïdor falla, l'aplicació continua amb l'última dada coneguda marcada com a «preu estimat».
+   Les quotes, el consum del mes (també el cost estimat de Claude), els preus del carburant i la taula de peatges es veuen i s'editen a **Administració → Consum i quotes**. La despesa en euros (Claude i API de pagament), la previsió del mes i els pressupostos per servei, a **Administració → Despesa**. Si una quota s'esgota o un proveïdor falla, l'aplicació continua amb l'última dada coneguda marcada com a «preu estimat».
 
 ## Còpies de seguretat
 

@@ -10,10 +10,12 @@ $items = [
     ['/admin/invitacions', t('Invitacions'), 'bell'],
     ['/admin/festius', t('Festius'), 'calendar'],
     ['/admin/consum', t('Consum i quotes'), 'coin-euro'],
+    ['/admin/despesa', t('Despesa'), 'chart-line'],
     ['/admin/configuracio', t('Configuració'), 'settings'],
     ['/admin/actualitzacions', t('Actualitzacions'), 'refresh'],
     ['/admin/copies', t('Còpies de seguretat'), 'database'],
     ['/admin/registre', t('Registre'), 'clock'],
+    ['/admin/errors', t('Registre d\'errors'), 'alert-triangle'],
 ];
 ?>
 <div class="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">

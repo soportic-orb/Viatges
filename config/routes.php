@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 use App\Core\Router;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\ErrorsController;
 use App\Http\Controllers\Admin\FamiliesController;
 use App\Http\Controllers\Admin\HolidaysController;
 use App\Http\Controllers\Admin\InvitationsController;
 use App\Http\Controllers\Admin\BackupsController;
 use App\Http\Controllers\Admin\QuotasController;
 use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\SpendingController;
 use App\Http\Controllers\Admin\UpdatesController;
 use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\AuthController;
@@ -166,6 +168,8 @@ return static function (Router $router): void {
             $r->group('/admin', [RequireSuperadmin::class], static function (Router $r): void {
                 $r->get('/', [AdminDashboardController::class, 'index'], 'admin');
                 $r->get('/registre', [AdminDashboardController::class, 'audit'], 'admin.audit');
+                $r->get('/errors', [ErrorsController::class, 'index'], 'admin.errors');
+                $r->post('/errors/exporta', [ErrorsController::class, 'export']);
 
                 $r->get('/families', [FamiliesController::class, 'index'], 'admin.families');
                 $r->get('/families/nova', [FamiliesController::class, 'create'], 'admin.families.create');
@@ -191,6 +195,10 @@ return static function (Router $router): void {
                 $r->get('/consum', [QuotasController::class, 'index'], 'admin.quotas');
                 $r->post('/consum/peatges', [QuotasController::class, 'updateToll']);
                 $r->post('/consum/{provider:[a-z_]+}', [QuotasController::class, 'update']);
+
+                $r->get('/despesa', [SpendingController::class, 'index'], 'admin.spending');
+                $r->post('/despesa/canvi', [SpendingController::class, 'rate']);
+                $r->post('/despesa/{provider:[a-z_]+}', [SpendingController::class, 'update']);
 
                 $r->get('/configuracio', [SettingsController::class, 'index'], 'admin.settings');
                 $r->post('/configuracio', [SettingsController::class, 'update']);

@@ -11,7 +11,8 @@ use App\Services\Providers\CallContext;
  * Quotes per proveïdor (taula api_quotas). Ordre de comprovació (PLAN §5.1):
  *  1. límits globals per hora, dia i mes; les crides que no són d'alerta no poden
  *     consumir la reserva d'alertes del mes;
- *  2. límit mensual de la família (excepció a api_quota_overrides o el valor per defecte).
+ *  2. límit mensual de la família (excepció a api_quota_overrides o el valor per defecte);
+ *  3. pressupost mensual de despesa del servei (SpendingService), si n'hi ha.
  * Compten les crides reals (cache_hit = 0) amb estat ok o error.
  */
 final class QuotaService
@@ -27,7 +28,7 @@ final class QuotaService
     {
         $quota = $this->quota($provider);
         if ($quota === null) {
-            return null;
+            return (new SpendingService())->denialReason($provider);
         }
         foreach (['hourly_limit' => 'hour', 'daily_limit' => 'day'] as $column => $period) {
             if ($quota[$column] !== null && $this->used($provider, $period) >= (int) $quota[$column]) {
@@ -49,7 +50,7 @@ final class QuotaService
                 return 'quota_family';
             }
         }
-        return null;
+        return (new SpendingService())->denialReason($provider);
     }
 
     /** @param array<string, mixed> $quota */

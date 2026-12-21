@@ -64,7 +64,11 @@ final class KeyChecker
             }
         }
         $quota = self::SERVICES[$service]['quota'];
-        if ((new QuotaService())->denialReason($quota, CallContext::system()) !== null) {
+        $denied = (new QuotaService())->denialReason($quota, CallContext::system());
+        if ($denied === 'budget') {
+            return ['ok' => false, 'message' => t('Aquest servei ha arribat al pressupost del mes: es pot ampliar a «Despesa».')];
+        }
+        if ($denied !== null) {
             return ['ok' => false, 'message' => t('La quota d\'aquest servei està esgotada: torna-ho a provar més tard.')];
         }
         $started = hrtime(true);

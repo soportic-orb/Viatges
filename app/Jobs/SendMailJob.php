@@ -13,7 +13,7 @@ use App\Core\Mailer;
  */
 final class SendMailJob implements Job
 {
-    private const TEMPLATES = ['weekly-getaways', 'share-received', 'comment-received'];
+    private const TEMPLATES = ['weekly-getaways', 'share-received', 'comment-received', 'spend-alert'];
 
     public function handle(int $jobId, array $payload): ?array
     {

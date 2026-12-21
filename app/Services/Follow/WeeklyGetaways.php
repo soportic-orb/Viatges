@@ -69,8 +69,18 @@ final class WeeklyGetaways
             if ($w['kind'] !== 'getaway' || $w['starts_on'] < $from || $w['starts_on'] > $to) {
                 continue;
             }
-            if ($proposals->keysForDates((string) $w['starts_on'], (string) $w['ends_on']) !== [] || $runs->activeForWindow((int) $w['id']) !== null) {
-                continue; // ja té propostes (o se n'estan generant): no cal avisar
+            // Les propostes es generen soles en desar les dates (AutoProposals): el correu fa servir les que hi hagi.
+            $active = $runs->activeForWindow((int) $w['id']);
+            if ($active !== null) {
+                // S'estan generant: el resum s'enviarà quan acabin.
+                $state = ProposalRunRepository::state($active);
+                $state['notify'] = 'weekly_getaway';
+                $runs->update((int) $active['id'], ['state' => json_encode($state, JSON_UNESCAPED_UNICODE)]);
+                return (int) $active['id'];
+            }
+            $latest = $runs->latestByWindow()[(int) $w['id']] ?? null;
+            if ($latest !== null && $latest['status'] === 'done' && $proposals->keysForDates((string) $w['starts_on'], (string) $w['ends_on']) !== []) {
+                return $this->sendDigest((int) $latest['id']) > 0 ? (int) $latest['id'] : null;
             }
             return (new Engine())->start((int) $w['id'], null, 'weekly_getaway');
         }

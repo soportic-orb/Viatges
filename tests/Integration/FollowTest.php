@@ -205,7 +205,7 @@ final class FollowTest extends HttpTestCase
         $mail = array_values(array_filter(Mailer::sent(), static fn (array $m): bool => $m['to'] === 'anna@example.com'))[0];
         $this->assertSame(3, substr_count($mail['html'], 'Mira el pla'));
 
-        // La mateixa setmana no es torna a llançar; i amb propostes ja fetes, tampoc la setmana següent.
+        // La mateixa setmana no es torna a llançar.
         $this->assertSame(0, (new WeeklyGetaways())->runAll($today)['started']);
         $this->assertSame(0, (new WeeklyGetaways())->runAll($today->modify('+1 day'))['started']);
     }

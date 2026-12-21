@@ -494,7 +494,25 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - Quan Claude retorna una sortida no vàlida, es registra el motiu d'aturada (`stop_reason`) i els tokens de sortida al registre `providers`, per diagnosticar errors com el del pla dia a dia.
 - **OTA**: sense migracions ni claus noves de `.env`; CSS compilat versionat.
 
+### Després de F8 — Propostes automàtiques i registre d'errors (0.6.0)
+- Demanat per l'usuari el 21-12-2026: en desar dates al calendari, el sistema ha de buscar propostes sol, i el panell ha de tenir el registre d'errors per exportar-lo.
+- **Propostes automàtiques** (`App\Services\Engine\AutoProposals`):
+  - En afegir una finestra, en canviar-ne les dates o el tipus i en marcar caps de setmana de cop, es llança el motor per a les finestres desades, les més properes primer, fins a 3 per desada (`ENGINE_AUTO_ON_SAVE`). Si ja n'hi ha una execució en marxa, es reutilitza.
+  - Tasca diària `auto-proposals` (9:20, `proposals.auto`): per a cada família activa, llança fins a 3 finestres (`ENGINE_AUTO_PER_FAMILY_DAY`) que encara no han tingut cap execució, dins de l'horitzó (`ENGINE_AUTO_HORIZON_DAYS`, 365). Així també es completen les finestres que ja existien.
+  - Es pot desactivar amb `ENGINE_AUTO_PROPOSALS=false`. Els límits eviten que marcar un any de caps de setmana buidi les quotes (cost mínim); si les quotes s'esgoten, el motor continua amb preus estimats com sempre.
+- **Registre d'errors** (Administració → Registre d'errors, `/admin/errors`, només superadmin): avisos i errors dels fitxers de `storage/logs`, feines de la cua amb error i crides als proveïdors amb error o sense quota, per a 1, 3, 7 o 14 dies. «Exporta el registre» descarrega un `.txt` sense correus, IP ni claus (`ErrorReport::redact`) i queda a `audit_log` (`errors.exported`).
+- **Pla dia a dia**: `compose_plan` és l'única tasca amb Sonnet, que raona abans de respondre; el raonament compta dins de `max_tokens` i amb 6.000 el JSON bilingüe es podia tallar. S'apuja a 16.000 (només es paga l'ús real) i el temps d'espera de Claude a 240 s (`CLAUDE_TIMEOUT`). Pendent de confirmar amb el registre exportat.
+- **OTA**: sense migracions; claus noves de `.env` opcionals amb valor per defecte al codi; la tasca nova s'executa amb el cron del worker de sempre.
+
 ---
+
+### Després de F8 — Control de la despesa (0.7.0)
+- Demanat per l'usuari el 21-12-2026: controlar des del panell la despesa en IA i en les API dels serveis.
+- Decisions validades: quota fixa mensual + preu per crida per servei; avís per correu al 80 % i aturada al 100 %; pàgina pròpia **Administració → Despesa** (`/admin/despesa`). «Consum i quotes» continua amb els límits de crides.
+- Migració `012_spending.sql`: taula `spend_budgets` (per servei: quota fixa, preu per crida i pressupost en microeuros; mes i nivell de l'últim avís). El tipus de canvi dòlar → euro per a Claude es desa a `settings` (`spend.usd_eur_rate`, 0,92 per defecte).
+- `App\Services\Quota\SpendingService`: Claude = cost real dels tokens × tipus de canvi; la resta = crides reals facturables (sense memòria cau) × preu per crida; tots + quota fixa. Previsió a final de mes extrapolant la part variable. Despesa per família (només la part variable) i dels últims 6 mesos (amb els preus actuals; la quota fixa només els mesos amb ús).
+- `QuotaService::denialReason` torna `budget` quan un servei arriba al pressupost: com amb una quota esgotada, el sistema continua amb preus estimats i Claude no genera text. Al 80 % i al 100 % s'envia el correu `spend-alert` als superadmins, un sol cop per nivell i mes (si es canvia el pressupost, es reactiven).
+- Mesos naturals en UTC, com les quotes. Canvis registrats a `audit_log` (`spend.updated`, `spend.rate_updated`).
 
 ## 13. Decisions preses
 
