@@ -14,6 +14,16 @@ return [
     // Opus per a rutes de diverses etapes (autocaravana amb més km que el màxim diari).
     'deep_for_multi_stage' => filter_var(Config::env('ENGINE_DEEP_ROUTES', false), FILTER_VALIDATE_BOOL),
 
+    // Propostes automàtiques en desar dates al calendari i, cada dia, per a les finestres que encara no en tenen.
+    // on_save: finestres que es llancen en una sola desada (p. ex. en marcar molts caps de setmana de cop);
+    // per_family_day: màxim de la tasca diària per família; horizon_days: fins a quants dies endavant.
+    'auto' => [
+        'enabled' => filter_var(Config::env('ENGINE_AUTO_PROPOSALS', true), FILTER_VALIDATE_BOOL),
+        'on_save' => (int) Config::env('ENGINE_AUTO_ON_SAVE', 3),
+        'per_family_day' => (int) Config::env('ENGINE_AUTO_PER_FAMILY_DAY', 3),
+        'horizon_days' => (int) Config::env('ENGINE_AUTO_HORIZON_DAYS', 365),
+    ],
+
     // Pesos per defecte de la puntuació (la família els pot sobreescriure a preferences.score_weights).
     'score_weights' => [
         'price' => 30,

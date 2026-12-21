@@ -18,7 +18,15 @@ final class SharingTest extends HttpTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Aquestes proves comproven compartir i clonar: sense les propostes automàtiques de les finestres.
+        \App\Core\Config::set('engine.auto.enabled', false);
         $this->setUpSharing();
+    }
+
+    protected function tearDown(): void
+    {
+        \App\Core\Config::set('engine.auto.enabled', true);
+        parent::tearDown();
     }
 
     public function testCompartirGuardaLaPropostaIApareixALaSafata(): void
@@ -156,8 +164,9 @@ final class SharingTest extends HttpTestCase
         $this->loginAs('pere@example.com');
         // Una finestra d'una altra família no serveix.
         $sorerWindow = (int) Db::first('SELECT id FROM availability_windows WHERE family_id = ?', [$this->soler])['id'];
+        $runsBefore = (int) Db::first('SELECT COUNT(*) n FROM proposal_runs WHERE family_id = ?', [$this->vidal])['n'];
         $this->post("/compartits/{$shareId}/clona", ['window_id' => (string) $sorerWindow]);
-        $this->assertSame(0, (int) Db::first('SELECT COUNT(*) n FROM proposal_runs WHERE family_id = ?', [$this->vidal])['n']);
+        $this->assertSame($runsBefore, (int) Db::first('SELECT COUNT(*) n FROM proposal_runs WHERE family_id = ?', [$this->vidal])['n']);
 
         $res = $this->post("/compartits/{$shareId}/clona", ['window_id' => (string) $this->vidalWindow]);
         $this->assertSame(302, $res->status);

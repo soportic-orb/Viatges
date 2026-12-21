@@ -15,6 +15,7 @@ use App\Repositories\Family\FamilyHolidayRepository;
 use App\Repositories\HolidayRepository;
 use App\Services\Calendar\MonthGrid;
 use App\Services\Calendar\WeekendPlanner;
+use App\Services\Engine\AutoProposals;
 use DateTimeImmutable;
 
 /**
@@ -76,11 +77,12 @@ final class CalendarController extends Controller
             return $this->invalid('/calendari#nova-finestra', $errors, $request->all());
         }
         $data['created_by'] = Auth::id();
-        $this->windows->insert($data);
+        $id = $this->windows->insert($data);
+        $started = (new AutoProposals())->onSaved([$id], Auth::id());
         // Des de la graella, es torna als mateixos mesos.
         $month = MonthGrid::monthParam($request->input('mes'));
         $back = $month !== null ? '/calendari?mes=' . $month->format('Y-m') . '#graella' : '/calendari';
-        return $this->redirect($back, t('S\'ha afegit la finestra al calendari.'));
+        return $this->redirect($back, t('S\'ha afegit la finestra al calendari.') . ($started > 0 ? ' ' . t('Ja estem buscant propostes per a aquestes dates.') : ''));
     }
 
     /** GET /calendari/{id}/edita */
@@ -105,7 +107,10 @@ final class CalendarController extends Controller
             return $this->invalid("/calendari/{$id}/edita", $errors, $request->all());
         }
         $this->windows->update($id, $data);
-        return $this->redirect('/calendari', t('S\'han desat els canvis.'));
+        // Si canvien les dates o el tipus, les propostes anteriors ja no hi corresponen: se'n busquen de noves.
+        $changed = $data['starts_on'] !== $window['starts_on'] || $data['ends_on'] !== $window['ends_on'] || $data['kind'] !== $window['kind'];
+        $started = $changed ? (new AutoProposals())->onSaved([$id], Auth::id()) : 0;
+        return $this->redirect('/calendari', t('S\'han desat els canvis.') . ($started > 0 ? ' ' . t('Ja estem buscant propostes per a aquestes dates.') : ''));
     }
 
     /** POST /calendari/{id}/esborra */
@@ -141,9 +146,10 @@ final class CalendarController extends Controller
         $existing = $this->windows->between($from->modify('-4 days')->format('Y-m-d'), $to->modify('+4 days')->format('Y-m-d'));
         $weekends = WeekendPlanner::freeWeekends($from, $to, $holidays, $existing);
         $userId = Auth::id();
-        Db::transaction(function () use ($weekends, $userId): void {
+        $ids = [];
+        Db::transaction(function () use ($weekends, $userId, &$ids): void {
             foreach ($weekends as $w) {
-                $this->windows->insert([
+                $ids[] = $this->windows->insert([
                     'starts_on' => $w['starts_on'],
                     'ends_on' => $w['ends_on'],
                     'kind' => 'getaway',
@@ -153,9 +159,12 @@ final class CalendarController extends Controller
             }
         });
         $n = count($weekends);
+        // Els més propers es busquen ara; la resta, a poc a poc amb la tasca diària.
+        $started = (new AutoProposals())->onSaved($ids, $userId);
         return $this->redirect('/calendari', match ($n) {
             0 => t('No hi havia cap cap de setmana lliure en aquest període.'),
-            default => tn('S\'ha marcat :n cap de setmana lliure.', 'S\'han marcat :n caps de setmana lliures.', $n),
+            default => tn('S\'ha marcat :n cap de setmana lliure.', 'S\'han marcat :n caps de setmana lliures.', $n)
+                . ($started > 0 ? ' ' . t('Ja estem buscant propostes per als més propers; la resta es prepararan els propers dies.') : ''),
         });
     }
 

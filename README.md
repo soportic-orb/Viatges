@@ -67,7 +67,7 @@ Node **no** és necessari: el CSS compilat es versiona.
    * * * * *   php /home/USUARI/htdocs/viatges.soportic.es/bin/worker.php
    ```
 
-   El worker executa les feines de la cua (actualitzacions llançades des del panell, propostes…) i també encua les tasques periòdiques (còpia de seguretat de la BD a les 2:40, neteja de la memòria cau a les 3:15, preus del carburant a les 6:30, vigilància de preus a les 7:10 i escapades del divendres a les 8:05). Per això una actualització mai demana crons nous. Per llançar-ne una a mà: `php bin/schedule.php fuel-prices`.
+   El worker executa les feines de la cua (actualitzacions llançades des del panell, propostes…) i també encua les tasques periòdiques (còpia de seguretat de la BD a les 2:40, neteja de la memòria cau a les 3:15, preus del carburant a les 6:30, vigilància de preus a les 7:10, escapades del divendres a les 8:05 i propostes automàtiques per a les dates que encara no en tenen a les 9:20). Per això una actualització mai demana crons nous. Per llançar-ne una a mà: `php bin/schedule.php fuel-prices`.
 
 10. **Proveïdors externs** (opcional; per defecte tot funciona en mode simulat, `PROVIDER_X=mock`). Per activar-ne un, posa la clau i el mode «Real» a **Administració → Configuració** (on també pots provar la clau), o bé posa la clau al `.env` i canvia el seu `PROVIDER_X` a `real`:
 

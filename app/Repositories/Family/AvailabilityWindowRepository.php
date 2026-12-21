@@ -27,6 +27,23 @@ final class AvailabilityWindowRepository extends FamilyScopedRepository
         );
     }
 
+    /**
+     * Finestres que comencen entre [from, to] i que encara no han tingut cap execució del motor,
+     * de la més propera a la més llunyana.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function withoutRuns(string $from, string $to, int $limit): array
+    {
+        return Db::all(
+            'SELECT w.* FROM availability_windows w
+             WHERE w.family_id = ? AND w.starts_on >= ? AND w.starts_on <= ?
+               AND NOT EXISTS (SELECT 1 FROM proposal_runs r WHERE r.family_id = w.family_id AND r.availability_window_id = w.id)
+             ORDER BY w.starts_on, w.id LIMIT ' . max(1, $limit),
+            [$this->familyId(), $from, $to]
+        );
+    }
+
     /** Cert si hi ha alguna finestra que se solapa amb [start, end] (opcionalment, excepte una). */
     public function overlaps(string $start, string $end, ?int $exceptId = null): bool
     {

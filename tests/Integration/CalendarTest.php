@@ -57,6 +57,33 @@ final class CalendarTest extends HttpTestCase
         ]), '/calendari');
     }
 
+    public function testEnDesarDatesEsBusquenPropostesAutomaticament(): void
+    {
+        $this->post('/calendari', ['starts_on' => $this->day('+10 days'), 'ends_on' => $this->day('+12 days'), 'kind' => 'getaway']);
+        self::assertStringContainsString('Ja estem buscant propostes per a aquestes dates.', html_entity_decode($this->get('/calendari')->body, ENT_QUOTES | ENT_HTML5));
+        $id = (int) Db::first('SELECT id FROM availability_windows')['id'];
+        self::assertSame(1, (int) Db::first('SELECT COUNT(*) n FROM proposal_runs WHERE availability_window_id = ?', [$id])['n']);
+        self::assertSame(1, (int) Db::first("SELECT COUNT(*) n FROM jobs WHERE type = 'engine.phase'")['n']);
+
+        // Desar sense canviar dates no en llança cap més; canviar-les reutilitza l'execució pendent.
+        $this->post("/calendari/{$id}", ['starts_on' => $this->day('+10 days'), 'ends_on' => $this->day('+12 days'), 'kind' => 'getaway', 'note' => 'Nota']);
+        $this->post("/calendari/{$id}", ['starts_on' => $this->day('+11 days'), 'ends_on' => $this->day('+13 days'), 'kind' => 'getaway']);
+        self::assertSame(1, (int) Db::first('SELECT COUNT(*) n FROM proposal_runs')['n']);
+
+        // Molts caps de setmana de cop: només els més propers ara; la resta, amb la tasca diària.
+        $this->post('/calendari/caps-de-setmana', ['from' => $this->day('+20 days'), 'to' => $this->day('+120 days')]);
+        $weekends = (int) Db::first("SELECT COUNT(*) n FROM availability_windows WHERE id <> ?", [$id])['n'];
+        self::assertGreaterThan(6, $weekends);
+        self::assertSame(1 + 3, (int) Db::first('SELECT COUNT(*) n FROM proposal_runs')['n']);
+        $first = Db::first("SELECT MIN(starts_on) d FROM availability_windows WHERE id <> ?", [$id])['d'];
+        self::assertNotNull(Db::first('SELECT r.id FROM proposal_runs r JOIN availability_windows w ON w.id = r.availability_window_id WHERE w.starts_on = ?', [$first]),
+            'el cap de setmana més proper ja té propostes en marxa');
+
+        self::assertSame(['families' => 1, 'started' => 3], (new \App\Services\Engine\AutoProposals())->runAll());
+        self::assertSame(1 + 6, (int) Db::first('SELECT COUNT(*) n FROM proposal_runs')['n']);
+        self::assertSame(['families' => 1, 'started' => min(3, $weekends - 6)], (new \App\Services\Engine\AutoProposals())->runAll());
+    }
+
     public function testUnMembreAfegeixIEditaFinestres(): void
     {
         self::assertSame(200, $this->get('/calendari')->status);

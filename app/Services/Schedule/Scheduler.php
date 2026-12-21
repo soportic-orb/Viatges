@@ -21,6 +21,7 @@ final class Scheduler
         'fuel-prices' => ['fuel.refresh', 6, 30, null],
         'price-watch' => ['prices.watch', 7, 10, null],
         'weekly-getaways' => ['getaways.weekly', 8, 5, 5],
+        'auto-proposals' => ['proposals.auto', 9, 20, null],
     ];
 
     private const SETTING = 'schedule.last_run';

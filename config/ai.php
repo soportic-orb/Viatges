@@ -10,6 +10,8 @@ return [
     'tasks' => [
         'photo_pick' => ['model' => 'fast', 'effort' => 'low', 'max_tokens' => 400],
         'discover_destinations' => ['model' => 'fast', 'effort' => 'low', 'max_tokens' => 4000],
-        'compose_plan' => ['model' => 'main', 'effort' => 'medium', 'max_tokens' => 6000],
+        // Sonnet raona abans de respondre i aquest raonament compta dins de max_tokens: amb 6.000 el pla
+        // bilingüe es podia tallar (JSON incomplet). Només es paga el que es fa servir.
+        'compose_plan' => ['model' => 'main', 'effort' => 'medium', 'max_tokens' => 16000],
     ],
 ];
