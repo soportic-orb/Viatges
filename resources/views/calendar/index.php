@@ -4,6 +4,7 @@
 /** @var list<array<string, mixed>> $windows */
 /** @var array<string, string> $holidays */
 /** @var list<array<string, mixed>> $localHolidays */
+/** @var string $regionName Comunitat autònoma de la família */
 /** @var array<string, string> $kinds */
 /** @var array<string, string> $tripTypes */
 /** @var array<string, string> $modes */
@@ -91,6 +92,7 @@ $days = static fn (array $w): int => (new DateTimeImmutable((string) $w['starts_
 
     <section id="festius" class="panel" aria-labelledby="festius-titol">
       <h2 id="festius-titol" class="text-xl"><?= e(t('Festius dels propers 12 mesos')) ?></h2>
+      <p class="mt-1 text-sm text-ink-soft"><?= e(t('Nacionals i de :region, segons la població de sortida (podeu canviar la comunitat a les preferències), més els festius locals que afegiu.', ['region' => $regionName])) ?></p>
       <?php if ($holidays === []): ?>
         <p class="mt-3 text-sm text-ink-soft"><?= e(t('No hi ha festius carregats per a aquest període.')) ?></p>
       <?php else: ?>
@@ -102,7 +104,7 @@ $days = static fn (array $w): int => (new DateTimeImmutable((string) $w['starts_
       <?php endif; ?>
 
       <h3 class="mt-6 text-lg"><?= e(t('Festius locals')) ?></h3>
-      <p class="mt-1 text-sm text-ink-soft"><?= e(t('Afegiu la festa major o els festius del vostre municipi.')) ?></p>
+      <p class="mt-1 text-sm text-ink-soft"><?= e(t('Afegiu les dues festes locals del vostre municipi (les publica cada comunitat al seu butlletí oficial) o la festa major.')) ?></p>
       <?php if ($localHolidays !== []): ?>
         <ul class="mt-3 grid gap-2 text-sm">
           <?php foreach ($localHolidays as $h): ?>

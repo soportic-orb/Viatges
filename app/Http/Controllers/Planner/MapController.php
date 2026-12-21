@@ -13,6 +13,8 @@ use App\Repositories\Family\PreferencesRepository;
 use App\Repositories\Family\ProposalRepository;
 use App\Services\Engine\ActivityRegions;
 use App\Services\Engine\ProposalPresenter;
+use App\Services\Family\OriginLocator;
+use App\Services\Geo\SpainRegions;
 
 /**
  * Vista de mapa: viatges (blau fosc), escapades (blau clar) i activitats (verd) de la família activa.
@@ -30,14 +32,19 @@ final class MapController extends Controller
     public function index(Request $request): Response
     {
         $only = self::TYPES[(string) $request->query('tipus', '')] ?? null;
-        $regions = ActivityRegions::all();
-        $zone = (string) $request->query('zona', '');
-        $bbox = $regions[$zone] ?? ActivityRegions::union();
-        $zone = isset($regions[$zone]) ? $zone : 'catalunya';
-
         $prefs = (new PreferencesRepository())->current();
+        // Activitats de la comunitat autònoma de la família (o d'una de les seves zones, ?zona=).
+        $code = OriginLocator::regionOf($prefs);
+        $union = SpainRegions::union($code);
+        $zone = (string) $request->query('zona', '');
+        $regions = ActivityRegions::all();
+        $inRegion = in_array($zone, SpainRegions::zonesOf($code), true) && count(SpainRegions::zonesOf($code)) > 1;
+        $bbox = $inRegion ? $regions[$zone] : $union;
+        $zone = $inRegion ? $zone : (string) SpainRegions::communities()[$code]['key'];
+        $center = [round(($union[0] + $union[2]) / 2, 4), round(($union[1] + $union[3]) / 2, 4)];
+
         $hasHome = ($prefs['origin_lat'] ?? null) !== null && ($prefs['origin_lon'] ?? null) !== null;
-        $home = $hasHome ? [(float) $prefs['origin_lat'], (float) $prefs['origin_lon']] : self::DEFAULT_HOME;
+        $home = $hasHome ? [(float) $prefs['origin_lat'], (float) $prefs['origin_lon']] : ($code === 'CT' ? self::DEFAULT_HOME : $center);
 
         $points = [];
         if ($hasHome) {
@@ -56,10 +63,12 @@ final class MapController extends Controller
 
         return $this->view('map.index', [
             'title' => t('Mapa'),
-            'data' => ['points' => array_values($points), 'center' => [41.7, 1.8], 'zoom' => 8],
+            'data' => ['points' => array_values($points), 'center' => $code === 'CT' ? [41.7, 1.8] : $center, 'zoom' => 8],
             'counts' => $counts,
             'visible' => $only === null ? array_values(self::TYPES) : [$only],
             'zone' => $zone,
+            'regionKey' => (string) SpainRegions::communities()[$code]['key'],
+            'regionName' => SpainRegions::name($code),
         ]);
     }
 

@@ -6,7 +6,10 @@ namespace App\Repositories;
 
 use App\Core\Db;
 
-/** Festius generals (Catalunya). Dades de referència, sense family_id. */
+/**
+ * Festius generals de cada comunitat autònoma (nacionals i propis), per codi ISO sense «ES-».
+ * Dades de referència, sense family_id.
+ */
 final class HolidayRepository
 {
     public const REGION = 'CT';
@@ -18,25 +21,25 @@ final class HolidayRepository
     }
 
     /** @return list<array<string, mixed>> */
-    public function between(string $from, string $to): array
+    public function between(string $from, string $to, string $region = self::REGION): array
     {
-        return Db::all('SELECT * FROM holidays WHERE region = ? AND date BETWEEN ? AND ? ORDER BY date', [self::REGION, $from, $to]);
+        return Db::all('SELECT * FROM holidays WHERE region = ? AND date BETWEEN ? AND ? ORDER BY date', [$region, $from, $to]);
     }
 
     /** @return list<int> Anys amb festius carregats. */
-    public function years(): array
+    public function years(string $region = self::REGION): array
     {
-        return array_map('intval', array_column(Db::all('SELECT DISTINCT YEAR(date) AS y FROM holidays WHERE region = ? ORDER BY y', [self::REGION]), 'y'));
+        return array_map('intval', array_column(Db::all('SELECT DISTINCT YEAR(date) AS y FROM holidays WHERE region = ? ORDER BY y', [$region]), 'y'));
     }
 
-    public function exists(string $date): bool
+    public function exists(string $date, string $region = self::REGION): bool
     {
-        return Db::first('SELECT id FROM holidays WHERE region = ? AND date = ?', [self::REGION, $date]) !== null;
+        return Db::first('SELECT id FROM holidays WHERE region = ? AND date = ?', [$region, $date]) !== null;
     }
 
-    public function create(string $date, string $name): int
+    public function create(string $date, string $name, string $region = self::REGION): int
     {
-        Db::query('INSERT INTO holidays (region, date, name) VALUES (?, ?, ?)', [self::REGION, $date, $name]);
+        Db::query('INSERT INTO holidays (region, date, name) VALUES (?, ?, ?)', [$region, $date, $name]);
         return (int) Db::connection()->lastInsertId();
     }
 

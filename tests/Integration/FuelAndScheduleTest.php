@@ -83,6 +83,13 @@ final class FuelAndScheduleTest extends DatabaseTestCase
     {
         Db::query("INSERT INTO cache_routes (source, query_hash, query, response, fetched_at, expires_at)
                    VALUES ('mock_routes', REPEAT('a', 64), '{}', '{}', UTC_TIMESTAMP() - INTERVAL 200 DAY, UTC_TIMESTAMP() - INTERVAL 170 DAY)");
-        self::assertSame(['cache_rows' => 1, 'jobs' => 0], (new CleanupCacheJob())->handle(1, []));
+        $tile = \App\Core\Config::basePath('storage/cache/tiles/0/0/0.png');
+        @mkdir(dirname($tile), 0775, true);
+        file_put_contents($tile, 'png');
+        touch($tile, time() - 31 * 86400);
+        $result = (new CleanupCacheJob())->handle(1, []);
+        self::assertSame(['cache_rows' => 1, 'jobs' => 0], array_diff_key($result, ['tiles' => true]));
+        self::assertGreaterThanOrEqual(1, $result['tiles']);
+        self::assertFileDoesNotExist($tile);
     }
 }

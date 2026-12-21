@@ -229,12 +229,10 @@ return [
 
     // Administració: festius
     'Festius de :em' => 'Festivos de :em',
-    'Festes laborals generals. S\'usen per allargar els caps de setmana al calendari de les famílies. Quan la Generalitat publiqui el calendari d\'un any nou al DOGC, afegiu-ne els festius aquí.' => 'Fiestas laborales generales. Se usan para alargar los fines de semana en el calendario de las familias. Cuando la Generalitat publique el calendario de un año nuevo en el DOGC, añadid aquí sus festivos.',
     'Any' => 'Año',
     'Festius de :year' => 'Festivos de :year',
     'Festiu' => 'Festivo',
     'No hi ha festius carregats per a :year.' => 'No hay festivos cargados para :year.',
-    'Afegeix un festiu' => 'Añadir un festivo',
     'Ja hi ha un festiu en aquesta data.' => 'Ya hay un festivo en esta fecha.',
     'S\'ha afegit el festiu.' => 'Se ha añadido el festivo.',
     'S\'ha esborrat el festiu.' => 'Se ha eliminado el festivo.',

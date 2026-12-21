@@ -25,6 +25,7 @@ use App\Http\Controllers\FamilyController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\Media\MapTileController;
 use App\Http\Controllers\Media\PhotoController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\Sharing\SharingController;
@@ -80,6 +81,8 @@ return static function (Router $router): void {
 
             // Còpies locals de fotos de destinació (dades compartides, sense dades privades).
             $r->get('/media/fotos/{id:\d+}', [PhotoController::class, 'show'], 'media.photo');
+            // Teseles del mapa a través del servidor (memòria cau compartida; vegeu providers.map).
+            $r->get('/mapa/teseles/{z:\d+}/{x:\d+}/{y:\d+}', [MapTileController::class, 'show'], 'map.tile');
 
             // Amb família activa.
             $r->group('', [RequireFamily::class], static function (Router $r): void {

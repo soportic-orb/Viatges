@@ -125,6 +125,9 @@ final class OrsRouteProvider implements RouteProvider
                 'lat' => round((float) $coords[1], 6),
                 'lon' => round((float) $coords[0], 6),
                 'country' => strtoupper($country),
+                // Comunitat autònoma i província (Pelias: macroregion / region), per situar la família.
+                'macroregion' => isset($props['macroregion']) ? (string) $props['macroregion'] : null,
+                'region' => isset($props['region']) ? (string) $props['region'] : null,
             ];
         }
         return $out;

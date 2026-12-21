@@ -2,6 +2,7 @@
 /** @var \App\Core\View $view */
 /** @var array<string, mixed> $prefs */
 /** @var array<string, array<string, string>> $catalog */
+/** @var string $region */
 $view->extends('layouts.app', ['title' => t('Preferències')]);
 $hours = static fn ($minutes): string => str_replace('.', ',', (string) round(((int) $minutes) / 60, 1));
 $list = static fn (string $key): array => (array) old($key, $prefs[$key]);
@@ -25,6 +26,9 @@ $weekly = (string) old('getaway_weekly_email', $prefs['getaway_weekly_email'] ? 
     <?php if (($prefs['origin_lat'] ?? null) !== null && trim((string) ($prefs['origin_label'] ?? '')) !== ''): ?>
       <p class="flex gap-2 text-sm text-ink-soft" role="status"><?= icon('map-pin', 'size-4 shrink-0') ?><?= e(t('Els trajectes es calculen des de: :place. Si no és el lloc correcte, afegiu-hi la comarca o la província (p. ex. «La Granada, Barcelona») i deseu.', ['place' => (string) $prefs['origin_label']])) ?></p>
     <?php endif; ?>
+    <div class="sm:max-w-sm">
+      <?= $view->partial('components.select', ['name' => 'origin_region', 'label' => t('Comunitat autònoma'), 'options' => $catalog['regions'], 'value' => old('origin_region', $region), 'help' => t('Es dedueix de la població de sortida. Determina els festius del calendari i les zones de la pàgina d\'activitats.')]) ?>
+    </div>
     <?php if (trim((string) $prefs['origin_place']) !== '' && ($prefs['origin_lat'] ?? null) === null): ?>
       <p class="field-error" role="status"><?= e(t('Encara no s\'ha pogut localitzar la població de sortida. Reviseu-ne el nom i deseu les preferències; mentrestant, els trajectes es calculen des de Barcelona.')) ?></p>
     <?php endif; ?>

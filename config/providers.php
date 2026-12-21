@@ -70,10 +70,15 @@ return [
         // País sense dades pròpies → país de referència.
         'fallback_country' => 'ES',
     ],
-    // Mapes (vista /mapa i mapes del pla dia a dia): rasters d'OpenStreetMap carregats pel navegador
-    // (Leaflet). Política: https://operations.osmfoundation.org/policies/tiles/ (consultada el 21-12-2026).
-    // L'URL es pot canviar sense actualitzar el programari, tal com recomana la política.
+    // Mapes (vista /mapa i mapes del pla dia a dia): rasters d'OpenStreetMap (Leaflet).
+    // Política: https://operations.osmfoundation.org/policies/tiles/ (consultada el 21-12-2026).
+    // Per defecte el servidor fa d'intermediari amb memòria cau (`proxy`): s'identifica amb el User-Agent
+    // de l'aplicació i no depèn que el navegador enviï el Referer (si no l'envia, OSM respon «Access
+    // blocked»); a més, l'IP de les famílies no arriba a OSM. L'URL es pot canviar sense actualitzar el
+    // programari, tal com recomana la política.
     'map' => [
+        'proxy' => filter_var(Config::env('MAP_TILE_PROXY', 'true'), FILTER_VALIDATE_BOOL),
+        'cache_days' => (int) Config::env('MAP_TILE_CACHE_DAYS', 7),
         'tile_url' => (string) Config::env('MAP_TILE_URL', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
         'attribution' => (string) Config::env('MAP_ATTRIBUTION', '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'),
         'max_zoom' => (int) Config::env('MAP_MAX_ZOOM', 19),

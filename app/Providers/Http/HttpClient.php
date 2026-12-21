@@ -70,10 +70,14 @@ final class HttpClient
         return $this->json('POST', $url, ['form_params' => $form, 'headers' => $headers], $timeout);
     }
 
-    /** Descarrega un fitxer binari (fotos). */
-    public function download(string $url, ?float $timeout = null): string
+    /**
+     * Descarrega un fitxer binari (fotos, teseles de mapa).
+     *
+     * @param array<string, string> $headers
+     */
+    public function download(string $url, ?float $timeout = null, array $headers = []): string
     {
-        return (string) $this->send('GET', $url, [], $timeout)->getBody();
+        return (string) $this->send('GET', $url, ['headers' => $headers], $timeout)->getBody();
     }
 
     /** Petició sense interès en la resposta (p. ex. download_location d'Unsplash). */

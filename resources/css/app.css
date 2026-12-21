@@ -245,5 +245,13 @@
   .map-popup { @apply grid gap-1 font-sans text-sm text-ink; }
   .map-popup strong { @apply font-display text-base; }
   .map-popup a { @apply font-semibold text-accent-ink underline; }
-  .leaflet-container .map-popup a.btn-primary { @apply mt-1 text-white no-underline; }
+}
+
+/* Fora de capa: leaflet.css no és a cap capa i, si no, el seu color d'enllaç guanya sempre. */
+.leaflet-container .map-popup a.btn-primary,
+.leaflet-container .map-popup a.btn-primary:hover,
+.leaflet-container .map-popup a.btn-primary:visited {
+  margin-top: 0.25rem;
+  color: #fff;
+  text-decoration: none;
 }

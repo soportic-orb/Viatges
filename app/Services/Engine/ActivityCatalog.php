@@ -96,7 +96,7 @@ final class ActivityCatalog
     }
 
     /**
-     * Desa al catàleg global els llocs d'una àrea sencera (una zona de Catalunya).
+     * Desa al catàleg global els llocs d'una àrea sencera (una zona d'una comunitat autònoma).
      *
      * @param array{0: float, 1: float, 2: float, 3: float} $bbox
      * @return int|null Llocs desats, o null si no s'han pogut obtenir

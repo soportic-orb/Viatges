@@ -35,9 +35,12 @@ final class SecurityHeaders implements Middleware
         return $response;
     }
 
-    /** Origen del servidor de mapes (MAP_TILE_URL), si és un URL https vàlid. */
+    /** Origen del servidor de mapes (MAP_TILE_URL), si el navegador hi va directament i és un URL https vàlid. */
     private static function tileHost(): string
     {
+        if (Config::get('providers.map.proxy', true)) {
+            return ''; // teseles servides pel mateix servidor ('self')
+        }
         $url = (string) Config::get('providers.map.tile_url', '');
         $host = parse_url($url, PHP_URL_HOST);
         return parse_url($url, PHP_URL_SCHEME) === 'https' && is_string($host) && preg_match('/^[a-z0-9.-]+$/i', $host)

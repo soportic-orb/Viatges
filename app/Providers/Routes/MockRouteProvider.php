@@ -18,6 +18,8 @@ final class MockRouteProvider implements RouteProvider
         'sabadell' => [41.5463, 2.1086, 'ES'], 'terrassa' => [41.5632, 2.0089, 'ES'], 'mataró' => [41.5400, 2.4445, 'ES'],
         'reus' => [41.1561, 1.1069, 'ES'], 'figueres' => [42.2655, 2.9581, 'ES'], 'andorra la vella' => [42.5063, 1.5218, 'AD'],
         'perpinyà' => [42.6887, 2.8948, 'FR'], 'tolosa' => [43.6047, 1.4442, 'FR'], 'saragossa' => [41.6488, -0.8891, 'ES'],
+        'madrid' => [40.4168, -3.7038, 'ES'], 'alcalá de henares' => [40.4818, -3.3643, 'ES'], 'sevilla' => [37.3891, -5.9845, 'ES'],
+        'valència' => [39.4699, -0.3763, 'ES'],
     ];
 
     public function source(): string

@@ -6,12 +6,14 @@ namespace App\Services\Engine;
 
 use App\Core\Config;
 use App\Core\Db;
+use App\Services\Geo\SpainRegions;
 use App\Services\Providers\CallContext;
 use App\Services\Queue\Queue;
 
 /**
- * Zones de Catalunya per a la pàgina d'activitats. Cada zona es carrega al catàleg global amb una
- * sola consulta d'àrea (feina en segon pla) i es renova passats uns dies; l'estat es desa a `settings`.
+ * Zones d'activitats de cada comunitat autònoma (config/regions.php). Cada zona es carrega al catàleg
+ * global amb una sola consulta d'àrea (feina en segon pla) només quan una família la consulta, i es
+ * renova passats uns dies; l'estat es desa a `settings`.
  */
 final class ActivityRegions
 {
@@ -20,28 +22,10 @@ final class ActivityRegions
     /** Després d'un intent fallit (quota o servidor), no es torna a provar fins passada una hora. */
     private const RETRY_SECONDS = 3600;
 
-    /** @return array<string, array{0: float, 1: float, 2: float, 3: float}> */
+    /** @return array<string, array{0: float, 1: float, 2: float, 3: float}> Totes les zones d'Espanya */
     public static function all(): array
     {
-        return array_map(static fn (array $b): array => array_map('floatval', array_values($b)),
-            (array) Config::get('engine.activity_regions', []));
-    }
-
-    /**
-     * Caixa que conté totes les zones (Tot Catalunya).
-     *
-     * @return array{0: float, 1: float, 2: float, 3: float}
-     */
-    public static function union(): array
-    {
-        $boxes = array_values(self::all());
-        if ($boxes === []) {
-            return [40.52, 0.16, 42.86, 3.33];
-        }
-        return [
-            min(array_column($boxes, 0)), min(array_column($boxes, 1)),
-            max(array_column($boxes, 2)), max(array_column($boxes, 3)),
-        ];
+        return SpainRegions::zones();
     }
 
     /** @return array<string, array{loaded_at?: string, tried_at?: string, count?: int}> */

@@ -4,6 +4,8 @@
 /** @var array{trip: int, getaway: int, activity: int} $counts */
 /** @var list<string> $visible */
 /** @var string $zone */
+/** @var string $regionKey Zona «tota la comunitat» de la família */
+/** @var string $regionName */
 $view->extends('layouts.app', ['title' => t('Mapa')]);
 $view->start('head');
 echo $view->partial('partials.map-assets');
@@ -28,8 +30,8 @@ $filters = [
         <?= e($label) ?> <span class="text-xs opacity-80">(<?= e($counts[$type]) ?>)</span>
       </label>
     <?php endforeach; ?>
-    <?php if (in_array('activity', $visible, true) && $zone !== 'catalunya'): ?>
-      <a class="btn-ghost text-sm" href="/mapa?tipus=activitats"><?= e(t('Activitats de tot Catalunya')) ?></a>
+    <?php if (in_array('activity', $visible, true) && $zone !== $regionKey): ?>
+      <a class="btn-ghost text-sm" href="/mapa?tipus=activitats"><?= e(t('Activitats de tota la comunitat (:region)', ['region' => $regionName])) ?></a>
     <?php endif; ?>
   </fieldset>
   <div class="mt-4">

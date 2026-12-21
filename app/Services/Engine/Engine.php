@@ -267,7 +267,8 @@ final class Engine
         if (($prefs['origin_lat'] ?? null) === null || ($prefs['origin_lon'] ?? null) === null) {
             $found = (new OriginLocator($this->travel))->locate($place, new CallContext($familyId, CallContext::PURPOSE_PROPOSAL));
             if ($found['lat'] !== null && empty($prefs['is_default'])) {
-                $repo->save(['origin_lat' => $found['lat'], 'origin_lon' => $found['lon'], 'origin_label' => $found['label']]);
+                $repo->save(['origin_lat' => $found['lat'], 'origin_lon' => $found['lon'], 'origin_label' => $found['label']]
+                    + (($prefs['origin_region'] ?? null) === null ? ['origin_region' => $found['region']] : []));
             }
         }
         return $place;

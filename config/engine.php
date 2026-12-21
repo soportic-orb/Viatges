@@ -55,16 +55,8 @@ return [
     'activities_radius_m' => 15000,
     'activities_per_proposal' => 8,
 
-    // Zones de Catalunya per a la pàgina d'activitats: caixa [sud, oest, nord, est]. Cada zona es
-    // carrega amb una sola consulta a Overpass, en segon pla, i es renova cada 30 dies.
-    'activity_regions' => [
-        'barcelona' => [41.19, 1.35, 41.95, 2.80],
-        'girona' => [41.65, 2.30, 42.50, 3.33],
-        'tarragona' => [40.52, 0.16, 41.45, 1.70],
-        'lleida' => [41.30, 0.30, 42.10, 1.60],
-        'pirineu' => [42.00, 0.65, 42.86, 2.60],
-        'central' => [41.60, 1.40, 42.10, 2.40],
-    ],
+    // Zones de la pàgina d'activitats: config/regions.php (una consulta a Overpass per zona, en segon
+    // pla, renovada cada 30 dies).
     // A escala de zona s'ometen els parcs i els parcs infantils (n'hi ha milers): surten a «Prop de casa».
     'activity_region_categories' => ['museum', 'zoo', 'aquarium', 'theme_park', 'attraction', 'viewpoint',
         'water_park', 'nature_reserve', 'castle', 'beach'],

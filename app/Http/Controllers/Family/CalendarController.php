@@ -13,6 +13,9 @@ use App\Http\Controllers\Controller;
 use App\Repositories\Family\AvailabilityWindowRepository;
 use App\Repositories\Family\FamilyHolidayRepository;
 use App\Repositories\HolidayRepository;
+use App\Repositories\Family\PreferencesRepository;
+use App\Services\Family\OriginLocator;
+use App\Services\Geo\SpainRegions;
 use App\Services\Calendar\MonthGrid;
 use App\Services\Calendar\WeekendPlanner;
 use App\Services\Engine\AutoProposals;
@@ -60,6 +63,7 @@ final class CalendarController extends Controller
             'windows' => $windows,
             'holidays' => $this->holidayMap($from, $to),
             'localHolidays' => $this->localHolidays->all(),
+            'regionName' => SpainRegions::name(OriginLocator::regionOf((new PreferencesRepository())->current())),
             'kinds' => $this->catalog('window_kinds'),
             'tripTypes' => $this->catalog('trip_types'),
             'modes' => $this->catalog('transport_modes'),
@@ -198,14 +202,15 @@ final class CalendarController extends Controller
     }
 
     /**
-     * Festius generals i locals de la família, per data.
+     * Festius generals de la comunitat autònoma de la família i festius locals propis, per data.
      *
      * @return array<string, string>
      */
     private function holidayMap(string $from, string $to): array
     {
         $map = [];
-        foreach ((new HolidayRepository())->between($from, $to) as $h) {
+        $region = OriginLocator::regionOf((new PreferencesRepository())->current());
+        foreach ((new HolidayRepository())->between($from, $to, $region) as $h) {
             $map[(string) $h['date']] = (string) $h['name'];
         }
         foreach ($this->localHolidays->between($from, $to) as $h) {

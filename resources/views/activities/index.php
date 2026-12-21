@@ -2,6 +2,7 @@
 /** @var \App\Core\View $view */
 /** @var array<string, array<string, mixed>> $zones */
 /** @var array<string, mixed> $zone */
+/** @var string $regionName Comunitat autònoma de la família */
 /** @var int $total */
 /** @var int $page */
 /** @var int $pages */
@@ -16,7 +17,7 @@
 /** @var array<string, string|int> $query */
 $view->extends('layouts.app', ['title' => t('Activitats')]);
 $back = '/activitats?' . http_build_query($query);
-$groupLabels = ['catalunya' => t('Catalunya'), 'casa' => t('Casa'), 'destins' => t('Destins proposats')];
+$groupLabels = ['comunitat' => $regionName, 'casa' => t('Casa'), 'destins' => t('Destins proposats')];
 $zoneOptions = [];
 foreach ($zones as $z) {
     $zoneOptions[$groupLabels[$z['group']]][$z['key']] = $z['label'];
@@ -39,7 +40,7 @@ $hasOsm = false;
 ?>
 <p class="kicker"><?= e(t('Activitats')) ?></p>
 <h1 class="mt-2 text-4xl"><?= th('Activitats per als :em', ['em' => '<em>' . e(t('petits')) . '</em>']) ?></h1>
-<p class="mt-2 max-w-2xl text-ink-soft"><?= e(t('Llocs de tot Catalunya, a prop de casa i dels destins proposats, adequats a les edats de la família. Les que amagueu no sortiran a les propostes; les preferides hi passen al davant.')) ?></p>
+<p class="mt-2 max-w-2xl text-ink-soft"><?= e(t('Llocs de :region, a prop de casa i dels destins proposats, adequats a les edats de la família. Les que amagueu no sortiran a les propostes; les preferides hi passen al davant.', ['region' => $regionName])) ?></p>
 
 <p class="mt-4"><a href="/mapa?<?= e(http_build_query(['tipus' => 'activitats'] + (isset($zone['regions']) && count($zone['regions']) === 1 ? ['zona' => $zone['key']] : []))) ?>" class="btn-ghost"><?= icon('map-pin', 'size-4') ?><?= e(t('Veure les activitats en un mapa')) ?></a></p>
 
