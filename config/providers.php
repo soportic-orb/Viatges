@@ -71,7 +71,11 @@ return [
         'fallback_country' => 'ES',
     ],
     'overpass' => [
-        'url' => (string) Config::env('OVERPASS_URL', 'https://overpass-api.de/api/interpreter'),
+        // overpass-api.de (FOSSGIS) és per a la comunitat d'OSM i des de l'abril del 2026 rebutja amb 406
+        // gran part del trànsit d'aplicacions. Per defecte, la instància pública de Private.coffee (sense
+        // límits, ús en aplicacions permès); si falla, es proven les alternatives (separades per comes).
+        'url' => (string) Config::env('OVERPASS_URL', 'https://overpass.private.coffee/api/interpreter'),
+        'fallback_urls' => (string) Config::env('OVERPASS_FALLBACK_URLS', 'https://overpass.private.coffee/api/interpreter'),
     ],
     'wikivoyage' => [
         // ca.wikivoyage.org no existeix: es consulta l'edició en castellà i, si no hi ha l'article, l'anglesa.

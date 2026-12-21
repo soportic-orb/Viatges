@@ -57,6 +57,9 @@ final class OrsRouteProvider implements RouteProvider
             'coordinates' => array_map(fn (array $p): array => [(float) $p[1], (float) $p[0]], $query->points),
             'instructions' => false,
             'geometry' => false,
+            // Per defecte ORS només busca carretera a 350 m del punt i, si no en troba (centre de vianants,
+            // illa, coordenada al mar), respon 404 (codi 2010). -1 = el radi màxim que permet el servei.
+            'radiuses' => array_fill(0, count($query->points), -1),
         ];
         $options = [];
         if ($query->avoidTolls) {

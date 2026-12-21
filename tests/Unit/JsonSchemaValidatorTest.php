@@ -76,6 +76,21 @@ final class JsonSchemaValidatorTest extends TestCase
         $this->assertFalse($api['properties']['days']['items']['additionalProperties']);
     }
 
+    public function testApiSchemaPassaLesEnumeracionsNullablesAAnyOf(): void
+    {
+        // El pla dia a dia limita l'allotjament als identificadors rebuts o null; l'API no accepta enum amb tipus múltiple.
+        $schema = \App\Services\Engine\ComposeService::schemaFor(['a1'], ['h1', 'h2'], 2);
+        $lodging = ClaudeAiClient::apiSchema($schema)['properties']['lodging']['properties']['lodging_id'];
+        $this->assertSame([['type' => 'string', 'enum' => ['h1', 'h2']], ['type' => 'null']], $lodging['anyOf']);
+        $this->assertArrayNotHasKey('enum', $lodging);
+        $this->assertArrayNotHasKey('type', $lodging);
+        // Sense allotjaments, només es pot respondre null.
+        $none = ClaudeAiClient::apiSchema(\App\Services\Engine\ComposeService::schemaFor([], [], 1))['properties']['lodging']['properties']['lodging_id'];
+        $this->assertSame(['type' => 'null'], $none);
+        // L'esquema local continua igual per a la validació al servidor.
+        $this->assertSame(['h1', 'h2', null], $schema['properties']['lodging']['properties']['lodging_id']['enum']);
+    }
+
     public function testCost(): void
     {
         // Haiku 5.5: 0,10 $ entrada i 0,50 $ sortida per milió → 1.000 + 1.000 tokens = 600 micro-USD.

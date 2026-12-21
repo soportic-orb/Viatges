@@ -157,6 +157,7 @@ final class ProviderContractTest extends TestCase
         $this->assertSame([[2.1686, 41.3874], [2.8214, 41.9794]], $body['coordinates'], 'ORS espera [lon, lat]');
         $this->assertSame(['tollways'], $body['options']['avoid_features']);
         $this->assertEquals(3.1, $body['options']['profile_params']['restrictions']['height']);
+        $this->assertSame([-1, -1], $body['radiuses'], 'Busca carretera sense el límit de 350 m');
 
         $this->assertSame(['distance_m' => 128734, 'duration_s' => 5632, 'profile' => 'driving-hgv'], $data);
     }
@@ -184,6 +185,35 @@ final class ProviderContractTest extends TestCase
         foreach ($data as $milli) {
             $this->assertGreaterThan(800, $milli);
             $this->assertLessThan(3000, $milli);
+        }
+    }
+
+    public function testOverpassProvaElServidorAlternatiuSiElPrincipalRebutja(): void
+    {
+        Config::set('providers.overpass.url', 'https://principal.example/api/interpreter');
+        Config::set('providers.overpass.fallback_urls', 'https://alternatiu.example/api/interpreter, https://principal.example/api/interpreter');
+        $this->assertSame(['https://principal.example/api/interpreter', 'https://alternatiu.example/api/interpreter'], OverpassPlacesProvider::urls());
+
+        $stack = HandlerStack::create(new MockHandler([
+            new Response(406),
+            new Response(200, ['Content-Type' => 'application/json'], (string) file_get_contents(dirname(__DIR__) . '/Fixtures/providers/overpass.json')),
+        ]));
+        $this->history = [];
+        $stack->push(Middleware::history($this->history));
+        $data = (new OverpassPlacesProvider(new HttpClient(new Client(['handler' => $stack]))))->around(new PlacesQuery(41.98, 2.82, 2000, ['museum']));
+        $this->assertSame('alternatiu.example', $this->request(1)->getUri()->getHost());
+        $this->assertNotSame([], $data['places']);
+    }
+
+    public function testErrorDelProveidorPortaNomesElCodi(): void
+    {
+        $stack = HandlerStack::create(new MockHandler([new Response(404, [], '{"error":{"code":2010,"message":"Could not find routable point near 2.1 41.3"}}')]));
+        try {
+            (new OrsRouteProvider(new HttpClient(new Client(['handler' => $stack]))))->route(new RouteQuery([[41.3874, 2.1686], [41.9794, 2.8214]], 'car', false));
+            $this->fail('Havia de fallar');
+        } catch (\App\Providers\ProviderException $e) {
+            $this->assertSame('HTTP 404 de api.heigit.org (codi 2010)', $e->getMessage());
+            $this->assertSame(404, $e->status);
         }
     }
 

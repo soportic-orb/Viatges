@@ -119,6 +119,16 @@ final class ClaudeAiClient implements AiClient
         if (isset($schema['items']) && is_array($schema['items'])) {
             $schema['items'] = self::apiSchema($schema['items']);
         }
+        // L'API rebutja una enumeració amb un tipus múltiple (p. ex. ["string", "null"] amb ["h1", null]):
+        // es passa a anyOf, amb l'enumeració només a la branca no nul·la.
+        if (isset($schema['enum'], $schema['type']) && is_array($schema['type']) && in_array('null', $schema['type'], true)) {
+            $types = array_values(array_diff($schema['type'], ['null']));
+            $values = array_values(array_filter($schema['enum'], static fn (mixed $v): bool => $v !== null));
+            $rest = array_diff_key($schema, ['type' => true, 'enum' => true]);
+            $schema = $values === []
+                ? $rest + ['type' => 'null']
+                : $rest + ['anyOf' => [['type' => count($types) === 1 ? $types[0] : $types, 'enum' => $values], ['type' => 'null']]];
+        }
         return $schema;
     }
 }

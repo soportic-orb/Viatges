@@ -33,6 +33,17 @@ final class App
             if (!(error_reporting() & $severity)) {
                 return false;
             }
+            // Les funcions obsoletes (p. ex. en una versió nova de PHP) no han d'aturar cap feina:
+            // es deixa constància al registre, un cop per missatge, i es continua.
+            if ($severity === E_DEPRECATED || $severity === E_USER_DEPRECATED) {
+                static $seen = [];
+                $key = $message . '@' . $file . ':' . $line;
+                if (!isset($seen[$key])) {
+                    $seen[$key] = true;
+                    Logger::log('notice', 'Obsolet: ' . $message, ['file' => basename($file), 'line' => $line]);
+                }
+                return true;
+            }
             throw new \ErrorException($message, 0, $severity, $file, $line);
         });
     }

@@ -514,6 +514,13 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - `QuotaService::denialReason` torna `budget` quan un servei arriba al pressupost: com amb una quota esgotada, el sistema continua amb preus estimats i Claude no genera text. Al 80 % i al 100 % s'envia el correu `spend-alert` als superadmins, un sol cop per nivell i mes (si es canvia el pressupost, es reactiven).
 - Mesos naturals en UTC, com les quotes. Canvis registrats a `audit_log` (`spend.updated`, `spend.rate_updated`).
 
+### Després de F8 — Correccions del registre d'errors (0.7.1)
+- Analitzat el registre exportat per l'usuari el 21-12-2026.
+- **Pla dia a dia:** l'API de Claude rebutjava l'esquema de `compose_plan` (`400 Enum value 'h1' does not match declared type ['string','null']`): no admet `enum` amb un tipus múltiple. `ClaudeAiClient::apiSchema` el converteix en `anyOf` (branca de text amb l'enumeració + branca `null`; si no hi ha allotjaments, només `null`). L'esquema local, que valida la resposta al servidor, no canvia.
+- **PHP 8.5:** `imagedestroy()` és obsoleta i, com que el gestor d'errors convertia tot avís en excepció, feia fallar una fase del motor. Es treu, i el gestor d'errors ara només registra (nivell notice, un cop per missatge) les funcions obsoletes en lloc d'aturar la feina.
+- **Overpass:** overpass-api.de respon 406 a gran part del trànsit d'aplicacions des de l'abril del 2026 i la seva política (FOSSGIS) en desaconsella l'ús en aplicacions que només llegeixen dades. Per defecte es fa servir https://overpass.private.coffee/api/interpreter (Private.coffee, sense límits, ús en aplicacions i comercial permès amb User-Agent identificatiu i consultes moderades; condicions consultades el 21-12-2026 a https://overpass.private.coffee/ i https://wiki.openstreetmap.org/wiki/Overpass_API). `OVERPASS_FALLBACK_URLS`: si el servidor principal respon 406, 429 o 5xx, o no respon, es prova el següent.
+- **ORS:** les rutes responien 404 quan un punt quedava a més de 350 m d'una carretera (codi 2010). Ara s'envia `radiuses: -1` (el màxim que permet el servei). Els errors dels proveïdors porten el codi numèric de l'error (només el número, perquè el missatge pot repetir coordenades).
+
 ## 13. Decisions preses
 
 Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):

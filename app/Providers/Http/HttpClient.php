@@ -122,11 +122,26 @@ final class HttpClient
                     usleep(300_000);
                     continue;
                 }
-                throw new ProviderException(sprintf('HTTP %s de %s', $status ?? '?', self::host($url)), $status, $e);
+                throw new ProviderException(sprintf('HTTP %s de %s', $status ?? '?', self::host($url)) . self::errorCode($e), $status, $e);
             } catch (GuzzleException $e) {
                 throw new ProviderException('Error HTTP amb ' . self::host($url), null, $e);
             }
         }
+    }
+
+    /**
+     * Codi d'error numèric del proveïdor, si la resposta el porta (p. ex. ORS: {"error": {"code": 2010}}).
+     * Només el número: el missatge pot repetir coordenades o dades de la consulta.
+     */
+    private static function errorCode(RequestException $e): string
+    {
+        $body = $e->getResponse()?->getBody();
+        if ($body === null) {
+            return '';
+        }
+        $data = json_decode(mb_substr((string) $body, 0, 4000), true);
+        $code = is_array($data) ? ($data['error']['code'] ?? $data['code'] ?? null) : null;
+        return is_int($code) ? " (codi {$code})" : '';
     }
 
     /** Només el domini: les URL poden portar claus d'API a la consulta i no s'han de registrar. */
