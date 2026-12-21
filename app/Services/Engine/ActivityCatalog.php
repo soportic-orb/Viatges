@@ -8,6 +8,7 @@ use App\Core\Config;
 use App\Providers\Places\PlacesQuery;
 use App\Repositories\ActivityRepository;
 use App\Services\Providers\CallContext;
+use App\Services\Providers\ProviderResult;
 use App\Services\Travel\TravelData;
 
 /**
@@ -91,8 +92,29 @@ final class ActivityCatalog
     public function ingest(float $lat, float $lon, CallContext $ctx): bool
     {
         $radius = (int) Config::get('engine.activities_radius_m', 15000);
+        return $this->store($this->travel->places(new PlacesQuery($lat, $lon, $radius), $ctx));
+    }
+
+    /**
+     * Desa al catàleg global els llocs d'una àrea sencera (una zona de Catalunya).
+     *
+     * @param array{0: float, 1: float, 2: float, 3: float} $bbox
+     * @return int|null Llocs desats, o null si no s'han pogut obtenir
+     */
+    public function ingestArea(array $bbox, CallContext $ctx): ?int
+    {
+        $query = PlacesQuery::area(
+            $bbox,
+            array_values((array) Config::get('engine.activity_region_categories', [])),
+            (int) Config::get('engine.activity_region_limit', 400)
+        );
+        $result = $this->travel->places($query, $ctx);
+        return $this->store($result) ? count((array) ($result->data['places'] ?? [])) : null;
+    }
+
+    private function store(ProviderResult $result): bool
+    {
         $categories = (array) Config::get('engine.activity_categories', []);
-        $result = $this->travel->places(new PlacesQuery($lat, $lon, $radius), $ctx);
         foreach ((array) ($result->data['places'] ?? []) as $place) {
             $meta = $categories[$place['category'] ?? ''] ?? null;
             if ($meta === null || empty($place['name']) || !isset($place['lat'], $place['lon'])) {

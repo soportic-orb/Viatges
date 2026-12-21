@@ -4,7 +4,7 @@
  *
  * @var string $name
  * @var string $label
- * @var array<string|int, string> $options valor => etiqueta
+ * @var array<string|int, string|array<string|int, string>> $options valor => etiqueta, o grup => [valor => etiqueta]
  * @var string|int|null $value
  * @var string|null $help
  * @var string|null $empty Text de l'opció buida (si n'hi ha)
@@ -23,7 +23,15 @@ $describedBy = trim(($help ?? null ? $id . '-ajuda ' : '') . ($error ? $id . '-e
     <?php if ($describedBy !== ''): ?>aria-describedby="<?= e($describedBy) ?>"<?php endif; ?>>
     <?php if (isset($empty)): ?><option value=""><?= e($empty) ?></option><?php endif; ?>
     <?php foreach ($options as $optValue => $optLabel): ?>
-      <option value="<?= e($optValue) ?>"<?= (string) $optValue === $current ? ' selected' : '' ?>><?= e($optLabel) ?></option>
+      <?php if (is_array($optLabel)): ?>
+        <optgroup label="<?= e($optValue) ?>">
+          <?php foreach ($optLabel as $subValue => $subLabel): ?>
+            <option value="<?= e($subValue) ?>"<?= (string) $subValue === $current ? ' selected' : '' ?>><?= e($subLabel) ?></option>
+          <?php endforeach; ?>
+        </optgroup>
+      <?php else: ?>
+        <option value="<?= e($optValue) ?>"<?= (string) $optValue === $current ? ' selected' : '' ?>><?= e($optLabel) ?></option>
+      <?php endif; ?>
     <?php endforeach; ?>
   </select>
   <?php if (!empty($help)): ?><p class="field-help" id="<?= e($id) ?>-ajuda"><?= e($help) ?></p><?php endif; ?>

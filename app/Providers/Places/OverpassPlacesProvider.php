@@ -35,11 +35,13 @@ final class OverpassPlacesProvider implements PlacesProvider
     public function around(PlacesQuery $query): array
     {
         $form = ['data' => self::buildQuery($query)];
+        // Una àrea sencera (cerca per zones de Catalunya) triga més que el voltant d'un punt.
+        $timeout = $query->bbox !== null ? 100.0 : 35.0;
         $last = null;
         // Si un servidor rebutja la petició (406, 429, 5xx) o no respon, es prova el següent.
         foreach (self::urls() as $url) {
             try {
-                return self::normalize($this->http->postForm($url, $form, [], 35.0), $query->limit);
+                return self::normalize($this->http->postForm($url, $form, [], $timeout), $query->limit);
             } catch (ProviderException $e) {
                 $last = $e;
                 if ($e->status !== null && $e->status < 500 && !in_array($e->status, [406, 429], true)) {
@@ -67,12 +69,14 @@ final class OverpassPlacesProvider implements PlacesProvider
             [$key, $value] = PlacesQuery::CATEGORIES[$category];
             $byKey[$key][] = $value;
         }
-        $around = sprintf('around:%d,%.5F,%.5F', $query->radiusM, $query->lat, $query->lon);
+        $filter = $query->bbox !== null
+            ? vsprintf('%.4F,%.4F,%.4F,%.4F', $query->bbox)
+            : sprintf('around:%d,%.5F,%.5F', $query->radiusM, $query->lat, $query->lon);
         $parts = '';
         foreach ($byKey as $key => $values) {
-            $parts .= sprintf('nwr(%s)["%s"~"^(%s)$"]["name"];', $around, $key, implode('|', $values));
+            $parts .= sprintf('nwr(%s)["%s"~"^(%s)$"]["name"];', $filter, $key, implode('|', $values));
         }
-        return sprintf('[out:json][timeout:25];(%s);out center tags %d;', $parts, $query->limit * 2);
+        return sprintf('[out:json][timeout:%d];(%s);out center tags %d;', $query->bbox !== null ? 90 : 25, $parts, $query->limit * 2);
     }
 
     /**

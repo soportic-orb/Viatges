@@ -1,7 +1,11 @@
 <?php
 /** @var \App\Core\View $view */
-/** @var array<string, array{key: string, label: string, lat: float, lon: float}> $zones */
-/** @var array{key: string, label: string, lat: float, lon: float} $zone */
+/** @var array<string, array<string, mixed>> $zones */
+/** @var array<string, mixed> $zone */
+/** @var int $total */
+/** @var int $page */
+/** @var int $pages */
+/** @var bool $loading */
 /** @var array{age: int|null, kind: string|null, favorites: bool, hidden: bool} $filters */
 /** @var list<array<string, mixed>> $items */
 /** @var int $hiddenCount */
@@ -12,10 +16,17 @@
 /** @var array<string, string|int> $query */
 $view->extends('layouts.app', ['title' => t('Activitats')]);
 $back = '/activitats?' . http_build_query($query);
-$zoneOptions = array_map(static fn (array $z): string => $z['label'], $zones);
+$groupLabels = ['catalunya' => t('Catalunya'), 'casa' => t('Casa'), 'destins' => t('Destins proposats')];
+$zoneOptions = [];
+foreach ($zones as $z) {
+    $zoneOptions[$groupLabels[$z['group']]][$z['key']] = $z['label'];
+}
 $effortLabels = ['low' => t('Esforç baix'), 'medium' => t('Esforç mitjà'), 'high' => t('Esforç alt')];
-$distance = static fn (float $m): string => $m < 1000 ? t('A menys d\'1 km')
-    : t('A :km km', ['km' => number_format($m / 1000, $m < 10000 ? 1 : 0, ',', '.')]);
+$km = static fn (float $m): string => number_format($m / 1000, $m < 10000 ? 1 : 0, ',', '.');
+$distance = $zone['from_home']
+    ? static fn (float $m): string => $m < 1000 ? t('A menys d\'1 km de casa') : t('A :km km de casa', ['km' => $km($m)])
+    : static fn (float $m): string => $m < 1000 ? t('A menys d\'1 km') : t('A :km km', ['km' => $km($m)]);
+$pageUrl = static fn (int $p): string => '/activitats?' . http_build_query($query + ($p > 1 ? ['pagina' => $p] : []));
 $ageRange = static function (array $a): string {
     $min = (int) $a['min_age'];
     $max = (int) $a['max_age'];
@@ -28,7 +39,7 @@ $hasOsm = false;
 ?>
 <p class="kicker"><?= e(t('Activitats')) ?></p>
 <h1 class="mt-2 text-4xl"><?= th('Activitats per als :em', ['em' => '<em>' . e(t('petits')) . '</em>']) ?></h1>
-<p class="mt-2 max-w-2xl text-ink-soft"><?= e(t('Llocs a prop de casa i dels destins proposats, adequats a les edats de la família. Les que amagueu no sortiran a les propostes; les preferides hi passen al davant.')) ?></p>
+<p class="mt-2 max-w-2xl text-ink-soft"><?= e(t('Llocs de tot Catalunya, a prop de casa i dels destins proposats, adequats a les edats de la família. Les que amagueu no sortiran a les propostes; les preferides hi passen al davant.')) ?></p>
 
 <form method="get" action="/activitats" class="panel mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end" aria-label="<?= e(t('Filtres d\'activitats')) ?>">
   <?= $view->partial('components.select', ['name' => 'zona', 'label' => t('Zona'), 'options' => $zoneOptions, 'value' => $zone['key']]) ?>
@@ -54,11 +65,12 @@ $hasOsm = false;
 </form>
 
 <?php if ($notice !== null): ?>
-  <p class="panel mt-6 flex items-start gap-3" role="status"><span class="text-accent-ink"><?= icon('alert-triangle') ?></span><?= e($notice) ?></p>
+  <p class="panel mt-6 flex items-start gap-3" role="status"><span class="text-accent-ink"><?= icon($loading ? 'info-circle' : 'alert-triangle') ?></span><?= e($notice) ?></p>
 <?php endif; ?>
 
 <section class="mt-8" aria-labelledby="llista-activitats">
-  <h2 id="llista-activitats" class="text-xl"><?= e($zone['label']) ?> <span class="text-base font-normal text-ink-soft">· <?= e(tn(':n activitat', ':n activitats', count($items))) ?></span></h2>
+  <h2 id="llista-activitats" class="text-xl"><?= e($zone['label']) ?> <span class="text-base font-normal text-ink-soft">· <?= e(tn(':n activitat', ':n activitats', $total)) ?></span></h2>
+  <?php if ($zone['from_home']): ?><p class="mt-1 text-sm text-ink-soft"><?= e(t('Ordenades per distància des de casa.')) ?></p><?php endif; ?>
   <?php if ($items === []): ?>
     <p class="panel mt-4"><?= e(t('No hi ha activitats que encaixin amb aquests filtres.')) ?></p>
   <?php else: ?>
@@ -109,6 +121,13 @@ $hasOsm = false;
         </li>
       <?php endforeach; ?>
     </ul>
+    <?php if ($pages > 1): ?>
+      <nav class="mt-6 flex flex-wrap items-center gap-3" aria-label="<?= e(t('Pàgines d\'activitats')) ?>">
+        <?php if ($page > 1): ?><a class="btn-ghost" href="<?= e($pageUrl($page - 1)) ?>"><?= e(t('Anteriors')) ?></a><?php endif; ?>
+        <span class="text-sm text-ink-soft"><?= e(t('Pàgina :n de :total', ['n' => $page, 'total' => $pages])) ?></span>
+        <?php if ($page < $pages): ?><a class="btn-ghost" href="<?= e($pageUrl($page + 1)) ?>"><?= e(t('Següents')) ?></a><?php endif; ?>
+      </nav>
+    <?php endif; ?>
     <?php if ($hasOsm): ?>
       <p class="mt-4 text-xs text-ink-soft"><?= th('Dades de llocs: © :osm (ODbL). Comproveu horaris i preus a la web de cada lloc.', ['osm' => '<a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer">' . e(t('col·laboradors d\'OpenStreetMap')) . '</a>']) ?></p>
     <?php endif; ?>

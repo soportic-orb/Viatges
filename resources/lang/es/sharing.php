@@ -10,8 +10,30 @@ return [
     // Activitats
     'Activitats per als :em' => 'Actividades para los :em',
     'petits' => 'pequeños',
-    'Llocs a prop de casa i dels destins proposats, adequats a les edats de la família. Les que amagueu no sortiran a les propostes; les preferides hi passen al davant.'
-        => 'Lugares cerca de casa y de los destinos propuestos, adecuados a las edades de la familia. Las que ocultéis no saldrán en las propuestas; las favoritas pasan delante.',
+    'Llocs de tot Catalunya, a prop de casa i dels destins proposats, adequats a les edats de la família. Les que amagueu no sortiran a les propostes; les preferides hi passen al davant.'
+        => 'Lugares de toda Cataluña, cerca de casa y de los destinos propuestos, adecuados a las edades de la familia. Las que ocultéis no saldrán en las propuestas; las favoritas pasan delante.',
+    // Activitats a tot Catalunya (0.8.0)
+    'Tot Catalunya' => 'Toda Cataluña',
+    'Zona de Barcelona' => 'Zona de Barcelona',
+    'Zona de Girona' => 'Zona de Girona',
+    'Zona de Tarragona' => 'Zona de Tarragona',
+    'Zona de Lleida' => 'Zona de Lleida',
+    'Pirineu' => 'Pirineo',
+    'Catalunya Central' => 'Cataluña Central',
+    'Catalunya' => 'Cataluña',
+    'Casa' => 'Casa',
+    'Destins proposats' => 'Destinos propuestos',
+    'S\'estan carregant les activitats d\'aquesta zona. Torneu-hi d\'aquí a uns minuts.'
+        => 'Se están cargando las actividades de esta zona. Volved dentro de unos minutos.',
+    'Encara s\'estan carregant activitats d\'algunes zones: la llista es completarà d\'aquí a uns minuts.'
+        => 'Todavía se están cargando actividades de algunas zonas: la lista se completará dentro de unos minutos.',
+    'A menys d\'1 km de casa' => 'A menos de 1 km de casa',
+    'A :km km de casa' => 'A :km km de casa',
+    'Ordenades per distància des de casa.' => 'Ordenadas por distancia desde casa.',
+    'Pàgines d\'activitats' => 'Páginas de actividades',
+    'Anteriors' => 'Anteriores',
+    'Següents' => 'Siguientes',
+    'Pàgina :n de :total' => 'Página :n de :total',
     'Filtres d\'activitats' => 'Filtros de actividades',
     'Zona' => 'Zona',
     'Edat' => 'Edad',

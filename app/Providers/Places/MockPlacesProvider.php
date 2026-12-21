@@ -35,6 +35,8 @@ final class MockPlacesProvider implements PlacesProvider
         self::$calls++;
         $seed = Mock::seed($query->toArray());
         $places = [];
+        // En una àrea, els llocs es reparteixen per la caixa; al voltant d'un punt, a prop del centre.
+        $spread = $query->bbox !== null ? max(0.02, min($query->bbox[2] - $query->bbox[0], $query->bbox[3] - $query->bbox[1]) / 5) : 0.01;
         foreach ($query->categories() as $i => $category) {
             if (($seed + $i) % 4 === 0) {
                 continue; // no a tot arreu hi ha de tot
@@ -43,8 +45,8 @@ final class MockPlacesProvider implements PlacesProvider
                 'osm_id' => 'node/' . (100000 + ($seed + $i) % 900000),
                 'name' => self::SAMPLES[$category],
                 'category' => $category,
-                'lat' => round($query->lat + (($i % 5) - 2) * 0.01, 6),
-                'lon' => round($query->lon + (($i % 3) - 1) * 0.01, 6),
+                'lat' => round($query->lat + (($i % 5) - 2) * $spread, 6),
+                'lon' => round($query->lon + (($i % 3) - 1) * $spread, 6),
                 'website' => null,
                 'opening_hours' => $i % 2 === 0 ? 'Mo-Su 10:00-19:00' : null,
                 'wikipedia' => null,
