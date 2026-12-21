@@ -42,7 +42,7 @@ Node **no** és necessari: el CSS compilat es versiona.
    ```
 
    ```bash
-   cd ~/htdocs/viatges.soportic.es && git checkout v0.6.0
+   cd ~/htdocs/viatges.soportic.es && git checkout v0.7.0
    ```
 
 6. **Dependències i instal·lació**:
