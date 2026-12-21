@@ -1,14 +1,16 @@
 <?php
 /**
- * Targeta compacta d'escapada (foto petita al costat; apilada en mòbil).
+ * Targeta compacta d'escapada o de viatge (foto petita al costat; apilada en mòbil). La franja superior
+ * segueix el tipus, com a la targeta gran.
  *
  * @var \App\Core\View $view
  * @var array<string, mixed> $p Dades de ProposalPresenter::card
  * @var string|null $back
  */
 $back ??= null;
+$stripe = !empty($p['campervan']) ? ' card-campervan' : (($p['kind'] ?? 'getaway') === 'getaway' ? ' card-getaway' : '');
 ?>
-<article class="card card-getaway grid sm:grid-cols-[10rem_minmax(0,1fr)]">
+<article class="card<?= $stripe ?> grid sm:grid-cols-[10rem_minmax(0,1fr)]">
   <?= $view->partial('components.photo', ['photo' => $p['photo'] ?? null, 'name' => $p['name'], 'class' => 'aspect-[16/9] sm:aspect-auto sm:h-full sm:min-h-40']) ?>
   <div class="flex min-w-0 flex-col gap-2 p-4">
     <div class="flex items-start justify-between gap-3">

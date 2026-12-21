@@ -86,7 +86,7 @@ $finestra = $selectedId !== null ? '&finestra=' . $selectedId : '';
 
   <div id="periode" class="scroll-mt-4">
     <?php if ($selected !== null): ?>
-      <?= $view->partial('dashboard._window', ['g' => $selected, 'back' => '/?mes=' . $start->format('Y-m') . '&finestra=' . $selectedId, 'compact' => false, 'idPrefix' => 'periode-finestra-']) ?>
+      <?= $view->partial('dashboard._window', ['g' => $selected, 'back' => '/?mes=' . $start->format('Y-m') . '&finestra=' . $selectedId, 'compact' => true, 'idPrefix' => 'periode-finestra-']) ?>
     <?php elseif ($grid['windows'] === []): ?>
       <p class="mt-4 text-ink-soft"><?= th('No teniu cap període marcat en aquests mesos. :link per rebre propostes.', ['link' => '<a href="/calendari">' . e(t('Marqueu-ne un al calendari')) . '</a>']) ?></p>
     <?php endif; ?>
