@@ -31,6 +31,7 @@ use App\Http\Controllers\Sharing\SharingController;
 use App\Http\Controllers\Planner\ActivitiesController;
 use App\Http\Controllers\Planner\DashboardController;
 use App\Http\Controllers\Planner\FollowController;
+use App\Http\Controllers\Planner\MapController;
 use App\Http\Controllers\Planner\ProposalsController;
 use App\Http\Controllers\StyleGuideController;
 use App\Http\Middleware\Authenticate;
@@ -115,6 +116,8 @@ return static function (Router $router): void {
                 $r->post('/activitats/{id:\d+}/amaga', [ActivitiesController::class, 'hide']);
                 $r->post('/activitats/{id:\d+}/mostra', [ActivitiesController::class, 'show']);
                 $r->post('/activitats/propies/{id:\d+}/esborra', [ActivitiesController::class, 'destroy']);
+                // Mapa amb viatges, escapades i activitats de la família.
+                $r->get('/mapa', [MapController::class, 'index'], 'map');
 
                 // Seguiment (F7): guardats, vigilància de preu, vots i viatges fets.
                 $r->get('/guardats', [FollowController::class, 'index'], 'follow');

@@ -275,4 +275,41 @@ final class DashboardTest extends HttpTestCase
         $this->get('/activitats');
         $this->assertSame(0, (int) Db::first("SELECT COUNT(*) n FROM jobs WHERE type = 'activities.region' AND status = 'pending'")['n']);
     }
+
+    public function testMapaAmbEscapadesActivitatsIFiltres(): void
+    {
+        $proposals = $this->proposals();
+        $this->get('/activitats', ['zona' => 'origen']);
+        $hidden = Db::first('SELECT * FROM activities ORDER BY id LIMIT 1');
+        $this->post("/activitats/{$hidden['id']}/amaga");
+
+        $page = $this->get('/mapa');
+        $this->assertSame(200, $page->status);
+        $this->assertStringContainsString('vendor/leaflet/leaflet.js', $page->body);
+        $this->assertStringContainsString('data-map-filter="getaway" checked', $page->body);
+        $this->assertStringContainsString('data-map-filter="activity" checked', $page->body);
+        preg_match('#<script type="application/json" id="mapa-general-dades">(.*?)</script>#s', $page->body, $m);
+        $data = json_decode($m[1], true, 512, JSON_THROW_ON_ERROR);
+        $types = array_count_values(array_column($data['points'], 'type'));
+        $this->assertSame(1, $types['home']);
+        $this->assertGreaterThan(0, $types['getaway']);
+        $this->assertGreaterThan(0, $types['activity']);
+        $links = array_merge(...array_column($data['points'], 'links'));
+        $this->assertContains('/propostes/' . $proposals[0]['id'], array_column($links, 'href'));
+        $this->assertNotContains((string) $hidden['name'] . '|' . $hidden['lat'], array_map(
+            static fn (array $p): string => $p['title'] . '|' . number_format($p['lat'], 6, '.', ''),
+            array_filter($data['points'], static fn (array $p): bool => $p['type'] === 'activity')
+        ), 'les activitats amagades no surten al mapa');
+
+        // Des d'Escapades i d'Activitats el mapa s'obre filtrat.
+        $this->assertStringContainsString('/mapa?tipus=escapades', $this->get('/escapades')->body);
+        $this->assertStringContainsString('/mapa?tipus=activitats', $this->get('/activitats', ['zona' => 'origen'])->body);
+        $this->assertStringContainsString('href="/mapa"', $this->get('/')->body);
+        $filtered = $this->get('/mapa', ['tipus' => 'escapades'])->body;
+        $this->assertStringContainsString('data-map-filter="getaway" checked', $filtered);
+        $this->assertStringNotContainsString('data-map-filter="activity" checked', $filtered);
+
+        // La CSP permet les teseles del servidor de mapes configurat.
+        $this->assertStringContainsString('https://tile.openstreetmap.org', $page->headers['Content-Security-Policy'] ?? '');
+    }
 }

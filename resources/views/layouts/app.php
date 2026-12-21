@@ -15,6 +15,7 @@
   <script src="<?= e(asset('assets/js/theme.js')) ?>"></script>
   <script src="<?= e(asset('assets/js/app.js')) ?>" defer></script>
   <script src="<?= e(asset('assets/js/alpine-csp.min.js')) ?>" defer></script>
+  <?= $view->section('head') ?>
 </head>
 <body class="min-h-screen">
   <a href="#contingut" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 btn-primary"><?= e(t('Salta al contingut')) ?></a>

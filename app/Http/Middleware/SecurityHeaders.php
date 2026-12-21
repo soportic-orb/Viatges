@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Core\Config;
 use App\Core\Middleware;
 use App\Core\Request;
 use App\Core\Response;
@@ -22,7 +23,7 @@ final class SecurityHeaders implements Middleware
         $response = $next($request);
         $response->headers += [
             'Content-Security-Policy' => "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: "
-                . self::IMG_HOSTS . "; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+                . self::IMG_HOSTS . self::tileHost() . "; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
             'X-Content-Type-Options' => 'nosniff',
             'X-Frame-Options' => 'DENY',
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
@@ -32,5 +33,14 @@ final class SecurityHeaders implements Middleware
             $response->headers += ['Strict-Transport-Security' => 'max-age=31536000'];
         }
         return $response;
+    }
+
+    /** Origen del servidor de mapes (MAP_TILE_URL), si és un URL https vàlid. */
+    private static function tileHost(): string
+    {
+        $url = (string) Config::get('providers.map.tile_url', '');
+        $host = parse_url($url, PHP_URL_HOST);
+        return parse_url($url, PHP_URL_SCHEME) === 'https' && is_string($host) && preg_match('/^[a-z0-9.-]+$/i', $host)
+            ? ' https://' . $host : '';
     }
 }

@@ -30,10 +30,14 @@ $daysTo = $next !== null ? (int) (new DateTimeImmutable('today'))->diff(new Date
     <div class="mt-5 flex flex-wrap gap-3">
       <a href="#finestra-<?= e($next['window']['id']) ?>" class="btn-primary"><?= e(t('Veure les propostes')) ?></a>
       <a href="/calendari" class="btn-on-dark"><?= icon('calendar-plus', 'size-4') ?><?= e(t('Afegeix dates')) ?></a>
+      <a href="/mapa" class="btn-on-dark"><?= icon('map-pin', 'size-4') ?><?= e(t('Veure en mapa')) ?></a>
     </div>
   <?php else: ?>
     <p class="mt-3 max-w-2xl text-on-dark-soft"><?= e(t('Marqueu al calendari quan podeu marxar i us proposarem viatges i escapades a la vostra mida.')) ?></p>
-    <div class="mt-5"><a href="/calendari" class="btn-primary"><?= icon('calendar-plus', 'size-4') ?><?= e(t('Obre el calendari')) ?></a></div>
+    <div class="mt-5 flex flex-wrap gap-3">
+      <a href="/calendari" class="btn-primary"><?= icon('calendar-plus', 'size-4') ?><?= e(t('Obre el calendari')) ?></a>
+      <a href="/mapa" class="btn-on-dark"><?= icon('map-pin', 'size-4') ?><?= e(t('Veure en mapa')) ?></a>
+    </div>
   <?php endif; ?>
 </section>
 
