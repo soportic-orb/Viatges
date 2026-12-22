@@ -205,7 +205,8 @@ $priceLine = static function (array $it): string {
         <p class="mt-3 max-w-3xl"><?= e((string) localized($composition, 'why')) ?></p>
         <h3 class="mt-8 text-xl"><?= e(t('Pla dia a dia')) ?></h3>
         <?php if (\App\Services\Engine\ComposeService::isDetailed($composition)): ?>
-          <?= $view->partial('proposals._plan', ['days' => $byKind['day'], 'composition' => $composition]) ?>
+          <?= $view->partial('proposals._plan', ['days' => $byKind['day'], 'composition' => $composition,
+              'center' => $p['lat'] !== null && $p['lon'] !== null ? ['lat' => (float) $p['lat'], 'lon' => (float) $p['lon']] : null]) ?>
         <?php else: ?>
           <ol class="mt-3 grid gap-3">
             <?php foreach ($byKind['day'] as $day): ?>

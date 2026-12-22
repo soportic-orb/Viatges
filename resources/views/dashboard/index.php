@@ -13,6 +13,17 @@
 $view->extends('layouts.app', ['title' => t('Inici')]);
 $daysTo = $next !== null ? (int) (new DateTimeImmutable('today'))->diff(new DateTimeImmutable((string) $next['window']['starts_on']))->days : null;
 ?>
+<aside x-data="iosInstallHint" x-show="show" x-cloak class="panel mb-4 flex items-start gap-3" aria-labelledby="instal-la-iphone">
+  <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-alt text-accent-ink"><?= icon('device-mobile-down', 'size-5') ?></span>
+  <div class="min-w-0 flex-1">
+    <h2 id="instal-la-iphone" class="font-semibold"><?= e(t('Instal·la Viatges al teu iPhone o iPad')) ?></h2>
+    <ol class="mt-1 grid gap-1 text-sm text-ink-soft">
+      <li class="flex items-center gap-2"><?= icon('share-2', 'size-4 shrink-0 text-accent-ink') ?><?= e(t('A Safari, toca el botó Compartir.')) ?></li>
+      <li class="flex items-center gap-2"><?= icon('square-plus', 'size-4 shrink-0 text-accent-ink') ?><?= e(t('Tria «Afegeix a la pantalla d\'inici».')) ?></li>
+    </ol>
+  </div>
+  <button type="button" class="btn-ghost w-11 shrink-0 px-0" x-on:click="close" aria-label="<?= e(t('Tanca l\'avís d\'instal·lació')) ?>"><?= icon('x') ?></button>
+</aside>
 <section class="on-dark -mx-4 rounded-none bg-dark px-4 py-8 text-on-dark sm:mx-0 sm:rounded-card sm:px-8" aria-labelledby="salutacio">
   <p class="kicker"><?= e($family->familyName) ?></p>
   <h1 id="salutacio" class="mt-2 text-4xl text-on-dark"><?= th('Hola, :name', ['name' => '<em>' . e($user['name'] ?? '') . '</em>']) ?></h1>

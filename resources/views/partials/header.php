@@ -66,6 +66,9 @@ $iconDot = 'inline-flex size-8 items-center justify-center rounded-full group-ho
         </button>
       </div>
       <?php if ($user !== null): ?>
+        <div x-data="installApp" class="hidden xl:block">
+          <button type="button" class="<?= $iconBtn ?>" x-show="available" x-cloak x-on:click="install" aria-label="<?= e(t('Instal·la l\'app')) ?>" title="<?= e(t('Instal·la l\'app')) ?>"><span class="<?= $iconDot ?>"><?= icon('device-mobile-down', 'size-4') ?></span></button>
+        </div>
         <form method="post" action="/sortir" class="hidden xl:block">
           <?= csrf_field() ?>
           <button type="submit" class="<?= $iconBtn ?>" aria-label="<?= e(t('Tanca la sessió (:name)', ['name' => $user['name']])) ?>"><span class="<?= $iconDot ?>"><?= icon('logout', 'size-4') ?></span></button>
@@ -103,6 +106,9 @@ $iconDot = 'inline-flex size-8 items-center justify-center rounded-full group-ho
             <button type="submit" class="btn-ghost w-11 px-0" aria-label="<?= e(t('Canvia de família')) ?>"><?= icon('refresh') ?></button>
           </form>
         <?php endif; ?>
+        <div x-data="installApp">
+          <button type="button" class="btn-ghost w-full" x-show="available" x-cloak x-on:click="install"><?= icon('device-mobile-down', 'size-4') ?><?= e(t('Instal·la l\'app')) ?></button>
+        </div>
         <form method="post" action="/sortir">
           <?= csrf_field() ?>
           <button type="submit" class="btn-ghost w-full"><?= icon('logout', 'size-4') ?><?= e(t('Tanca la sessió')) ?></button>

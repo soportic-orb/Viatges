@@ -46,8 +46,11 @@ return [
     'Dinar' => 'Comida',
     'On sopar' => 'Dónde cenar',
     'Sopar' => 'Cena',
-    'Busqueu on menjar a la zona: no tenim prou dades de restaurants d\'aquí.'
-        => 'Buscad dónde comer en la zona: no tenemos suficientes datos de restaurantes de aquí.',
+    'Estem buscant on menjar a prop de les parades d\'aquest dia. Torneu-hi d\'aquí a una estona.'
+        => 'Estamos buscando dónde comer cerca de las paradas de este día. Volved dentro de un rato.',
+    'No hem trobat restaurants a prop d\'aquestes parades a OpenStreetMap.'
+        => 'No hemos encontrado restaurantes cerca de estas paradas en OpenStreetMap.',
+    'Busca restaurants a prop' => 'Buscar restaurantes cerca',
     'Horari a OSM: :hours' => 'Horario en OSM: :hours',
     'Mapa del dia' => 'Mapa del día',
     'Mapa del dia :n' => 'Mapa del día :n',

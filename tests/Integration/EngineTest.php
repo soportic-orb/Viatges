@@ -156,24 +156,32 @@ final class EngineTest extends HttpTestCase
         $request = end(MockAiClient::$requests);
         $this->assertSame('compose_plan', $request->task);
         $this->assertSame('claude-sonnet-5-5', $request->model);
-        // L'esquema de la crida enumera només els ids de l'entrada: parades (activitats i punts d'interès),
-        // àpats (on menjar) i passeig (punts d'interès).
+        // L'esquema de la crida enumera només els ids de l'entrada: parades (activitats i punts d'interès) i
+        // passeig (punts d'interès). On menjar ja no passa per Claude (0.13.0): l'esquema no n'admet cap.
         $dayProps = $request->schema['properties']['days']['items']['properties'];
         $this->assertNotSame([], $request->input['activities']);
         $this->assertNotSame([], $request->input['sights']);
-        $this->assertNotSame([], $request->input['restaurants']);
+        $this->assertArrayNotHasKey('restaurants', $request->input);
         $this->assertSame(array_merge(array_column($request->input['activities'], 'id'), array_column($request->input['sights'], 'id')),
             $dayProps['slots']['items']['properties']['stops']['items']['properties']['place_id']['enum']);
-        $this->assertSame(array_column($request->input['restaurants'], 'id'), $dayProps['lunch_ids']['items']['enum']);
+        $this->assertSame(0, $dayProps['lunch_ids']['maxItems']);
+        $this->assertSame(0, $dayProps['dinner_ids']['maxItems']);
         $this->assertSame(array_column($request->input['sights'], 'id'), $request->schema['properties']['walk']['properties']['point_ids']['items']['enum']);
         // Els llocs arriben sense enllaços ni coordenades (només nom, tipus i distància).
-        $this->assertArrayNotHasKey('lat', $request->input['restaurants'][0]);
+        $this->assertArrayNotHasKey('lat', $request->input['sights'][0]);
 
         // El pla desa els llocs sencers: parades per franja, on menjar i passeig amb distància.
         $day2 = json_decode((string) $days[1]['data'], true);
         $this->assertSame('morning', $day2['slots'][0]['part']);
         $this->assertArrayHasKey('lat', $day2['slots'][0]['stops'][0]['place']);
-        $this->assertNotSame([], $day2['lunch']);
+        // On menjar el tria el servidor a prop de les parades de cada dia, restaurants primer.
+        $meals = array_merge(...array_map(static fn (array $d): array => array_merge(...array_values(array_intersect_key(
+            json_decode((string) $d['data'], true), ['lunch' => 1, 'dinner' => 1]))), $days));
+        $this->assertNotSame([], $meals, 'algun dia té on menjar');
+        $this->assertContains($meals[0]['type'], ['restaurant', 'cafe']);
+        $this->assertArrayHasKey('lat', $meals[0]);
+        $this->assertSame(date('Y-m-d'), $day2['meals_checked_on']);
+        $this->assertArrayHasKey('dinner', $day2['meal_anchors']);
         $composition = json_decode((string) $row['composition'], true);
         $this->assertSame(2, $composition['version']);
         $this->assertNotSame([], $composition['walk']['points']);
@@ -185,10 +193,55 @@ final class EngineTest extends HttpTestCase
         $this->assertStringContainsString('Passeig a peu', $body);
         $this->assertStringContainsString('mapa-dia-2', $body);
         $this->assertStringContainsString('vendor/leaflet/leaflet.js', $body);
-        // El primer dia el mock no proposa on dinar: la família ho ha de buscar.
-        $this->assertStringContainsString('Busqueu on menjar a la zona', $body);
         $this->assertStringContainsString('Desglossament del preu', $body);
         $this->assertTrue(json_decode($this->get('/propostes/' . $p['id'] . '/estat')->body, true)['finished']);
+    }
+
+    public function testPlansSenseOnMenjarEsCompletenEnObrirLos(): void
+    {
+        $this->generate();
+        $this->drain();
+        $p = Db::first('SELECT * FROM proposals ORDER BY score DESC LIMIT 1');
+        $this->get('/propostes/' . $p['id']);
+        $this->drain();
+
+        // Un pla compost abans de 0.13.0: Claude no hi havia trobat restaurants.
+        foreach (Db::all("SELECT id, data FROM proposal_items WHERE proposal_id = ? AND kind = 'day'", [$p['id']]) as $row) {
+            $data = json_decode((string) $row['data'], true);
+            unset($data['meals_checked_on'], $data['meal_anchors']);
+            $data['lunch'] = [];
+            $data['dinner'] = [];
+            Db::query('UPDATE proposal_items SET data = ? WHERE id = ?', [json_encode($data), $row['id']]);
+        }
+        $calls = MockAiClient::$requests;
+
+        $body = $this->get('/propostes/' . $p['id'])->body;
+        $this->assertStringContainsString('Estem buscant on menjar', $body);
+        $this->assertStringContainsString('Busca restaurants a prop', $body);
+        $this->get('/propostes/' . $p['id']);
+        $this->assertSame(1, (int) Db::first("SELECT COUNT(*) n FROM jobs WHERE type = 'engine.meals'")['n'], 'com a molt una cerca al dia');
+
+        $this->drain();
+        $this->assertSame($calls, MockAiClient::$requests, 'sense tornar a cridar Claude');
+        $days = Db::all("SELECT data FROM proposal_items WHERE proposal_id = ? AND kind = 'day'", [$p['id']]);
+        $withMeals = array_filter($days, static function (array $d): bool {
+            $data = json_decode((string) $d['data'], true);
+            return $data['lunch'] !== [] || $data['dinner'] !== [];
+        });
+        $this->assertNotSame([], $withMeals);
+        $body = $this->get('/propostes/' . $p['id'])->body;
+        $this->assertStringNotContainsString('Estem buscant on menjar', $body);
+
+        // Cercat i sense resultats: avís i enllaç al mapa d'OSM a la zona del dia, sense tornar a encuar res.
+        $row = Db::first("SELECT id, data FROM proposal_items WHERE proposal_id = ? AND kind = 'day' ORDER BY day_number LIMIT 1", [$p['id']]);
+        $data = json_decode((string) $row['data'], true);
+        $data['lunch'] = [];
+        $data['dinner'] = [];
+        Db::query('UPDATE proposal_items SET data = ? WHERE id = ?', [json_encode($data), $row['id']]);
+        $body = $this->get('/propostes/' . $p['id'])->body;
+        $this->assertStringContainsString('No hem trobat restaurants a prop', $body);
+        $this->assertStringContainsString('https://www.openstreetmap.org/?mlat=', $body);
+        $this->assertSame(1, (int) Db::first("SELECT COUNT(*) n FROM jobs WHERE type = 'engine.meals'")['n']);
     }
 
     public function testRebutjaIdsInexistentsDeClaude(): void

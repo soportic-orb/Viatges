@@ -6,8 +6,13 @@
  * @var \App\Core\View $view
  * @var list<array<string, mixed>> $days Línies de tipus «day»
  * @var array<string, mixed> $composition
+ * @var array{lat: float, lon: float}|null $center Centre de la destinació
  */
+use App\Services\Engine\MealPicker;
 use App\Services\Engine\ProposalPresenter;
+
+$center ??= null;
+$searching = ($composition['meals_requested_on'] ?? null) !== null;
 
 $parts = [
     'morning' => [t('Matí'), 'sun-high'],
@@ -92,7 +97,19 @@ $point = static fn (array $place, string $type, ?int $number, array $lines = [])
             <h5 class="flex items-center gap-2 font-semibold"><?= icon('tools-kitchen-2', 'size-5 text-accent-ink') ?><?= e($mealTitle) ?></h5>
             <?php $options = (array) ($d[$meal] ?? []); ?>
             <?php if ($options === []): ?>
-              <p class="mt-1 text-sm text-ink-soft"><?= e(t('Busqueu on menjar a la zona: no tenim prou dades de restaurants d\'aquí.')) ?></p>
+              <?php
+                // Sense restaurants: si encara s'estan buscant, es diu; si no n'hi ha, enllaç al mapa d'OSM a la zona del dia.
+                $anchor = $d['meal_anchors'][$meal] ?? ($center !== null ? MealPicker::anchors($d, $center)[$meal] : null);
+              ?>
+              <p class="mt-1 text-sm text-ink-soft"><?= e(!isset($d['meals_checked_on']) && $searching
+                  ? t('Estem buscant on menjar a prop de les parades d\'aquest dia. Torneu-hi d\'aquí a una estona.')
+                  : t('No hem trobat restaurants a prop d\'aquestes parades a OpenStreetMap.')) ?></p>
+              <?php if (is_array($anchor) && isset($anchor['lat'], $anchor['lon'])): ?>
+                <?php $mapUrl = sprintf('https://www.openstreetmap.org/?mlat=%1$.5F&mlon=%2$.5F#map=18/%1$.5F/%2$.5F', (float) $anchor['lat'], (float) $anchor['lon']); ?>
+                <a href="<?= e($mapUrl) ?>" rel="noopener noreferrer" target="_blank" class="btn-ghost mt-2 inline-flex text-sm">
+                  <?= icon('search', 'size-4') ?><?= e(t('Busca restaurants a prop')) ?><span class="sr-only"> <?= e(t('(s\'obre en una pestanya nova)')) ?></span>
+                </a>
+              <?php endif; ?>
             <?php else: ?>
               <ul class="mt-1 grid gap-1 text-sm">
                 <?php foreach ($options as $place): ?>

@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="<?= e(asset('assets/css/app.css')) ?>">
   <script src="<?= e(asset('assets/js/theme.js')) ?>"></script>
   <script src="<?= e(asset('assets/js/app.js')) ?>" defer></script>
+<?= $view->partial('partials.app-head') ?>
   <script src="<?= e(asset('assets/js/alpine-csp.min.js')) ?>" defer></script>
   <?= $view->section('head') ?>
 </head>

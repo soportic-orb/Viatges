@@ -26,4 +26,15 @@ return [
     'Menú' => 'Menú',
     'Idioma' => 'Idioma',
     'Salta al contingut' => 'Saltar al contenido',
+    // Webapp instal·lable (0.14.0)
+    'Propostes de viatges, escapades i activitats per a la vostra família.' => 'Propuestas de viajes, escapadas y actividades para vuestra familia.',
+    'Sense connexió' => 'Sin conexión',
+    'Ara no tens connexió' => 'Ahora no tienes conexión',
+    'Viatges necessita internet per mostrar les propostes. Comprova la connexió i torna-ho a provar.'
+        => 'Viatges necesita internet para mostrar las propuestas. Comprueba la conexión y vuelve a intentarlo.',
+    'Instal·la l\'app' => 'Instalar la app',
+    'Instal·la Viatges al teu iPhone o iPad' => 'Instala Viatges en tu iPhone o iPad',
+    'A Safari, toca el botó Compartir.' => 'En Safari, toca el botón Compartir.',
+    'Tria «Afegeix a la pantalla d\'inici».' => 'Elige «Añadir a pantalla de inicio».',
+    'Tanca l\'avís d\'instal·lació' => 'Cerrar el aviso de instalación',
 ];
