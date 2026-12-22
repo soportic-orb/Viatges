@@ -616,6 +616,17 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - **Plans ja redactats** (decisió de l'usuari): en obrir un pla amb dies sense on menjar, s'encua la feina `engine.meals`, com a molt una vegada al dia per proposta. Aquesta feina els busca sense tornar a cridar Claude. Mentrestant, el pla diu que s'estan buscant. Si OpenStreetMap no en té cap a prop, es diu i es mostra «Busca restaurants a prop», que obre el mapa d'OpenStreetMap a la zona del dia. Si el proveïdor no respon, el dia no es marca com a cercat i es torna a provar l'endemà.
 - **OTA:** sense migració ni passos manuals. Els dies desen `lunch`, `dinner`, `meal_anchors` i `meals_checked_on` dins de `proposal_items.data`.
 
+### Després de 0.13.0 — Webapp instal·lable a mòbils i tauletes (0.14.0)
+
+- **Manifest** (`/app/manifest?lang=ca|es`, generat al servidor en l'idioma de l'usuari: el navegador el demana sense galetes). Conté el nom «Viatges», `display: standalone`, el color `#F7F8F9` i les dreceres Inici, Calendari i Activitats.
+- **Icona** (decisió de l'usuari): la brúixola de Tabler en blanc sobre el blau dels botons `#0078AD`. Variants: 192 i 512 px, maskable de 512 px amb zona segura, `apple-touch-icon` de 180 px i favicon en SVG i en PNG de 32 px, a `public/assets/app/`. Es versionen i es tornen a generar amb `php bin/build-app-icons.php`, que les dibuixa amb Chromium (Node + Playwright) només a la màquina de desenvolupament.
+- **Service worker** (`public/sw.js`, estàtic, registrat com a `/sw.js?v=VERSIÓ`). Només desa al dispositiu els fitxers de `/assets/` i la pàgina «sense connexió» (`/app/sense-connexio`), en català i en castellà, sense cap dada de família (decisió de l'usuari). Les pàgines sempre es demanen al servidor. Sense xarxa es mostra la pàgina «sense connexió» en l'idioma de l'últim usuari. A cada versió es crea una memòria nova i s'esborra l'anterior, de manera que les actualitzacions per OTA arriben soles.
+- **Instal·lar** (decisió de l'usuari):
+  - Android, Chrome i Edge: botó «Instal·la l'app» a la capçalera i al menú mòbil, només quan el navegador ho permet.
+  - iPhone i iPad: Safari no permet cap botó, per això a l'inici surt una targeta tancable amb els passos (Compartir → «Afegeix a la pantalla d'inici»). La tria de tancar-la es desa a `localStorage` i no torna a sortir.
+- **Seguretat:** la CSP continua sense `unsafe-inline` i declara `manifest-src 'self'` i `worker-src 'self'`. Cal HTTPS (el service worker no funciona sense).
+- **OTA:** sense migració, sense claus noves de `.env` i sense passos manuals.
+
 ## 13. Decisions preses
 
 Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):

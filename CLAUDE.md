@@ -93,6 +93,7 @@ vendor/bin/phpunit --testsuite integration
 php bin/health.php                  # comprovació de salut detallada
 php bin/ota.php --list              # versions disponibles (OTA)
 php bin/build-icons.php             # regenera el sprite d'icones
+php bin/build-app-icons.php         # regenera les icones de la webapp (cal Node + Playwright)
 ```
 
 Els tests d'integració i d'aïllament fan servir una BD pròpia (`DB_DATABASE_TEST` a `.env`) que es recrea a cada execució.

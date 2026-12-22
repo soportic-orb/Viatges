@@ -35,6 +35,7 @@ use App\Http\Controllers\Planner\FollowController;
 use App\Http\Controllers\Planner\MapController;
 use App\Http\Controllers\Planner\ProposalsController;
 use App\Http\Controllers\StyleGuideController;
+use App\Http\Controllers\WebAppController;
 use App\Http\Middleware\Authenticate;
 use App\Http\Middleware\RedirectIfAuthenticated;
 use App\Http\Middleware\RequireFamily;
@@ -60,6 +61,9 @@ return static function (Router $router): void {
     $router->group('', [StartSession::class, VerifyCsrf::class], static function (Router $r): void {
         // Idioma de la interfície (visitants i usuaris).
         $r->post('/idioma', [LocaleController::class, 'switch'], 'locale');
+        // Webapp instal·lable: manifest i pàgina «sense connexió» (sense dades de família).
+        $r->get('/app/manifest', [WebAppController::class, 'manifest'], 'webapp.manifest');
+        $r->get('/app/sense-connexio', [WebAppController::class, 'offline'], 'webapp.offline');
         // Visitants.
         $r->group('', [RedirectIfAuthenticated::class], static function (Router $r): void {
             $r->get('/entrar', [AuthController::class, 'showLogin'], 'login');
