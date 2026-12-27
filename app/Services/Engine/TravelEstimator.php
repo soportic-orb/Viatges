@@ -32,6 +32,12 @@ final class TravelEstimator
     }
 
     /** Minuts porta a porta estimats per a un mode a partir de la distància en línia recta. */
+    /** Només el temps de vol (sense anar a l'aeroport ni controls): ~30 min d'enlairament i aterratge. */
+    public static function flightMinutes(float $straightM): int
+    {
+        return (int) round($straightM / 1000 / self::e('plane_kmh') * 60 + 30);
+    }
+
     public static function minutes(string $mode, float $straightM): int
     {
         $km = $straightM / 1000;

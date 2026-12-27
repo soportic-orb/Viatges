@@ -24,7 +24,9 @@
           "reason",
           "reason_es",
           "theme",
-          "theme_es"
+          "theme_es",
+          "why_now",
+          "why_now_es"
         ],
         "properties": {
           "name": {
@@ -98,6 +100,16 @@
           "theme_es": {
             "type": "string",
             "maxLength": 80
+          },
+          "why_now": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300
+          },
+          "why_now_es": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 300
           }
         }
       }

@@ -280,6 +280,8 @@ final class Engine
                 'trip_types' => array_values(array_unique((array) $c['trip_types'])),
                 'reason' => mb_substr(trim((string) $c['reason']), 0, 300),
                 'reason_es' => mb_substr(trim((string) ($c['reason_es'] ?? '')), 0, 300),
+                'why_now' => mb_substr(trim((string) ($c['why_now'] ?? '')), 0, 300),
+                'why_now_es' => mb_substr(trim((string) ($c['why_now_es'] ?? '')), 0, 300),
                 'theme' => $theme,
                 'theme_es' => $theme !== '' ? mb_substr(trim((string) ($c['theme_es'] ?? '')), 0, 80) : '',
             ];
@@ -384,7 +386,7 @@ final class Engine
             $kept[] = $c;
         }
         usort($kept, static fn (array $a, array $b): int => $b['prescore'] <=> $a['prescore']);
-        $state['candidates'] = array_slice($kept, 0, max(1, (int) Config::get('engine.priced_candidates', 5)));
+        $state['candidates'] = self::pickPriced($kept, max(1, (int) Config::get('engine.priced_candidates', 5)), !empty($ai['europe']['wanted']));
         if ($kept === []) {
             // Només xifres al registre (cap dada de la família): permeten veure si falla la distància o el transport.
             Logger::log('warning', 'Pre-filtre sense cap destinació', ['candidates' => count($state['candidates']),
@@ -395,6 +397,43 @@ final class Engine
                     . 'Comproveu a les preferències on s\'ha localitzat la població de sortida i el temps màxim de trajecte.'];
         }
         return [$state, 'price', null];
+    }
+
+    /** Fora d'Espanya i d'Andorra: compta com a destinació europea. */
+    public static function isAbroad(array $c): bool
+    {
+        return !in_array(strtoupper((string) ($c['country'] ?? 'ES')), ['ES', 'AD'], true);
+    }
+
+    /**
+     * Tria les candidates que es valoraran amb preus: les millors del pre-filtre, però, si la família vol
+     * Europa, reserva una part de les places a destinacions de fora (els trajectes curts sempre guanyarien).
+     *
+     * @param list<array<string, mixed>> $kept Ordenades de més a menys pre-puntuació
+     * @return list<array<string, mixed>>
+     */
+    public static function pickPriced(array $kept, int $limit, bool $europe): array
+    {
+        $top = array_slice($kept, 0, $limit);
+        if (!$europe) {
+            return $top;
+        }
+        $abroad = array_values(array_filter($kept, [self::class, 'isAbroad']));
+        $want = min(count($abroad), max(1, (int) round($limit * (float) Config::get('engine.europe.reserved_share', 0.4))));
+        $have = count(array_filter($top, [self::class, 'isAbroad']));
+        if ($have >= $want) {
+            return $top;
+        }
+        // Substitueix les últimes de casa per les millors de fora que no hi són, mantenint l'ordre.
+        $inTop = array_column($top, 'key');
+        $extra = array_slice(array_values(array_filter($abroad, static fn (array $c): bool => !in_array($c['key'], $inTop, true))), 0, $want - $have);
+        for ($i = count($top) - 1; $i >= 0 && $extra !== []; $i--) {
+            if (!self::isAbroad($top[$i])) {
+                $top[$i] = array_shift($extra);
+            }
+        }
+        usort($top, static fn (array $a, array $b): int => $b['prescore'] <=> $a['prescore']);
+        return $top;
     }
 
     /** @return array{minutes: int, distance_m: int, est_cents: int, source: string, stages?: int}|null */
@@ -442,6 +481,12 @@ final class Engine
             return null; // vaixell: no s'estima automàticament
         }
         $minutes = TravelEstimator::minutes($mode, $straight);
+        $flightMax = $ai['europe']['flight_max_minutes'] ?? null;
+        if ($mode === 'plane' && $ai['kind'] === 'getaway' && $flightMax !== null && self::isAbroad($c)) {
+            // Escapada europea amb vol directe: compta només el temps de vol (decisió de l'usuari, 0.15.0).
+            $minutes = TravelEstimator::flightMinutes($straight);
+            $max = (int) $flightMax;
+        }
         if ($minutes > $max) {
             return null;
         }
@@ -704,6 +749,8 @@ final class Engine
                     'travel_minutes' => min(65535, (int) $c['transport']['minutes']),
                     'reason' => $c['reason'],
                     'reason_es' => ($c['reason_es'] ?? '') !== '' ? $c['reason_es'] : null,
+                    'why_now' => ($c['why_now'] ?? '') !== '' ? $c['why_now'] : null,
+                    'why_now_es' => ($c['why_now_es'] ?? '') !== '' ? $c['why_now_es'] : null,
                     'score' => $c['score'],
                     'score_breakdown' => $c['score_breakdown'],
                     'total_cents' => $c['total_cents'],

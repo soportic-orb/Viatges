@@ -627,6 +627,34 @@ Cada fase acaba amb: llista del que s'ha fet, com provar-ho, execució de tests 
 - **Seguretat:** la CSP continua sense `unsafe-inline` i declara `manifest-src 'self'` i `worker-src 'self'`. Cal HTTPS (el service worker no funciona sense).
 - **OTA:** sense migració, sense claus noves de `.env` i sense passos manuals.
 
+### Després de 0.14.0 — Viatges i escapades per Europa i segons l'època de l'any (0.15.0)
+
+Problema: les escapades tenen com a molt 3 h de trajecte porta a porta, i l'avió suma 2 h 30 d'aeroport. Així, cap ciutat europea no hi cabia. En els viatges, el pre-filtre premia els trajectes curts i les destinacions de fora quedaven darrere.
+
+- **Àmbit d'escapades «Europa amb vol directe»** (decisió de l'usuari), nou al catàleg `getaway_scope` (`europe_flights`):
+  - Activat per defecte. La migració `017_seasons_europe.sql` l'afegeix a les famílies existents, i cada família el pot treure a les preferències.
+  - Claude proposa ciutats i entorns europeus amb vol directe habitual des dels aeroports de la família. Per a aquestes, `airport_iata` és obligatori.
+  - El motor compta **només el temps de vol** (distància ÷ 700 km/h + 30 min), fins a `engine.europe.getaway_flight_max_minutes` (150 min, `ENGINE_EUROPE_GETAWAY_FLIGHT_MINUTES`).
+  - La resta de destinacions de l'escapada segueixen amb el temps porta a porta de les preferències.
+- **Barreja garantida** (decisió de l'usuari):
+  - La descoberta rep `europe` (`wanted`, `min_candidates`, `flight_max_minutes`; vegeu `EngineProfile::europe`). Si hi ha avió o tren en un viatge, o l'àmbit europeu en una escapada, com a mínim un terç de les candidates han de ser de fora d'Espanya i d'Andorra.
+  - Al pre-filtre, `Engine::pickPriced` reserva el 40 % de les places valorades amb preus (`engine.europe.reserved_share`) per a les millors candidates de fora que hi encaixin, i treu les últimes de casa.
+  - Si no n'hi ha cap de fora que passi el filtre, no es força res.
+- **Època de l'any** (decisió de l'usuari: destinacions segons la temporada, i plans i consells de temporada):
+  - La descoberta rep l'estació (`season`, a `Season::name`). Ha de triar llocs que valguin la pena en aquelles dates i evitar els que perden el sentit en aquella època.
+  - Cada candidata porta un «Per què ara» (`why_now` / `why_now_es`, columnes noves de `proposals`), que es veu a la targeta, amb la icona de l'estació, i al detall.
+  - El pla dia a dia rep l'estació i les hores de llum (`daylight`: sortida i posta del sol el primer dia), calculades al servidor amb `date_sun_info`.
+  - Claude ha d'ordenar interior i exterior segons l'època i no posar parades d'exterior després de la posta del sol.
+  - Ha d'incloure com a mínim dos consells de temporada: roba, llum i tradicions habituals d'aquell mes. Sense dates exactes, horaris ni preus.
+- **Refer totes les propostes treu les de fora de temporada** (petició de l'usuari, decisions validades):
+  - Abans de refer un període o una guardada, Claude Haiku (tasca `season_check`, esquema `resources/schemas/season_check.json`) decideix si la proposta encara té sentit en l'època del viatge. Només rep la destinació, el país, el tipus, el tema, el mes, l'estació i les nits, mai cap dada de la família. En cas de dubte, «de temporada».
+  - Les **noves** i les **guardades** fora de temporada s'**esborren** (amb els vots, les comparticions i la vigilància de preu, per cascada) i queda escrit a `audit_log` (`proposal.out_of_season_deleted`). Les de **«Genial, ho farem!»** es mantenen sempre.
+  - Si Claude no respon o s'esgota el pressupost, la proposta es manté. Les que s'esborren no gasten execucions del motor de la nit.
+  - El panell mostra quantes se n'han esborrat.
+- **No inclòs:** treure automàticament activitats de fora de temporada dins d'un pla. L'usuari no ho ha triat; es pot afegir més endavant.
+- **Icones noves** (Tabler, MIT): `snowflake`, `flower`, `leaf`.
+- **OTA:** una migració nova, una clau opcional de `.env` amb valor per defecte, i sense passos manuals. Les propostes que ja existeixen no tenen «Per què ara» fins que es refan (botó del panell, 0.12.0).
+
 ## 13. Decisions preses
 
 Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):

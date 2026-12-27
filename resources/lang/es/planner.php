@@ -153,6 +153,8 @@ return [
     'Heu descartat aquesta proposta.' => 'Habéis descartado esta propuesta.',
     'Recupera-la' => 'Recuperarla',
     'Per què us el proposo' => 'Por qué os lo propongo',
+    'Per què ara' => 'Por qué ahora',
+    'Per què ara (:season):' => 'Por qué ahora (:season):',
     'Pla dia a dia' => 'Plan día a día',
     'Dia :n' => 'Día :n',
     'Consells' => 'Consejos',

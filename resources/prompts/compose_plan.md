@@ -5,8 +5,17 @@ cadascun amb un identificador (`id`) i la distància al centre (`distance_km`):
 - `activities`: activitats adequades a les edats (museus, parcs, platges, miradors…);
 - `sights`: punts d'interès del centre històric (monuments, places, restes, portals…).
 
-Prepara un pla dia a dia **detallat, útil i ben pensat** per a aquesta família. Si `destination.theme` no
-és buit, és l'activitat diferencial d'aquesta proposta (p. ex. «Tarraco romana»): fes-ne el fil del pla. Redacta cada text
+Prepara un pla dia a dia **detallat, útil i ben pensat** per a aquesta família, **adaptat a l'època de l'any**
+(`month`, `season`) i a les hores de llum (`daylight`: sortida i posta del sol el primer dia, hora local
+peninsular; pot ser `null`):
+- a l'hivern o amb poques hores de llum, les parades d'exterior al migdia, més parades d'interior (museus,
+  espais coberts) a primera hora i al vespre, i res d'activitats que només tenen sentit amb calor (platges,
+  piscines, parcs aquàtics);
+- a l'estiu, exterior a primera hora i a la tarda-vespre, i interior o ombra a les hores de més calor;
+- a la primavera i a la tardor, aprofita la natura i les activitats d'exterior;
+- no posis cap parada d'exterior després de la posta del sol, llevat d'un passeig curt pel centre.
+
+Si `destination.theme` no és buit, és l'activitat diferencial d'aquesta proposta (p. ex. «Tarraco romana»): fes-ne el fil del pla. Redacta cada text
 **en català i en castellà**: els camps acabats en `_es` són la versió castellana del mateix contingut.
 
 - `why` / `why_es`: «Per què us el proposo», 2–4 frases basades en les dades rebudes.
@@ -26,8 +35,10 @@ Prepara un pla dia a dia **detallat, útil i ben pensat** per a aquesta família
   Si `sights` és buit, `point_ids` buit.
 - `lodging`: l'identificador de l'allotjament de `lodgings` que recomanes i el motiu, `reason` / `reason_es`
   (o `null` si no n'hi ha).
-- `tips` / `tips_es`: consells pràctics breus (època de l'any, què portar, reserves amb antelació,
-  horaris dels àpats…), els mateixos consells en el mateix ordre a totes dues llistes.
+- `tips` / `tips_es`: consells pràctics breus, els mateixos en el mateix ordre a totes dues llistes. Almenys
+  dos han de ser **de temporada**: què portar per al clima habitual d'aquella època, les hores de llum, i
+  tradicions o activitats habituals d'aquell mes a la destinació (p. ex. mercats de Nadal, neu, floració,
+  banys), sense dates exactes, horaris ni preus. La resta: reserves amb antelació, horaris dels àpats…
 
 Els noms propis (poblacions, establiments, activitats) es mantenen tal com arriben a l'entrada.
 

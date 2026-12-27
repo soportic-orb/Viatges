@@ -30,6 +30,14 @@ final class MockResponses
         ['Albarrasí', 'ES', 40.4077, -1.4440, null, null, 'muralles d\'Albarrasí', ['culture', 'rural']],
     ];
 
+    /** Frase de temporada del mock (Claude la redacta per a cada destinació). */
+    private const WHY_NOW = [
+        'winter' => ['A l\'hivern hi ha menys gent i ambient de festes; cal roba d\'abric.', 'En invierno hay menos gente y ambiente de fiestas; hace falta ropa de abrigo.'],
+        'spring' => ['A la primavera el temps és suau i la natura és en plena floració.', 'En primavera el tiempo es suave y la naturaleza está en plena floración.'],
+        'summer' => ['A l\'estiu els dies són llargs i hi ha activitats a l\'aire lliure per als infants.', 'En verano los días son largos y hay actividades al aire libre para los niños.'],
+        'autumn' => ['A la tardor el clima és agradable i els boscos canvien de color.', 'En otoño el clima es agradable y los bosques cambian de color.'],
+    ];
+
     /** @return array<string, mixed>|null */
     public static function for(AiRequest $request): ?array
     {
@@ -38,8 +46,25 @@ final class MockResponses
             'compose_plan' => self::compose($request->input),
             'photo_pick' => self::photoPick($request->input),
             'activity_guide' => self::activityGuide($request->input),
+            'season_check' => self::seasonCheck($request->input),
             default => null,
         };
+    }
+
+    /**
+     * Com Claude, amb una regla senzilla: la platja (pel nom, el tema o una destinació de platja coneguda)
+     * és fora de temporada de novembre a març; la resta, de temporada.
+     *
+     * @param array<string, mixed> $in
+     */
+    private static function seasonCheck(array $in): array
+    {
+        $text = mb_strtolower(($in['destination'] ?? '') . ' ' . ($in['theme'] ?? ''));
+        $beach = (bool) preg_match('/platj|salou|cadaqu|menorca|pen[ií]scola|costa/u', $text);
+        $cold = in_array((int) ($in['month'] ?? 6), [11, 12, 1, 2, 3], true);
+        return $beach && $cold
+            ? ['in_season' => false, 'reason' => 'La platja és el principal atractiu i en aquesta època no és temporada de banys.']
+            : ['in_season' => true, 'reason' => 'Es pot gaudir en aquesta època de l\'any.'];
     }
 
     /**
@@ -88,6 +113,8 @@ final class MockResponses
                     static fn (string $t): string => (string) (\App\Core\Config::get('catalog.trip_types', [])[$t] ?? $t), array_slice($d[7], 0, 2)
                 ))) . ', amb activitats per a totes les edats.',
                 'reason_es' => 'Buena opción para estas fechas, con actividades para todas las edades.',
+                'why_now' => (self::WHY_NOW[(string) ($in['season'] ?? '')] ?? self::WHY_NOW['spring'])[0],
+                'why_now_es' => (self::WHY_NOW[(string) ($in['season'] ?? '')] ?? self::WHY_NOW['spring'])[1],
                 'theme' => in_array(mb_strtolower($d[0]), $proposed, true) ? 'Ruta alternativa' : '',
                 'theme_es' => in_array(mb_strtolower($d[0]), $proposed, true) ? 'Ruta alternativa' : '',
             ];

@@ -13,7 +13,7 @@ final class ProposalRepository extends FamilyScopedRepository
     protected string $table = 'proposals';
     protected array $columns = [
         'proposal_run_id', 'kind', 'destination_key', 'destination_name', 'theme', 'theme_es', 'country', 'lat', 'lon', 'starts_on', 'ends_on',
-        'transport_mode', 'travel_minutes', 'reason', 'reason_es', 'score', 'score_breakdown', 'total_cents', 'currency', 'total_is_estimate',
+        'transport_mode', 'travel_minutes', 'reason', 'reason_es', 'why_now', 'why_now_es', 'score', 'score_breakdown', 'total_cents', 'currency', 'total_is_estimate',
         'price_delta_cents', 'photo_id', 'status', 'planned_at', 'planned_by', 'composed_at', 'composition', 'compose_status', 'source_proposal_id', 'origin_family_id',
     ];
     protected string $orderBy = 'score DESC, id';
@@ -139,6 +139,16 @@ final class ProposalRepository extends FamilyScopedRepository
             "DELETE FROM proposals WHERE family_id = ? AND destination_key = ? AND starts_on = ? AND ends_on = ? AND status = 'new' AND id <> ?",
             [$this->familyId(), $destinationKey, $startsOn, $endsOn, $exceptId]
         )->rowCount();
+    }
+
+    /** @return list<array<string, mixed>> Propostes noves (no guardades) d'una finestra */
+    public function unsavedForWindow(int $windowId): array
+    {
+        return Db::all(
+            "SELECT p.* FROM proposals p JOIN proposal_runs r ON r.id = p.proposal_run_id AND r.family_id = p.family_id
+             WHERE p.family_id = ? AND r.availability_window_id = ? AND p.status = 'new'",
+            [$this->familyId(), $windowId]
+        );
     }
 
     /** Esborra les propostes noves (no guardades) d'execucions anteriors de la mateixa finestra. */

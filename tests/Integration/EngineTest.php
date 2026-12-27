@@ -135,6 +135,57 @@ final class EngineTest extends HttpTestCase
         $this->assertStringContainsString('/propostes/' . $proposals[0]['id'], $this->get('/escapades')->body);
     }
 
+    public function testEscapadesEuropeesAmbVolDirecteIPerQueAra(): void
+    {
+        $this->post('/familia/preferencies', [
+            'origin_place' => 'Girona', 'origin_airports' => ['BCN', 'GRO'], 'budget_per_night' => '150', 'getaway_max' => '1500',
+            'trip_max_travel_hours' => '8', 'getaway_max_travel_hours' => '3', 'transport_modes' => ['car', 'train', 'plane'],
+            'trip_types' => ['beach'], 'child_interests' => ['animals'], 'child_effort_level' => 'medium', 'child_effort_max_minutes' => '90',
+            'getaway_scope' => ['catalonia', 'europe_flights'],
+        ]);
+        $runId = $this->generate();
+        $this->drain();
+
+        $input = MockAiClient::$requests[0]->input;
+        $this->assertSame(\App\Services\Engine\Season::name(new \DateTimeImmutable($this->start)), $input['season']);
+        $this->assertTrue($input['europe']['wanted']);
+        $this->assertSame(150, $input['europe']['flight_max_minutes']);
+
+        $proposals = Db::all('SELECT * FROM proposals WHERE proposal_run_id = ?', [$runId]);
+        $abroad = array_values(array_filter($proposals, static fn (array $p): bool => !in_array($p['country'], ['ES', 'AD'], true)));
+        $this->assertNotEmpty($abroad, 'almenys una escapada europea');
+        $flights = array_values(array_filter($abroad, static fn (array $p): bool => $p['transport_mode'] === 'plane'));
+        $this->assertNotEmpty($flights, 'almenys una escapada europea amb vol directe');
+        foreach ($flights as $p) {
+            $this->assertLessThanOrEqual(150, (int) $p['travel_minutes'], 'només el temps de vol');
+        }
+        foreach ($proposals as $p) {
+            $this->assertNotEmpty($p['why_now']);
+            $this->assertNotEmpty($p['why_now_es']);
+        }
+        $this->assertStringContainsString('Per què ara', $this->get('/propostes/execucions/' . $runId)->body);
+        $this->assertStringContainsString(e($abroad[0]['why_now']), $this->get('/propostes/' . $abroad[0]['id'])->body);
+    }
+
+    public function testElsViatgesInclouenDestinacionsEuropees(): void
+    {
+        $start = (new \DateTimeImmutable('+80 days'))->format('Y-m-d');
+        $this->post('/calendari', ['starts_on' => $start, 'ends_on' => (new \DateTimeImmutable('+86 days'))->format('Y-m-d'), 'kind' => 'trip']);
+        $window = (int) Db::first('SELECT id FROM availability_windows WHERE starts_on = ?', [$start])['id'];
+        $res = $this->post("/calendari/{$window}/propostes");
+        $runId = (int) basename((string) $res->headers['Location']);
+        $this->drain();
+
+        $discover = array_values(array_filter(MockAiClient::$requests, static fn ($r): bool => $r->task === 'discover_destinations' && $r->input['kind'] === 'trip'));
+        $this->assertNotEmpty($discover);
+        $input = $discover[0]->input;
+        $this->assertTrue($input['europe']['wanted']);
+        $this->assertSame(4, $input['europe']['min_candidates']);
+        $countries = array_column(Db::all('SELECT country FROM proposals WHERE proposal_run_id = ?', [$runId]), 'country');
+        $this->assertNotEmpty($countries);
+        $this->assertNotEmpty(array_diff($countries, ['ES', 'AD']), 'almenys una proposta de fora d\'Espanya');
+    }
+
     public function testComposicioEnObrirElDetall(): void
     {
         $this->generate();
@@ -155,6 +206,9 @@ final class EngineTest extends HttpTestCase
         $this->assertCount(3, $days, 'tres dies per a dues nits');
         $request = end(MockAiClient::$requests);
         $this->assertSame('compose_plan', $request->task);
+        // Època de l'any: estació i hores de llum calculades al servidor.
+        $this->assertContains($request->input['season'], ['winter', 'spring', 'summer', 'autumn']);
+        $this->assertMatchesRegularExpression('/^\d{2}:\d{2}$/', (string) $request->input['daylight']['sunset']);
         $this->assertSame('claude-sonnet-5-5', $request->model);
         // L'esquema de la crida enumera només els ids de l'entrada: parades (activitats i punts d'interès) i
         // passeig (punts d'interès). On menjar ja no passa per Claude (0.13.0): l'esquema no n'admet cap.

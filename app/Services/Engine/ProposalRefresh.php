@@ -11,6 +11,8 @@ use App\Core\Logger;
 use App\Repositories\Family\ProposalRepository;
 use App\Repositories\Family\ProposalRunRepository;
 use App\Repositories\FamilyRepository;
+use App\Services\AuditLog;
+use App\Services\Providers\CallContext;
 use App\Services\Quota\SpendingService;
 use App\Services\Queue\Queue;
 
@@ -21,6 +23,10 @@ use App\Services\Queue\Queue;
  *   substitueixen; les guardades es mantenen).
  * - Propostes guardades (també les de «Genial, ho farem!»): es recalculen al mateix període com en
  *   «moure», amb la mateixa destinació i tema; conserven l'id, els vots, les comparticions i la vigilància.
+ * - Fora de temporada (0.15.0): abans de refer un període o una guardada, Claude Haiku (`SeasonCheck`) mira
+ *   si la proposta encara té sentit en aquella època. Les noves i les guardades que no en tenen s'esborren
+ *   (decisió de l'usuari), amb els seus vots i comparticions, i queda escrit a audit_log. Les de «Genial,
+ *   ho farem!» es mantenen sempre. Si Claude no respon, la proposta es manté.
  *
  * La feina `proposals.refresh` comença cada nit a la franja configurada i va llançant execucions poc a poc
  * (com a molt `parallel` alhora, `per_night` per nit). S'atura si el pressupost de Claude s'esgota i
@@ -32,6 +38,8 @@ final class ProposalRefresh
     public const JOB = 'proposals.refresh';
     /** Cada quant es torna a mirar si es pot llançar una altra execució. */
     public const STEP_SECONDS = 300;
+
+    private ?SeasonCheck $seasons = null;
 
     /** @return array<string, mixed>|null Estat de la petició en curs o de l'última acabada */
     public function state(): ?array
@@ -59,6 +67,7 @@ final class ProposalRefresh
             'requested_by' => $userId,
             'windows_done' => 0,
             'proposals_done' => 0,
+            'removed' => 0,
             'tried' => [],
             'inflight' => [],
             'night' => null,
@@ -103,6 +112,7 @@ final class ProposalRefresh
             'cancelled_at' => $state['cancelled_at'] ?? null,
             'windows_done' => (int) ($state['windows_done'] ?? 0),
             'proposals_done' => (int) ($state['proposals_done'] ?? 0),
+            'removed' => (int) ($state['removed'] ?? 0),
             'pending_windows' => $pending['windows'],
             'pending_proposals' => $pending['proposals'],
             'inflight' => count((array) ($state['inflight'] ?? [])),
@@ -159,6 +169,14 @@ final class ProposalRefresh
                 continue;
             }
             foreach ($launched as [$kind, $runId, $proposalId]) {
+                if ($kind === 'removed') {
+                    // Esborrada per fora de temporada: no gasta cap execució del motor.
+                    $state['removed'] = (int) ($state['removed'] ?? 0) + 1;
+                    if ($proposalId !== null) {
+                        $state['tried'][] = $proposalId;
+                    }
+                    continue;
+                }
                 if ($runId > 0) {
                     $state['inflight'][] = ['family_id' => $familyId, 'run_id' => $runId];
                 }
@@ -203,22 +221,66 @@ final class ProposalRefresh
         $today = self::today();
         $since = (string) $state['requested_at'];
         $engine = new Engine();
+        $proposals = new ProposalRepository();
         $out = [];
+        $runs = 0;
         foreach ((new ProposalRunRepository())->windowsToRefresh($today, $since, $max) as $w) {
+            // Les noves fora de temporada s'esborren encara que l'execució nova fallés.
+            foreach ($proposals->unsavedForWindow((int) $w['id']) as $p) {
+                if ($this->removeIfOutOfSeason($p)) {
+                    $out[] = ['removed', 0, null];
+                }
+            }
             $runId = $engine->start((int) $w['id'], null);
             if ($runId !== null) {
                 $out[] = ['window', $runId, null];
+                $runs++;
             }
         }
-        if (count($out) >= $max) {
+        if ($runs >= $max) {
             return $out;
         }
         $tried = array_map('intval', (array) ($state['tried'] ?? []));
-        foreach ((new ProposalRepository())->savedToRefresh($today, $since, $tried, $max - count($out)) as $p) {
-            $runId = $engine->startMove((int) $p['id'], (int) $p['window_id'], null);
-            $out[] = ['proposal', (int) ($runId ?? 0), (int) $p['id']];
+        // Se'n demanen de més: les que s'esborren no gasten execució.
+        foreach ($proposals->savedToRefresh($today, $since, $tried, ($max - $runs) * 4) as $row) {
+            if ($runs >= $max) {
+                break;
+            }
+            $p = $proposals->find((int) $row['id']);
+            if ($p !== null && $this->removeIfOutOfSeason($p)) {
+                $out[] = ['removed', 0, (int) $row['id']];
+                continue;
+            }
+            $runId = $engine->startMove((int) $row['id'], (int) $row['window_id'], null);
+            $out[] = ['proposal', (int) ($runId ?? 0), (int) $row['id']];
+            $runs++;
         }
         return $out;
+    }
+
+    /**
+     * Esborra la proposta si és fora de temporada. Mai les de «Genial, ho farem!» ni les descartades.
+     *
+     * @param array<string, mixed> $p Fila de proposals (família activa)
+     */
+    private function removeIfOutOfSeason(array $p): bool
+    {
+        if (!empty($p['planned_at']) || !in_array($p['status'], ['new', 'saved'], true)) {
+            return false;
+        }
+        $familyId = FamilyContext::require()->familyId;
+        $this->seasons ??= new SeasonCheck();
+        if ($this->seasons->inSeason($p, new CallContext($familyId, CallContext::PURPOSE_PROPOSAL)) !== false) {
+            return false;
+        }
+        if (!(new ProposalRepository())->delete((int) $p['id'])) {
+            return false;
+        }
+        AuditLog::record('proposal.out_of_season_deleted', 'proposal', (int) $p['id'], [
+            'destination_key' => (string) $p['destination_key'], 'status' => (string) $p['status'],
+            'starts_on' => (string) $p['starts_on'],
+        ], $familyId);
+        return true;
     }
 
     /**

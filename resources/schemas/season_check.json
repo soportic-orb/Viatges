@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "in_season": {"type": "boolean"},
+    "reason": {"type": "string", "maxLength": 200}
+  },
+  "required": ["in_season", "reason"],
+  "additionalProperties": false
+}

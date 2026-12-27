@@ -62,7 +62,8 @@ $weekly = (string) old('getaway_weekly_email', $prefs['getaway_weekly_email'] ? 
 
   <section class="panel grid gap-5" aria-labelledby="pref-escapades">
     <h2 id="pref-escapades" class="text-xl"><?= e(t('Escapades de cap de setmana')) ?></h2>
-    <?= $view->partial('components.checks', ['name' => 'getaway_scope', 'legend' => t('On busquem escapades'), 'options' => $catalog['getaway_scope'], 'selected' => $list('getaway_scope')]) ?>
+    <?= $view->partial('components.checks', ['name' => 'getaway_scope', 'legend' => t('On busquem escapades'), 'options' => $catalog['getaway_scope'], 'selected' => $list('getaway_scope'),
+        'help' => t('Amb «Europa amb vol directe» es proposen ciutats europees amb vol directe des dels vostres aeroports: es compta només el temps de vol (com a molt :minutes min), no el trajecte porta a porta.', ['minutes' => (int) \App\Core\Config::get('engine.europe.getaway_flight_max_minutes', 150)])]) ?>
     <div class="check">
       <input type="hidden" name="getaway_weekly_email" value="0">
       <input type="checkbox" id="getaway_weekly_email" name="getaway_weekly_email" value="1"<?= $weekly ? ' checked' : '' ?>>
