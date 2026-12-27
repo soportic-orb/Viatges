@@ -46,8 +46,25 @@ final class MockResponses
             'compose_plan' => self::compose($request->input),
             'photo_pick' => self::photoPick($request->input),
             'activity_guide' => self::activityGuide($request->input),
+            'season_check' => self::seasonCheck($request->input),
             default => null,
         };
+    }
+
+    /**
+     * Com Claude, amb una regla senzilla: la platja (pel nom, el tema o una destinació de platja coneguda)
+     * és fora de temporada de novembre a març; la resta, de temporada.
+     *
+     * @param array<string, mixed> $in
+     */
+    private static function seasonCheck(array $in): array
+    {
+        $text = mb_strtolower(($in['destination'] ?? '') . ' ' . ($in['theme'] ?? ''));
+        $beach = (bool) preg_match('/platj|salou|cadaqu|menorca|pen[ií]scola|costa/u', $text);
+        $cold = in_array((int) ($in['month'] ?? 6), [11, 12, 1, 2, 3], true);
+        return $beach && $cold
+            ? ['in_season' => false, 'reason' => 'La platja és el principal atractiu i en aquesta època no és temporada de banys.']
+            : ['in_season' => true, 'reason' => 'Es pot gaudir en aquesta època de l\'any.'];
     }
 
     /**

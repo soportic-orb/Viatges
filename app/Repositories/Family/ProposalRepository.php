@@ -141,6 +141,16 @@ final class ProposalRepository extends FamilyScopedRepository
         )->rowCount();
     }
 
+    /** @return list<array<string, mixed>> Propostes noves (no guardades) d'una finestra */
+    public function unsavedForWindow(int $windowId): array
+    {
+        return Db::all(
+            "SELECT p.* FROM proposals p JOIN proposal_runs r ON r.id = p.proposal_run_id AND r.family_id = p.family_id
+             WHERE p.family_id = ? AND r.availability_window_id = ? AND p.status = 'new'",
+            [$this->familyId(), $windowId]
+        );
+    }
+
     /** Esborra les propostes noves (no guardades) d'execucions anteriors de la mateixa finestra. */
     public function deleteUnsavedForWindow(int $windowId, int $exceptRunId): int
     {

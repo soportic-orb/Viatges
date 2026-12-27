@@ -646,7 +646,12 @@ Problema: les escapades tenen com a molt 3 h de trajecte porta a porta, i l'avi�
   - El pla dia a dia rep l'estació i les hores de llum (`daylight`: sortida i posta del sol el primer dia), calculades al servidor amb `date_sun_info`.
   - Claude ha d'ordenar interior i exterior segons l'època i no posar parades d'exterior després de la posta del sol.
   - Ha d'incloure com a mínim dos consells de temporada: roba, llum i tradicions habituals d'aquell mes. Sense dates exactes, horaris ni preus.
-- **No inclòs:** treure automàticament activitats de fora de temporada. L'usuari no ho ha triat; es pot afegir més endavant.
+- **Refer totes les propostes treu les de fora de temporada** (petició de l'usuari, decisions validades):
+  - Abans de refer un període o una guardada, Claude Haiku (tasca `season_check`, esquema `resources/schemas/season_check.json`) decideix si la proposta encara té sentit en l'època del viatge. Només rep la destinació, el país, el tipus, el tema, el mes, l'estació i les nits, mai cap dada de la família. En cas de dubte, «de temporada».
+  - Les **noves** i les **guardades** fora de temporada s'**esborren** (amb els vots, les comparticions i la vigilància de preu, per cascada) i queda escrit a `audit_log` (`proposal.out_of_season_deleted`). Les de **«Genial, ho farem!»** es mantenen sempre.
+  - Si Claude no respon o s'esgota el pressupost, la proposta es manté. Les que s'esborren no gasten execucions del motor de la nit.
+  - El panell mostra quantes se n'han esborrat.
+- **No inclòs:** treure automàticament activitats de fora de temporada dins d'un pla. L'usuari no ho ha triat; es pot afegir més endavant.
 - **Icones noves** (Tabler, MIT): `snowflake`, `flower`, `leaf`.
 - **OTA:** una migració nova, una clau opcional de `.env` amb valor per defecte, i sense passos manuals. Les propostes que ja existeixen no tenen «Per què ara» fins que es refan (botó del panell, 0.12.0).
 

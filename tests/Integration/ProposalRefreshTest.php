@@ -144,9 +144,52 @@ final class ProposalRefreshTest extends HttpTestCase
         $this->assertSame($runs, (int) Db::first('SELECT COUNT(*) AS n FROM proposal_runs')['n']);
     }
 
+    public function testEsborraLesPropostesForaDeTemporada(): void
+    {
+        $names = array_column(Db::all('SELECT id, destination_name FROM proposals'), 'id', 'destination_name');
+        $this->assertArrayHasKey('Cadaqués', $names);
+        $this->assertArrayHasKey('Salou', $names);
+        $other = array_values(array_diff_key($names, ['Cadaqués' => 1, 'Salou' => 1]));
+        $this->assertNotEmpty($other);
+        [$beach, $planned, $city] = [(int) $names['Cadaqués'], (int) $names['Salou'], (int) $other[0]];
+
+        $this->loginAs('anna@example.com');
+        foreach ([$beach, $planned, $city] as $id) {
+            $this->post("/propostes/{$id}/guarda");
+        }
+        $this->post("/propostes/{$planned}/ho-farem");
+        $this->logout();
+        // Totes al gener de l'any vinent: la platja ja no és temporada.
+        $year = (int) date('Y') + 1;
+        Db::query('UPDATE proposals SET starts_on = ?, ends_on = ?', ["{$year}-01-15", "{$year}-01-17"]);
+
+        $this->loginAs('root@example.com');
+        $this->post('/admin/propostes/refer');
+        $this->assertSame('finished', $this->runNight()['reason']);
+
+        $this->assertNull(Db::first('SELECT id FROM proposals WHERE id = ?', [$beach]), 'la platja guardada al gener s\'esborra');
+        $this->assertNotNull(Db::first('SELECT id FROM proposals WHERE id = ?', [$planned]), '«Genial, ho farem!» es manté sempre');
+        $this->assertNotNull(Db::first('SELECT id FROM proposals WHERE id = ?', [$city]), 'la resta es manté i es recalcula');
+        $this->assertNotNull(Db::first("SELECT 1 FROM audit_log WHERE action = 'proposal.out_of_season_deleted' AND target_id = ?", [$beach]));
+
+        $progress = (new ProposalRefresh())->progress();
+        $this->assertGreaterThanOrEqual(1, $progress['removed']);
+        $this->assertSame(2, $progress['proposals_done'], 'només es recalculen les que es mantenen');
+        $this->assertStringContainsString('fora de temporada esborrad', $this->get('/admin')->body);
+
+        // A Claude només li arriben la destinació i les dates, cap dada de la família.
+        $checks = array_values(array_filter(MockAiClient::$requests, static fn ($r): bool => $r->task === 'season_check'));
+        $this->assertNotEmpty($checks);
+        foreach ($checks as $r) {
+            $this->assertSame(['destination', 'country', 'kind', 'theme', 'month', 'season', 'nights'], array_keys($r->input));
+            $this->assertStringNotContainsString('Nena', json_encode($r->input, JSON_UNESCAPED_UNICODE));
+        }
+    }
+
     public function testLimitPerNitIPressupost(): void
     {
-        $id = (int) Db::first('SELECT id FROM proposals ORDER BY id LIMIT 1')['id'];
+        // Una que no sigui de platja: el període és d'aquí a un mes i, a l'hivern, la platja s'esborraria.
+        $id = (int) Db::first("SELECT id FROM proposals WHERE destination_name NOT IN ('Cadaqués', 'Salou') ORDER BY id LIMIT 1")['id'];
         $this->loginAs('anna@example.com');
         $this->post("/propostes/{$id}/guarda");
         $this->logout();

@@ -20,11 +20,13 @@ $cards = [['families', t('Famílies actives'), '/admin/families'], ['users', t('
   <?php [$fromH, $toH] = $refreshHours; $hours = ['from' => sprintf('%02d:00', $fromH), 'to' => sprintf('%02d:00', $toH)]; ?>
   <h2 id="refer-propostes" class="text-2xl"><?= e(t('Refer les propostes')) ?></h2>
   <p class="mt-2 max-w-3xl text-ink-soft"><?= e(t('Torna a calcular les propostes de totes les famílies per a les dates que encara no han arribat, amb el motor actual. Les propostes noves se substitueixen; les guardades i les de «Genial, ho farem!» es recalculen amb la mateixa destinació i conserven els vots, les comparticions i la vigilància de preu. Es fa de nit, entre les :from i les :to h, com a molt :n execucions per nit, i s\'atura si s\'esgota el pressupost de Claude.', $hours + ['n' => $refresh['per_night'] ?? \App\Services\Engine\ProposalRefresh::perNight()])) ?></p>
+  <p class="mt-2 max-w-3xl text-ink-soft"><?= e(t('Abans de refer-les, Claude Haiku mira si cada proposta nova o guardada encara té sentit en l\'època del viatge (p. ex. una platja al gener). Les que són fora de temporada s\'esborren amb els seus vots i comparticions. Les de «Genial, ho farem!» es mantenen sempre.')) ?></p>
   <?php if ($refresh !== null && $refresh['active']): ?>
-    <dl class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-live="polite">
+    <dl class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-live="polite">
       <div class="rounded-2xl border border-line px-4 py-3"><dt class="text-sm text-ink-soft"><?= e(t('Demanat')) ?></dt><dd class="font-semibold"><?= e(format_datetime((string) $refresh['requested_at'])) ?></dd></div>
       <div class="rounded-2xl border border-line px-4 py-3"><dt class="text-sm text-ink-soft"><?= e(t('Períodes refets')) ?></dt><dd class="font-semibold"><?= e(t(':done fets · :pending pendents', ['done' => $refresh['windows_done'], 'pending' => $refresh['pending_windows']])) ?></dd></div>
       <div class="rounded-2xl border border-line px-4 py-3"><dt class="text-sm text-ink-soft"><?= e(t('Guardades recalculades')) ?></dt><dd class="font-semibold"><?= e(t(':done fetes · :pending pendents', ['done' => $refresh['proposals_done'], 'pending' => $refresh['pending_proposals']])) ?></dd></div>
+      <div class="rounded-2xl border border-line px-4 py-3"><dt class="text-sm text-ink-soft"><?= e(t('Fora de temporada')) ?></dt><dd class="font-semibold"><?= e(tn(':n esborrada', ':n esborrades', (int) $refresh['removed'])) ?></dd></div>
       <div class="rounded-2xl border border-line px-4 py-3"><dt class="text-sm text-ink-soft"><?= e(t('Aquesta nit')) ?></dt><dd class="font-semibold"><?= e(t(':n de :max execucions', ['n' => $refresh['night_started'], 'max' => $refresh['per_night']])) ?></dd></div>
     </dl>
     <?php if ($refresh['stopped'] === 'budget'): ?>
@@ -38,7 +40,8 @@ $cards = [['families', t('Famílies actives'), '/admin/families'], ['users', t('
     </form>
   <?php else: ?>
     <?php if ($refresh !== null && !empty($refresh['finished_at'])): ?>
-      <p class="mt-3 text-sm text-ink-soft"><?= e(t('Últim refet acabat el :date: :windows períodes i :proposals propostes guardades.', ['date' => format_datetime((string) $refresh['finished_at']), 'windows' => $refresh['windows_done'], 'proposals' => $refresh['proposals_done']])) ?></p>
+      <p class="mt-3 text-sm text-ink-soft"><?= e(t('Últim refet acabat el :date: :windows períodes i :proposals propostes guardades.', ['date' => format_datetime((string) $refresh['finished_at']), 'windows' => $refresh['windows_done'], 'proposals' => $refresh['proposals_done']])) ?>
+        <?= e(tn(':n proposta fora de temporada esborrada.', ':n propostes fora de temporada esborrades.', (int) $refresh['removed'])) ?></p>
     <?php elseif ($refresh !== null && !empty($refresh['cancelled_at'])): ?>
       <p class="mt-3 text-sm text-ink-soft"><?= e(t('L\'últim refet es va aturar el :date.', ['date' => format_datetime((string) $refresh['cancelled_at'])])) ?></p>
     <?php endif; ?>
