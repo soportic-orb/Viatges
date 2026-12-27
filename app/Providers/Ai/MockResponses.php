@@ -30,6 +30,14 @@ final class MockResponses
         ['Albarrasí', 'ES', 40.4077, -1.4440, null, null, 'muralles d\'Albarrasí', ['culture', 'rural']],
     ];
 
+    /** Frase de temporada del mock (Claude la redacta per a cada destinació). */
+    private const WHY_NOW = [
+        'winter' => ['A l\'hivern hi ha menys gent i ambient de festes; cal roba d\'abric.', 'En invierno hay menos gente y ambiente de fiestas; hace falta ropa de abrigo.'],
+        'spring' => ['A la primavera el temps és suau i la natura és en plena floració.', 'En primavera el tiempo es suave y la naturaleza está en plena floración.'],
+        'summer' => ['A l\'estiu els dies són llargs i hi ha activitats a l\'aire lliure per als infants.', 'En verano los días son largos y hay actividades al aire libre para los niños.'],
+        'autumn' => ['A la tardor el clima és agradable i els boscos canvien de color.', 'En otoño el clima es agradable y los bosques cambian de color.'],
+    ];
+
     /** @return array<string, mixed>|null */
     public static function for(AiRequest $request): ?array
     {
@@ -88,6 +96,8 @@ final class MockResponses
                     static fn (string $t): string => (string) (\App\Core\Config::get('catalog.trip_types', [])[$t] ?? $t), array_slice($d[7], 0, 2)
                 ))) . ', amb activitats per a totes les edats.',
                 'reason_es' => 'Buena opción para estas fechas, con actividades para todas las edades.',
+                'why_now' => (self::WHY_NOW[(string) ($in['season'] ?? '')] ?? self::WHY_NOW['spring'])[0],
+                'why_now_es' => (self::WHY_NOW[(string) ($in['season'] ?? '')] ?? self::WHY_NOW['spring'])[1],
                 'theme' => in_array(mb_strtolower($d[0]), $proposed, true) ? 'Ruta alternativa' : '',
                 'theme_es' => in_array(mb_strtolower($d[0]), $proposed, true) ? 'Ruta alternativa' : '',
             ];

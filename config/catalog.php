@@ -56,6 +56,13 @@ return [
         'valencia' => 'País Valencià',
         'balearics' => 'Illes Balears',
         'south_france' => 'Sud de França',
+        'europe_flights' => 'Europa amb vol directe',
+    ],
+    'seasons' => [
+        'winter' => 'Hivern',
+        'spring' => 'Primavera',
+        'summer' => 'Estiu',
+        'autumn' => 'Tardor',
     ],
     'airports' => [
         'BCN' => 'Barcelona – El Prat (BCN)',
@@ -109,7 +116,7 @@ return [
         'child_effort_level' => 'medium',
         'child_effort_max_minutes' => 120,
         'child_interests' => [],
-        'getaway_scope' => ['catalonia', 'andorra'],
+        'getaway_scope' => ['catalonia', 'andorra', 'europe_flights'],
         'getaway_weekly_email' => false,
     ],
 ];

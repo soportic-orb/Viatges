@@ -25,6 +25,12 @@ $stripe = !empty($p['campervan']) ? ' card-campervan' : (($p['kind'] ?? 'trip') 
       </div>
       <p class="shrink-0 rounded-full bg-surface-alt px-3 py-1 text-sm font-bold"><span class="sr-only"><?= e(t('Encaix:')) ?> </span><?= e($p['fit']) ?>%</p>
     </div>
+    <?php if (!empty($p['why_now']) && !empty($p['season'])): ?>
+      <p class="flex gap-2 text-sm text-ink-soft">
+        <span class="mt-0.5 shrink-0 text-accent-ink"><?= icon($p['season']['icon'], 'size-4') ?></span>
+        <span><span class="font-semibold text-ink"><?= e(t('Per què ara (:season):', ['season' => mb_strtolower($p['season']['label'])])) ?></span> <?= e($p['why_now']) ?></span>
+      </p>
+    <?php endif; ?>
     <ul class="flex flex-wrap gap-2" aria-label="<?= e(t('Resum')) ?>">
       <li class="tag"><?= icon($p['transport_icon'], 'size-4') ?><?= e($p['transport']) ?></li>
       <li class="tag"><?= icon('bed', 'size-4') ?><?= e($p['lodging']) ?></li>

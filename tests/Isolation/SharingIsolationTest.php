@@ -40,7 +40,8 @@ final class SharingIsolationTest extends HttpTestCase
             'google.com/travel', // enllaços de cerca amb dates
             (string) $composition['why'], // textos redactats a partir de les edats
         ] as $private) {
-            $this->assertStringNotContainsString(e($private), $body, "dada privada a la projecció: {$private}");
+            // Sense dígits enganxats: «25 de febr.» (una data de la família receptora) no és «5 de febr.».
+            $this->assertDoesNotMatchRegularExpression('/(?<!\d)' . preg_quote(e($private), '/') . '(?!\d)/u', $body, "dada privada a la projecció: {$private}");
         }
         foreach ((array) $composition['tips'] as $tip) {
             $this->assertStringNotContainsString(e((string) $tip), $body);

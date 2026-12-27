@@ -199,6 +199,18 @@ $priceLine = static function (array $it): string {
 
 <div class="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
   <div class="min-w-0">
+    <?php $whyNow = (string) (localized($p, 'why_now') ?? ''); ?>
+    <?php if ($whyNow !== ''): ?>
+      <?php $season = \App\Services\Engine\ProposalPresenter::season($p); ?>
+      <aside class="panel mb-8 flex gap-3" aria-labelledby="per-que-ara">
+        <span class="mt-1 shrink-0 text-accent-ink"><?= icon($season['icon'], 'size-6') ?></span>
+        <div>
+          <p class="kicker"><?= e($season['label']) ?></p>
+          <h2 id="per-que-ara" class="mt-1 text-lg font-semibold"><?= e(t('Per què ara')) ?></h2>
+          <p class="mt-1 text-ink-soft"><?= e($whyNow) ?></p>
+        </div>
+      </aside>
+    <?php endif; ?>
     <section aria-labelledby="pla">
       <h2 id="pla" class="section-title"><?= e(t('Per què us el proposo')) ?></h2>
       <?php if ($p['compose_status'] === 'done' && is_array($composition)): ?>

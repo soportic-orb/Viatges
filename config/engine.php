@@ -33,6 +33,14 @@ return [
         'parallel' => (int) Config::env('ENGINE_REFRESH_PARALLEL', 2),
     ],
 
+    // Europa (0.15.0): en les escapades amb l'àmbit «Europa amb vol directe» es compta només el temps de vol,
+    // fins a getaway_flight_max_minutes. reserved_share: part de les candidates valorades amb preus que es
+    // reserva a destinacions de fora d'Espanya i d'Andorra (si n'hi ha que passen el filtre).
+    'europe' => [
+        'getaway_flight_max_minutes' => (int) Config::env('ENGINE_EUROPE_GETAWAY_FLIGHT_MINUTES', 150),
+        'reserved_share' => 0.4,
+    ],
+
     // Pesos per defecte de la puntuació (la família els pot sobreescriure a preferences.score_weights).
     'score_weights' => [
         'price' => 30,

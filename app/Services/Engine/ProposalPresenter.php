@@ -126,6 +126,21 @@ final class ProposalPresenter
      *        Fotos ja carregades (DestinationPhotoRepository::forRows); null: es consulta
      * @return array<string, mixed> Dades per a components.proposal-card
      */
+    /** Icones de les estacions (època del viatge); els noms són al catàleg `seasons`. */
+    public const SEASON_ICONS = ['winter' => 'snowflake', 'spring' => 'flower', 'summer' => 'sun', 'autumn' => 'leaf'];
+
+    /**
+     * Estació del viatge (a la data de sortida), amb icona i nom traduït.
+     *
+     * @param array<string, mixed> $p Fila de proposals
+     * @return array{key: string, icon: string, label: string}
+     */
+    public static function season(array $p): array
+    {
+        $key = Season::name(new \DateTimeImmutable((string) $p['starts_on']), isset($p['lat']) ? (float) $p['lat'] : null);
+        return ['key' => $key, 'icon' => self::SEASON_ICONS[$key], 'label' => (string) (catalog('seasons')[$key] ?? $key)];
+    }
+
     public static function card(array $p, array $items, ?array $photos = null): array
     {
         $lodging = array_values(array_filter($items, static fn (array $i): bool => $i['kind'] === 'lodging'));
@@ -151,6 +166,8 @@ final class ProposalPresenter
             'kind' => (string) $p['kind'],
             'status' => (string) $p['status'],
             'reason' => (string) localized($p, 'reason'),
+            'why_now' => (string) (localized($p, 'why_now') ?? ''),
+            'season' => self::season($p),
             'photo' => (new DestinationPhotoRepository())->forRow($p, $photos),
         ];
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Engine;
 
+use App\Core\Config;
 use App\Repositories\Family\PreferencesRepository;
 use App\Repositories\Family\ProposalRepository;
 use App\Repositories\Family\TransportProfileRepository;
@@ -87,12 +88,15 @@ final class EngineProfile
         $lat = isset($prefs['origin_lat']) ? (float) $prefs['origin_lat'] : null;
         $lon = isset($prefs['origin_lon']) ? (float) $prefs['origin_lon'] : null;
 
+        $scope = $kind === 'getaway' ? array_values((array) ($prefs['getaway_scope'] ?? [])) : [];
         $ai = [
             'kind' => $kind,
             'starts_on' => $start->format('Y-m-d'),
             'ends_on' => $end->format('Y-m-d'),
             'nights' => $nights,
             'month' => (int) $start->format('n'),
+            // Estació de l'any a la sortida: les destinacions i el pla s'hi han d'adaptar.
+            'season' => Season::name($start),
             'travellers' => ['adults' => $adults, 'children_ages' => $ages, 'total' => $adults + count($ages)],
             'trip_types' => array_values($tripTypes),
             'transport_modes' => $modes,
@@ -103,7 +107,8 @@ final class EngineProfile
             'child_interests' => array_values((array) $prefs['child_interests']),
             'child_effort_level' => $prefs['child_effort_level'] ?? null,
             'child_effort_max_minutes' => $prefs['child_effort_max_minutes'] !== null ? (int) $prefs['child_effort_max_minutes'] : null,
-            'getaway_scope' => $kind === 'getaway' ? array_values((array) $prefs['getaway_scope']) : [],
+            'getaway_scope' => $scope,
+            'europe' => self::europe($kind, $modes, $scope, (array) $prefs['origin_airports']),
             'origin' => [
                 'approx_lat' => $lat !== null ? round($lat, 1) : null,
                 'approx_lon' => $lon !== null ? round($lon, 1) : null,
@@ -138,6 +143,26 @@ final class EngineProfile
             'score_weights' => is_array($w = json_decode((string) ($prefs['score_weights'] ?? ''), true)) ? $w : [],
         ];
         return ['ai' => $ai, 'trip' => $trip];
+    }
+
+    /**
+     * Destinacions europees (fora d'Espanya i d'Andorra) que ha d'incloure la descoberta.
+     * Viatges: si hi ha avió o tren, com a mínim un terç de les candidates. Escapades: només amb l'àmbit
+     * «Europa amb vol directe», avió permès i aeroport de sortida; s'hi compta només el temps de vol.
+     *
+     * @param list<string> $modes @param list<string> $scope @param list<string> $airports
+     * @return array{wanted: bool, min_candidates: int, flight_max_minutes: ?int}
+     */
+    public static function europe(string $kind, array $modes, array $scope, array $airports): array
+    {
+        $count = (int) Config::get('engine.discover_count', 12);
+        if ($kind === 'getaway') {
+            $ok = in_array('europe_flights', $scope, true) && in_array('plane', $modes, true) && $airports !== [];
+            return ['wanted' => $ok, 'min_candidates' => $ok ? (int) ceil($count / 3) : 0,
+                'flight_max_minutes' => $ok ? (int) Config::get('engine.europe.getaway_flight_max_minutes', 150) : null];
+        }
+        $ok = array_intersect($modes, ['plane', 'train']) !== [];
+        return ['wanted' => $ok, 'min_candidates' => $ok ? (int) ceil($count / 3) : 0, 'flight_max_minutes' => null];
     }
 
     /**
