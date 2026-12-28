@@ -14,17 +14,33 @@ if ($offers === [] && !$canSearchFlights) {
 }
 $hhmm = static fn (string $dt): string => strlen($dt) >= 16 ? substr($dt, 11, 5) : $dt;
 $duration = static fn (int $min): string => $min >= 60 ? sprintf('%d h %02d min', intdiv($min, 60), $min % 60) : sprintf('%d min', $min);
+// Mentre SerpApi respon (uns segons), el botó es desactiva i diu «Buscant vols…».
 $searchForm = static function (string $label, string $class) use ($self): string {
-    return '<form method="post" action="' . e($self) . '/vols">' . csrf_field()
-        . '<button type="submit" class="' . e($class) . '">' . icon('plane', 'size-4') . e($label) . '</button></form>';
+    return '<form method="post" action="' . e($self) . '/vols" x-data="busySubmit" @submit="submit">' . csrf_field()
+        . '<button type="submit" class="' . e($class) . '" :disabled="busy" :aria-busy="busy">' . icon('plane', 'size-4')
+        . '<span x-show="idle">' . e($label) . '</span><span x-show="busy" x-cloak>' . e(t('Buscant vols…')) . '</span></button></form>';
 };
+$lastError = is_string($flights['last_error'] ?? null) ? (string) $flights['last_error'] : null;
+$searchUrl = (string) ($flights['search_url'] ?? '');
 ?>
 <section class="mt-10" id="vols" aria-labelledby="titol-vols">
   <h2 id="titol-vols" class="section-title"><?= e(t('Vols')) ?></h2>
+  <?php if ($lastError !== null): ?>
+    <div class="mt-3 flex items-start gap-3 rounded-2xl border border-line bg-surface p-4" role="status">
+      <span class="mt-0.5 text-accent-ink"><?= icon('info-circle') ?></span>
+      <div>
+        <p><?= e(\App\Http\Controllers\Planner\ProposalsController::flightErrorMessage($lastError)) ?></p>
+        <?php if (!empty($flights['last_attempt_at'])): ?><p class="text-sm text-ink-soft"><?= e(t('Última cerca: :date', ['date' => format_datetime((string) $flights['last_attempt_at'])])) ?></p><?php endif; ?>
+        <?php if ($offers === [] && $searchUrl !== ''): ?>
+          <a href="<?= e($searchUrl) ?>" rel="noopener noreferrer" target="_blank" class="btn-ghost mt-2 text-sm"><?= icon('external-link', 'size-4') ?><?= e(t('Mira-ho a Google Flights')) ?><span class="sr-only"> <?= e(t('(s\'obre en una pestanya nova)')) ?></span></a>
+        <?php endif; ?>
+      </div>
+    </div>
+  <?php endif; ?>
   <?php if ($offers === []): ?>
     <div class="panel mt-3 flex flex-wrap items-center justify-between gap-4">
       <p class="text-ink-soft"><?= e(t('Voleu veure quins vols hi ha per a aquestes dates? Els buscarem a Google Flights.')) ?></p>
-      <?= $searchForm(t('Busca vols'), 'btn-primary') ?>
+      <?= $searchForm($lastError !== null ? t('Torna a provar') : t('Busca vols'), 'btn-primary') ?>
     </div>
   <?php else: ?>
     <p class="mt-1 text-sm text-ink-soft">

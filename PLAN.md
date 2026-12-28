@@ -680,6 +680,12 @@ Problema: les escapades tenen com a molt 3 h de trajecte porta a porta, i l'avi�
 - **Allotjament**: fins a 10 opcions per proposta (`engine.lodging_options`; abans 3), de la mateixa cerca d'hotels. Se'n veuen 3 (i la recomanada) i la resta darrere de «Mostra'n :n més». La vigilància de preus continua fent una sola cerca per proposta.
 - Tests: `EngineTest` (llista desada sense cerques noves, botó que només cerca quan es prem) i `EngineIsolationTest` (404 per a una altra família).
 
+### Després de 0.17.0 — «Busca vols» amb resposta visible (0.17.1)
+
+- En prémer «Busca vols» sense resultats (cap vol, quota esgotada o SerpApi sense resposta), l'avís sortia a dalt de la pàgina i la redirecció a `#vols` el deixava fora de la vista: semblava que el botó no feia res. Ara el motiu es desa a `proposals.flights` (`last_error`: `empty`, `quota` o `provider_error`, i `last_attempt_at`) i es mostra dins la secció «Vols», amb l'enllaç a Google Flights i el botó «Torna a provar». Una fallada no esborra una llista trobada abans.
+- Mentre SerpApi respon, el botó es desactiva i diu «Buscant vols…» (component Alpine `busySubmit`).
+- Si continua sense trobar vols a producció, cal revisar a Administració → Consum els errors de SerpApi (clau, quota o resposta del proveïdor).
+
 ## 13. Decisions preses
 
 Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):

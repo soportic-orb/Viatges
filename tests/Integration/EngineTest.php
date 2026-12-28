@@ -195,6 +195,46 @@ final class EngineTest extends HttpTestCase
         $saved = json_decode((string) Db::first('SELECT flights FROM proposals WHERE id = ?', [$ground['id']])['flights'], true);
         $this->assertNotEmpty($saved['offers']);
         $this->assertStringContainsString('Torna a buscar', $this->get('/propostes/' . $ground['id'])->body);
+
+        // Si el servei de vols falla, el motiu surt dins la secció «Vols» i la llista trobada abans es manté.
+        $other = null;
+        foreach ($proposals as $p) {
+            $iata = Db::first('SELECT airport_iata FROM destinations WHERE destination_key = ?', [$p['destination_key']])['airport_iata'] ?? null;
+            if ($p['transport_mode'] !== 'plane' && $iata !== null && !in_array($iata, $origins, true) && (int) $p['id'] !== (int) $ground['id']) {
+                $other = $p;
+                break;
+            }
+        }
+        \App\Services\Providers\Providers::fake('flights', new class implements \App\Providers\Flights\FlightProvider {
+            public function source(): string
+            {
+                return 'failing_flights'; // una altra font: sense memòria cau
+            }
+
+            public function quotaProvider(): string
+            {
+                return 'serpapi';
+            }
+
+            public function search(\App\Providers\Flights\FlightQuery $query): array
+            {
+                throw new \App\Providers\ProviderException('HTTP 503 de serpapi.com', 503);
+            }
+        });
+        $this->post('/propostes/' . $ground['id'] . '/vols');
+        $kept = json_decode((string) Db::first('SELECT flights FROM proposals WHERE id = ?', [$ground['id']])['flights'], true);
+        $this->assertSame($saved['offers'], $kept['offers'], 'una fallada no esborra la llista');
+        $this->assertSame('provider_error', $kept['last_error']);
+        $this->assertStringContainsString('El servei de vols no ha respost', $this->get('/propostes/' . $ground['id'])->body);
+        if ($other !== null) {
+            $this->post('/propostes/' . $other['id'] . '/vols');
+            $page = $this->get('/propostes/' . $other['id'])->body;
+            $section = substr($page, (int) strpos($page, 'id="vols"'));
+            $this->assertStringContainsString('El servei de vols no ha respost', $section, 'el motiu, dins la secció');
+            $this->assertStringContainsString('Torna a provar', $section);
+            $this->assertStringContainsString('Mira-ho a Google Flights', $section);
+        }
+        $this->assertStringContainsString('busySubmit', $this->get('/propostes/' . $ground['id'])->body, 'el botó avisa que està buscant');
         foreach ($proposals as $p) {
             $this->assertNotEmpty($p['why_now']);
             $this->assertNotEmpty($p['why_now_es']);
