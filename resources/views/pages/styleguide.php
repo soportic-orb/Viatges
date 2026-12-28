@@ -50,7 +50,6 @@ $view->extends('layouts.app', ['title' => t('Guia d\'estil')]);
     <button type="button" class="btn-ghost"><?= icon('refresh', 'size-4') ?><?= e(t('Una altra foto')) ?></button>
     <span class="tag"><?= e(t('Cultura · 6+ anys')) ?></span>
     <span class="tag"><?= e(t('Esport · 7+ anys')) ?></span>
-    <span class="badge-estimate"><?= e(t('Preu estimat')) ?></span>
   </div>
 
   <form class="mt-8 grid max-w-xl gap-4" action="#" method="post" novalidate>

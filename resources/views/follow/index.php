@@ -37,7 +37,7 @@ $stars = static function (?int $n): string {
       $deltaDown = $c['delta_cents'] < 0;
       ?>
       <li class="card<?= $stripe ?> grid gap-0 md:grid-cols-[minmax(0,15rem)_1fr]">
-        <?= $view->partial('components.photo', ['photo' => $c['photo'] ?? null, 'name' => $c['name'], 'class' => 'aspect-[16/10] md:aspect-auto md:h-full']) ?>
+        <?= $view->partial('components.photo', ['photo' => $c['photo'] ?? null, 'name' => $c['name'], 'class' => 'aspect-[16/10] md:aspect-auto md:h-full', 'href' => $c['url']]) ?>
         <div class="flex flex-col gap-4 p-5">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">

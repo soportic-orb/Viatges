@@ -136,7 +136,9 @@ final class EngineProfile
             'origin_country' => 'ES',
             'origin_airports' => array_values((array) $prefs['origin_airports']),
             'vehicles' => $vehicles,
-            'discarded_keys' => array_column($history['discarded'], 'key'),
+            // També les descartades «per més endavant» en aquest mateix període (en d'altres sí que poden sortir).
+            'discarded_keys' => array_values(array_unique(array_merge(array_column($history['discarded'], 'key'),
+                (new ProposalRepository())->laterKeysForWindow((int) $window['id'])))),
             'elsewhere' => array_map(static fn (array $d): array => $d['themes'], $elsewhere),
             'committed_keys' => $committed,
             'saved_keys' => array_column($history['saved'], 'key'),

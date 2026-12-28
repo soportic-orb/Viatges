@@ -6,6 +6,7 @@ declare(strict_types=1);
  * Traduccions al castellà (text català => text castellà): capçalera, plantilles base i selector d'idioma.
  */
 return [
+    'Crèdit de la foto' => 'Crédito de la foto',
     'Inici' => 'Inicio',
     'Escapades' => 'Escapadas',
     'Activitats' => 'Actividades',

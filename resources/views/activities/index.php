@@ -98,7 +98,7 @@ $hasOsm = false;
       <?php endforeach; ?>
     </ul>
     <?php if ($bare > 0 && $page === $pages): ?>
-      <p class="mt-6"><a class="btn-ghost" href="<?= e('/activitats?' . http_build_query($query + ['totes' => '1'])) ?>"><?= icon('plus', 'size-4') ?><?= e(tn('Mostra\'n :n més (lloc d\'interès sense descripció)', 'Mostra\'n :n més (llocs d\'interès sense descripció)', $bare)) ?></a></p>
+      <p class="mt-6"><a class="btn-ghost whitespace-normal py-2 text-center" href="<?= e('/activitats?' . http_build_query($query + ['totes' => '1'])) ?>"><?= icon('plus', 'size-4') ?><?= e(tn('Mostra\'n :n més (lloc d\'interès sense descripció)', 'Mostra\'n :n més (llocs d\'interès sense descripció)', $bare)) ?></a></p>
     <?php endif; ?>
     <?php if ($pages > 1): ?>
       <nav class="mt-6 flex flex-wrap items-center gap-3" aria-label="<?= e(t('Pàgines d\'activitats')) ?>">

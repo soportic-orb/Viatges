@@ -49,9 +49,25 @@ final class ProposalsController extends Controller
     }
 
     /** POST /propostes/{id}/descarta */
+    /** Motius de descartar (0.16.0). */
+    public const DISCARD_REASONS = ['been', 'dislike', 'later'];
+
+    /** POST /propostes/{id}/descarta amb el motiu (`reason`): ja hi hem estat, no ens agrada o per més endavant. */
     public function discard(Request $request): Response
     {
-        return $this->setStatus($request, 'discarded', t('S\'ha descartat: no la tornarem a proposar.'));
+        $id = $this->intParam($request->param('id'));
+        if ($this->proposals->find($id) === null) {
+            $this->notFound(); // primer l'aïllament: d'una altra família, 404 sense mirar res més
+        }
+        $reason = (string) $request->input('reason');
+        if (!in_array($reason, self::DISCARD_REASONS, true)) {
+            return $this->redirect(self::back($request, '/propostes/' . $id), t('Trieu per què la descarteu.'));
+        }
+        $message = match ($reason) {
+            'later' => t('S\'ha descartat per a aquestes dates: us la podrem tornar a proposar més endavant.'),
+            default => t('S\'ha descartat: no la tornarem a proposar.'),
+        };
+        return $this->setStatus($request, 'discarded', $message, null, $reason);
     }
 
     /** POST /propostes/{id}/restaura */
@@ -60,7 +76,7 @@ final class ProposalsController extends Controller
         return $this->setStatus($request, 'new', t('S\'ha recuperat la proposta.'));
     }
 
-    private function setStatus(Request $request, ?string $status, string $message, ?string $toggleOff = null): Response
+    private function setStatus(Request $request, ?string $status, string $message, ?string $toggleOff = null, ?string $discardReason = null): Response
     {
         $id = $this->intParam($request->param('id'));
         $p = $this->proposals->find($id);
@@ -72,7 +88,8 @@ final class ProposalsController extends Controller
             $message = $status === 'saved' ? $message : (string) $toggleOff;
         }
         // Treure-la de les guardades o descartar-la també retira el «Genial, ho farem!».
-        $this->proposals->update($id, ['status' => $status] + ($status === 'saved' ? [] : ['planned_at' => null, 'planned_by' => null]));
+        $this->proposals->update($id, ['status' => $status, 'discard_reason' => $status === 'discarded' ? $discardReason : null]
+            + ($status === 'saved' ? [] : ['planned_at' => null, 'planned_by' => null]));
         return $this->redirect(self::back($request, '/propostes/' . $id), $message);
     }
 

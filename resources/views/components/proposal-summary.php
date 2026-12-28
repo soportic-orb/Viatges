@@ -9,7 +9,7 @@
 $stripe = !empty($p['campervan']) ? ' card-campervan' : (($p['kind'] ?? 'trip') === 'getaway' ? ' card-getaway' : '');
 ?>
 <article class="card<?= $stripe ?> flex flex-col">
-  <?= $view->partial('components.photo', ['photo' => $p['photo'] ?? null, 'name' => $p['name'], 'class' => 'aspect-[16/7]', 'fallbackLabel' => false]) ?>
+  <?= $view->partial('components.photo', ['photo' => $p['photo'] ?? null, 'name' => $p['name'], 'class' => 'aspect-[16/7]', 'fallbackLabel' => false, 'href' => $p['url'] ?? null]) ?>
   <div class="flex flex-1 flex-col gap-2 p-4">
     <p class="kicker"><?= e($p['kicker']) ?><?php if (!empty($p['planned'])): ?> · <?= e(t('Ho farem')) ?><?php endif; ?></p>
     <h3 class="font-display text-lg font-semibold leading-snug">

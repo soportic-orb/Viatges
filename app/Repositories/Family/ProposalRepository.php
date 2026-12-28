@@ -14,7 +14,7 @@ final class ProposalRepository extends FamilyScopedRepository
     protected array $columns = [
         'proposal_run_id', 'kind', 'destination_key', 'destination_name', 'theme', 'theme_es', 'country', 'lat', 'lon', 'starts_on', 'ends_on',
         'transport_mode', 'travel_minutes', 'reason', 'reason_es', 'why_now', 'why_now_es', 'score', 'score_breakdown', 'total_cents', 'currency', 'total_is_estimate',
-        'price_delta_cents', 'photo_id', 'status', 'planned_at', 'planned_by', 'composed_at', 'composition', 'compose_status', 'source_proposal_id', 'origin_family_id',
+        'price_delta_cents', 'photo_id', 'status', 'discard_reason', 'planned_at', 'planned_by', 'composed_at', 'composition', 'compose_status', 'source_proposal_id', 'origin_family_id',
     ];
     protected string $orderBy = 'score DESC, id';
 
@@ -41,9 +41,10 @@ final class ProposalRepository extends FamilyScopedRepository
      */
     public function history(int $limit = 40): array
     {
+        // Les descartades «per més endavant» no compten: es poden tornar a proposar en un altre moment.
         $rows = Db::all(
             "SELECT destination_key, MAX(destination_name) AS name, status FROM proposals
-             WHERE family_id = ? AND status IN ('saved', 'discarded')
+             WHERE family_id = ? AND (status = 'saved' OR (status = 'discarded' AND COALESCE(discard_reason, '') <> 'later'))
              GROUP BY destination_key, status ORDER BY MAX(updated_at) DESC LIMIT " . max(1, min(200, $limit)),
             [$this->familyId()]
         );
@@ -64,8 +65,9 @@ final class ProposalRepository extends FamilyScopedRepository
     {
         $rows = Db::all(
             "SELECT destination_key FROM proposals WHERE family_id = ? AND planned_at IS NOT NULL AND status <> 'discarded'
+             UNION SELECT destination_key FROM proposals WHERE family_id = ? AND status = 'discarded' AND discard_reason = 'been'
              UNION SELECT destination_key FROM trips_done WHERE family_id = ?",
-            [$this->familyId(), $this->familyId()]
+            [$this->familyId(), $this->familyId(), $this->familyId()]
         );
         return array_values(array_unique(array_map(static fn (array $r): string => (string) $r['destination_key'], $rows)));
     }
@@ -139,6 +141,22 @@ final class ProposalRepository extends FamilyScopedRepository
             "DELETE FROM proposals WHERE family_id = ? AND destination_key = ? AND starts_on = ? AND ends_on = ? AND status = 'new' AND id <> ?",
             [$this->familyId(), $destinationKey, $startsOn, $endsOn, $exceptId]
         )->rowCount();
+    }
+
+    /**
+     * Destinacions descartades «per més endavant» en aquesta finestra: no es tornen a proposar per a
+     * aquestes dates, però sí en altres períodes.
+     *
+     * @return list<string>
+     */
+    public function laterKeysForWindow(int $windowId): array
+    {
+        $rows = Db::all(
+            "SELECT DISTINCT p.destination_key FROM proposals p JOIN proposal_runs r ON r.id = p.proposal_run_id AND r.family_id = p.family_id
+             WHERE p.family_id = ? AND r.availability_window_id = ? AND p.status = 'discarded' AND p.discard_reason = 'later'",
+            [$this->familyId(), $windowId]
+        );
+        return array_map(static fn (array $r): string => (string) $r['destination_key'], $rows);
     }
 
     /** @return list<array<string, mixed>> Propostes noves (no guardades) d'una finestra */

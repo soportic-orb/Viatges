@@ -26,11 +26,12 @@ $effortLabels = ['low' => t('Esforç baix'), 'medium' => t('Esforç mitjà'), 'h
 <li class="card card-activity relative flex flex-col<?= $a['is_hidden'] ? ' opacity-70' : '' ?>">
   <?php if ($photo !== null): ?>
     <figure class="activity-photo">
+      <?php if ($detailUrl !== null): ?><a href="<?= e($detailUrl) ?>" class="photo-link" tabindex="-1" aria-hidden="true"></a><?php endif; ?>
       <img src="<?= e($photo['url']) ?>" alt="" loading="lazy" decoding="async">
       <?= $view->partial('activities._photo-credit', ['photo' => $photo]) ?>
     </figure>
   <?php elseif (!$own): ?>
-    <div class="activity-photo is-empty" aria-hidden="true"><?= icon($subtypeIcons[$a['subtype']] ?? 'map-pin', 'size-10') ?></div>
+    <div class="activity-photo is-empty" aria-hidden="true"><a href="<?= e($detailUrl) ?>" class="photo-link" tabindex="-1" aria-hidden="true"></a><?= icon($subtypeIcons[$a['subtype']] ?? 'map-pin', 'size-10') ?></div>
   <?php endif; ?>
 <?php if (!$own): ?>
     <div class="activity-flags">

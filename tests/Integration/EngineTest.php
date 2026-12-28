@@ -399,7 +399,9 @@ final class EngineTest extends HttpTestCase
         $this->assertStringContainsString('alguns preus són estimats', (string) $run['notice']);
         $this->assertSame(0, (int) Db::first("SELECT COUNT(*) n FROM proposal_items WHERE kind = 'lodging' AND price_kind = 'consulted'")['n']);
         $this->assertSame(0, (int) Db::first('SELECT COUNT(*) n FROM proposals WHERE total_is_estimate = 0')['n']);
-        $this->assertStringContainsString('Preu estimat', $this->get("/propostes/execucions/{$runId}")->body);
+        $body = $this->get("/propostes/execucions/{$runId}")->body;
+        $this->assertStringContainsString('Total estimat', $body);
+        $this->assertStringNotContainsString('badge-estimate', $body, 'sense pastilla de preu estimat');
     }
 
     public function testSiClaudeFallaLExecucioAcabaAmbUnMissatge(): void

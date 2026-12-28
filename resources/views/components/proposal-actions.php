@@ -15,10 +15,6 @@ $saved = $p['status'] === 'saved';
       aria-label="<?= e(t($saved ? 'Treu de les guardades: :name' : 'Guarda: :name', ['name' => $p['name']])) ?>"><?= icon($saved ? 'bookmark-filled' : 'bookmark', 'size-5') ?></button>
   </form>
   <?php if (!$saved): ?>
-    <form method="post" action="/propostes/<?= e($p['id']) ?>/descarta">
-      <?= csrf_field() ?>
-      <input type="hidden" name="back" value="<?= e($back) ?>">
-      <button type="submit" class="btn-ghost w-11 px-0" aria-label="<?= e(t('Descarta: :name', ['name' => $p['name']])) ?>"><?= icon('x', 'size-5') ?></button>
-    </form>
+    <?= $view->partial('components.discard-dialog', ['id' => (int) $p['id'], 'name' => (string) $p['name'], 'back' => $back]) ?>
   <?php endif; ?>
 </div>
