@@ -11,7 +11,7 @@ $back ??= null;
 $stripe = !empty($p['campervan']) ? ' card-campervan' : (($p['kind'] ?? 'getaway') === 'getaway' ? ' card-getaway' : '');
 ?>
 <article class="card<?= $stripe ?> grid sm:grid-cols-[10rem_minmax(0,1fr)]">
-  <?= $view->partial('components.photo', ['photo' => $p['photo'] ?? null, 'name' => $p['name'], 'class' => 'aspect-[16/9] sm:aspect-auto sm:h-full sm:min-h-40']) ?>
+  <?= $view->partial('components.photo', ['photo' => $p['photo'] ?? null, 'name' => $p['name'], 'class' => 'aspect-[16/9] sm:aspect-auto sm:h-full sm:min-h-40', 'href' => $p['url'] ?? null]) ?>
   <div class="flex min-w-0 flex-col gap-2 p-4">
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
@@ -32,8 +32,8 @@ $stripe = !empty($p['campervan']) ? ' card-campervan' : (($p['kind'] ?? 'getaway
     </ul>
     <div class="mt-auto flex items-end justify-between gap-3">
       <div>
+        <p class="text-xs text-ink-soft"><?= e(t($p['is_estimate'] ? 'Total estimat' : 'Total')) ?></p>
         <p class="font-display text-2xl font-semibold"><?= e(format_eur($p['total_cents'])) ?></p>
-        <?php if ($p['is_estimate']): ?><span class="badge-estimate"><?= e(t('Preu estimat')) ?></span><?php endif; ?>
       </div>
       <?php if ($back !== null): ?><?= $view->partial('components.proposal-actions', ['p' => $p, 'back' => $back]) ?><?php endif; ?>
     </div>

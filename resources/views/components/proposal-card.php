@@ -13,7 +13,7 @@ $back ??= null;
 $stripe = !empty($p['campervan']) ? ' card-campervan' : (($p['kind'] ?? 'trip') === 'getaway' ? ' card-getaway' : '');
 ?>
 <article class="card<?= $stripe ?> flex flex-col">
-  <?= $view->partial('components.photo', ['photo' => $p['photo'] ?? null, 'name' => $p['name'], 'class' => 'aspect-[16/10]']) ?>
+  <?= $view->partial('components.photo', ['photo' => $p['photo'] ?? null, 'name' => $p['name'], 'class' => 'aspect-[16/10]', 'href' => $p['url'] ?? null]) ?>
   <div class="flex flex-1 flex-col gap-3 p-5">
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
@@ -40,7 +40,6 @@ $stripe = !empty($p['campervan']) ? ' card-campervan' : (($p['kind'] ?? 'trip') 
       <div>
         <p class="text-xs text-ink-soft"><?= e(t($p['is_estimate'] ? 'Total estimat' : 'Total')) ?></p>
         <p class="font-display text-2xl font-semibold"><?= e(format_eur($p['total_cents'])) ?></p>
-        <?php if ($p['is_estimate']): ?><span class="badge-estimate"><?= e(t('Preu estimat')) ?></span><?php endif; ?>
       </div>
       <div class="flex flex-col items-end gap-2">
         <?php if ($p['delta_cents'] !== 0): ?>
