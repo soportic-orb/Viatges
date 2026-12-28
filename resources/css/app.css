@@ -124,7 +124,7 @@
 /* ---------- Components ---------- */
 /* Base dels botons com a utilitat perquè es pugui reutilitzar amb @apply. */
 @utility btn {
-  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold no-underline transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold whitespace-nowrap no-underline transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50;
 }
 
 @layer components {
@@ -152,8 +152,17 @@
 
   .photo { @apply relative overflow-hidden bg-dark; }
   .photo img { @apply block h-full w-full object-cover; }
-  .photo-credit { @apply absolute right-2 bottom-2 z-10 max-w-[85%] truncate rounded-md bg-black/65 px-2 py-0.5 text-[11px] leading-4 text-white; }
+  /* Crèdit de la foto (0.16.0, decisió de l'usuari): icona de càmera que en tocar-la mostra l'autor i la font.
+     <details> natiu: funciona sense JavaScript, amb teclat i amb lector de pantalla. */
+  .photo-credit-wrap { @apply absolute right-1 bottom-1 z-10; }
+  .photo-credit-wrap > summary { @apply flex size-11 cursor-pointer list-none items-center justify-center; }
+  .photo-credit-wrap > summary::-webkit-details-marker { display: none; }
+  .photo-credit-icon { @apply flex size-7 items-center justify-center rounded-full bg-black/60 text-white; }
+  .photo-credit-wrap[open] .photo-credit-icon { @apply bg-black/80; }
+  .photo-credit { @apply absolute right-11 bottom-2 w-max max-w-[min(18rem,70vw)] truncate rounded-md bg-black/75 px-2 py-0.5 text-[11px] leading-5 text-white; }
   .photo-credit a { @apply text-white underline; }
+  /* Enllaç que cobreix la foto d'una targeta (el crèdit queda a sobre, amb z-10). */
+  .photo-link { @apply absolute inset-0 z-[5] cursor-pointer; }
   .photo-fallback { @apply flex h-full w-full items-end bg-accent-btn p-5 font-display text-2xl text-white; }
 
   .hero-overlay { background: linear-gradient(to top, rgba(38, 41, 44, .92), rgba(38, 41, 44, .35)); }
@@ -184,7 +193,6 @@
   .progress-bar::-webkit-progress-bar { @apply rounded-full bg-surface-alt; }
   .progress-bar::-webkit-progress-value { @apply rounded-full bg-accent-btn transition-all; }
   .progress-bar::-moz-progress-bar { @apply rounded-full bg-accent-btn; }
-  .badge-estimate { @apply inline-flex items-center gap-1 rounded-full border border-dashed border-ink-soft px-2 py-0.5 text-xs font-semibold text-ink-soft; }
 }
 
 /* Mostres de color de la guia d'estil (la CSP no permet estils en línia). */
@@ -234,8 +242,6 @@
   .activity-photo.is-empty { @apply flex items-center justify-center text-ink-soft/50; }
   .activity-hero { @apply relative overflow-hidden rounded-card bg-surface-alt; }
   .activity-hero img { @apply max-h-[28rem] w-full object-cover; }
-  .photo-credit { @apply absolute inset-x-0 bottom-0 truncate bg-dark/70 px-3 py-1 text-xs text-on-dark; }
-  .photo-credit a { @apply text-on-dark underline; }
   .activity-flags { @apply absolute top-3 right-3 z-20 flex gap-2; }
   .icon-chip { @apply inline-flex size-11 cursor-pointer items-center justify-center rounded-full border border-line bg-surface/95 text-ink shadow-sm hover:bg-surface-alt focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-btn; }
   .icon-chip.is-on { @apply border-accent-btn text-accent-ink; }
