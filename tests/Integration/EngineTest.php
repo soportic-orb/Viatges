@@ -159,6 +159,42 @@ final class EngineTest extends HttpTestCase
         foreach ($flights as $p) {
             $this->assertLessThanOrEqual(150, (int) $p['travel_minutes'], 'només el temps de vol');
         }
+
+        // 0.17.0: la proposta en avió desa la llista de vols de la mateixa cerca (sense cerques noves) i la mostra.
+        $usage = (int) Db::first("SELECT COUNT(*) AS n FROM api_usage WHERE provider LIKE '%flight%' OR endpoint LIKE '%flight%'")['n'];
+        $list = json_decode((string) $flights[0]['flights'], true);
+        $this->assertGreaterThan(1, count($list['offers']), 'més d\'un vol a la llista');
+        $this->assertLessThanOrEqual(10, count($list['offers']));
+        $prices = array_column($list['offers'], 'price_cents');
+        $sorted = $prices;
+        sort($sorted);
+        $this->assertSame($sorted, $prices, 'ordenats per preu');
+        $page = $this->get('/propostes/' . $flights[0]['id'])->body;
+        $this->assertStringContainsString('id="vols"', $page);
+        $this->assertStringContainsString('Mira-ho a Google Flights', $page);
+        $this->assertStringContainsString(e(format_eur((int) $list['offers'][1]['price_cents'])), $page, 'també la segona opció');
+
+        // A una proposta sense avió, «Busca vols» fa la cerca només quan es prem.
+        $origins = json_decode((string) Db::first('SELECT origin_airports FROM preferences WHERE family_id = ?', [$this->family])['origin_airports'], true) ?: [];
+        $ground = null;
+        foreach ($proposals as $p) {
+            $iata = Db::first('SELECT airport_iata FROM destinations WHERE destination_key = ?', [$p['destination_key']])['airport_iata'] ?? null;
+            if ($p['transport_mode'] !== 'plane' && $iata !== null && !in_array($iata, $origins, true)) {
+                $ground = $p;
+                break;
+            }
+        }
+        $this->assertNotNull($ground, 'una proposta sense avió amb aeroport a la destinació');
+        $this->assertNull($ground['flights']);
+        $this->assertStringContainsString('/propostes/' . $ground['id'] . '/vols', $this->get('/propostes/' . $ground['id'])->body);
+        $this->assertSame($usage, (int) Db::first("SELECT COUNT(*) AS n FROM api_usage WHERE provider LIKE '%flight%' OR endpoint LIKE '%flight%'")['n'],
+            'veure la pàgina no busca vols');
+        $this->assertRedirect($this->post('/propostes/' . $ground['id'] . '/vols'), '/propostes/' . $ground['id'] . '#vols');
+        $this->assertGreaterThan($usage, (int) Db::first("SELECT COUNT(*) AS n FROM api_usage WHERE provider LIKE '%flight%' OR endpoint LIKE '%flight%'")['n'],
+            'el botó sí que fa la cerca');
+        $saved = json_decode((string) Db::first('SELECT flights FROM proposals WHERE id = ?', [$ground['id']])['flights'], true);
+        $this->assertNotEmpty($saved['offers']);
+        $this->assertStringContainsString('Torna a buscar', $this->get('/propostes/' . $ground['id'])->body);
         foreach ($proposals as $p) {
             $this->assertNotEmpty($p['why_now']);
             $this->assertNotEmpty($p['why_now_es']);

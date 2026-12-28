@@ -13,7 +13,7 @@ final class ProposalRepository extends FamilyScopedRepository
     protected string $table = 'proposals';
     protected array $columns = [
         'proposal_run_id', 'kind', 'destination_key', 'destination_name', 'theme', 'theme_es', 'country', 'lat', 'lon', 'starts_on', 'ends_on',
-        'transport_mode', 'travel_minutes', 'reason', 'reason_es', 'why_now', 'why_now_es', 'score', 'score_breakdown', 'total_cents', 'currency', 'total_is_estimate',
+        'transport_mode', 'travel_minutes', 'reason', 'reason_es', 'why_now', 'why_now_es', 'score', 'score_breakdown', 'total_cents', 'currency', 'total_is_estimate', 'flights',
         'price_delta_cents', 'photo_id', 'status', 'discard_reason', 'planned_at', 'planned_by', 'composed_at', 'composition', 'compose_status', 'source_proposal_id', 'origin_family_id',
     ];
     protected string $orderBy = 'score DESC, id';

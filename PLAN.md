@@ -671,6 +671,15 @@ Problema: les escapades tenen com a molt 3 h de trajecte porta a porta, i l'avi�
 
 - El crèdit de les fotos (icona de càmera de 0.16.0) s'amaga per defecte a totes les pàgines: la plataforma és privada de la família. Nova clau `APP_PHOTO_CREDITS` (per defecte `false`, documentada a `.env.example`) per tornar-lo a mostrar sense actualitzar el programari. Test `tests/Unit/PhotoCreditTest.php`.
 
+### Després de 0.16.1 — Llista de vols i d'allotjaments a la proposta (0.17.0)
+
+- **Vols** (secció «Vols» de la pàgina de la proposta, `proposals/_flights.php`): fins a 10 ofertes de Google Flights (SerpApi) ordenades per preu, amb companyia, horaris de l'anada, durada, escales i números de vol, i enllaç «Mira-ho a Google Flights». El preu és d'anada i tornada per a tota la família. Es desa a `proposals.flights` (JSON; migració `019_proposal_flights.sql`):
+  - Propostes en avió: la llista ve de la mateixa cerca que ja feia el motor (cap crida nova).
+  - Resta de propostes amb aeroport a la destinació (i aeroports de sortida a les preferències): botó **«Busca vols»** (`POST /propostes/{id}/vols`). Només gasta quota de SerpApi quan la família el prem (decisió de l'usuari, 28-12-2026); «Torna a buscar» actualitza la llista. Si s'esgota la quota, avís i enllaç directe a Google Flights.
+  - En moure una proposta a unes altres dates, la llista es renova (o s'esborra si no és en avió).
+- **Allotjament**: fins a 10 opcions per proposta (`engine.lodging_options`; abans 3), de la mateixa cerca d'hotels. Se'n veuen 3 (i la recomanada) i la resta darrere de «Mostra'n :n més». La vigilància de preus continua fent una sola cerca per proposta.
+- Tests: `EngineTest` (llista desada sense cerques noves, botó que només cerca quan es prem) i `EngineIsolationTest` (404 per a una altra família).
+
 ## 13. Decisions preses
 
 Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):

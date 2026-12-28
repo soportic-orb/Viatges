@@ -514,7 +514,7 @@ final class Engine
         $quotaHit = false;
 
         foreach ($state['candidates'] as $i => $c) {
-            // Allotjament: 2–3 opcions familiars.
+            // Allotjament: fins a 10 opcions familiars (una sola cerca).
             $rentals = array_intersect((array) $ai['lodging_types'], ['apartment', 'rural_house']) !== [];
             $hotels = $this->travel->hotels(new HotelQuery($c['name'], $ai['starts_on'], $ai['ends_on'], $adults, $ages, $rentals, 'EUR', $c['lat'], $c['lon']), $ctx);
             $quotaHit = $quotaHit || str_starts_with((string) $hotels->reason, 'quota');
@@ -560,7 +560,7 @@ final class Engine
     }
 
     /**
-     * Ordena les ofertes: dins del pressupost (si n'hi ha) i amb bona valoració, i en tria 3.
+     * Ordena les ofertes: dins del pressupost (si n'hi ha) i amb bona valoració, i en tria fins a 10 (0.17.0; abans 3).
      *
      * @param list<array<string, mixed>> $hotels
      * @return list<array<string, mixed>>
@@ -575,7 +575,7 @@ final class Engine
             }
         }
         usort($hotels, static fn (array $a, array $b): int => [-(float) ($a['rating'] ?? 0), (int) $a['total_cents']] <=> [-(float) ($b['rating'] ?? 0), (int) $b['total_cents']]);
-        $top = array_slice($hotels, 0, 3);
+        $top = array_slice($hotels, 0, (int) Config::get('engine.lodging_options', 10));
         // La primera opció (la que suma al total) és la més econòmica de les triades.
         usort($top, static fn (array $a, array $b): int => (int) $a['total_cents'] <=> (int) $b['total_cents']);
         return array_map(static fn (array $h): array => [
@@ -592,6 +592,23 @@ final class Engine
             'link' => $h['link'] ?? null,
             'offer_source' => $h['offer_source'] ?? null,
         ], $top);
+    }
+
+    /**
+     * Llista de vols que es desa a la proposta (columna `flights`): fins a 10 ofertes, ordenades per preu.
+     *
+     * @return array<string, mixed>
+     */
+    public static function flightList(\App\Services\Providers\ProviderResult $flights, FlightQuery $query): array
+    {
+        return [
+            'offers' => array_slice(array_values((array) ($flights->data['offers'] ?? [])), 0, 10),
+            'search_url' => $flights->data['search_url'] ?? $query->searchUrl(),
+            'origins' => $query->origins,
+            'airport' => $query->destinations[0] ?? null,
+            'consulted_at' => $flights->isEstimate ? null : $flights->fetchedAt?->format('Y-m-d H:i:s'),
+            'is_estimate' => $flights->isEstimate,
+        ];
     }
 
     /** @return array<string, mixed> Línia de transport */
@@ -645,6 +662,8 @@ final class Engine
                     'detail' => ['airline' => $offer['airline'] ?? null, 'stops' => $offer['stops'] ?? null, 'duration_min' => $offer['duration_min'] ?? null,
                         'legs' => $offer['legs'] ?? []],
                     'link' => $flights->data['search_url'] ?? $query->searchUrl(),
+                    // Llista sencera de vols per a la pàgina de la proposta (la mateixa cerca, sense cost extra).
+                    'flight_list' => self::flightList($flights, $query),
                 ];
             }
             return $base + ['title' => 'Vols fins a ' . $c['airport_iata'],
@@ -755,6 +774,7 @@ final class Engine
                     'score_breakdown' => $c['score_breakdown'],
                     'total_cents' => $c['total_cents'],
                     'total_is_estimate' => $c['is_estimate'],
+                    'flights' => $c['transport']['flight_list'] ?? null,
                     'photo_id' => $c['photo_id'],
                     // Un clon es desa guardat: és una proposta que la família ha triat expressament.
                     'status' => $clone !== null ? 'saved' : 'new',
@@ -779,7 +799,7 @@ final class Engine
                 $t = $c['transport'];
                 $this->items->insert([
                     'proposal_id' => $proposalId, 'kind' => 'transport', 'position' => 0, 'title' => mb_substr($t['title'], 0, 190),
-                    'data' => array_diff_key($t, array_flip(['title', 'price_cents', 'price_kind', 'consulted_at', 'link'])),
+                    'data' => array_diff_key($t, array_flip(['title', 'price_cents', 'price_kind', 'consulted_at', 'link', 'flight_list'])),
                     'price_cents' => $t['price_cents'], 'price_kind' => $t['price_kind'], 'consulted_at' => $t['consulted_at'] ?? null,
                     'booking_url' => $t['link'] ?? null,
                 ]);
