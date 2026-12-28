@@ -21,6 +21,10 @@ use App\Services\Engine\Engine;
 use App\Services\Engine\ProposalPresenter;
 use App\Services\Engine\Scorer;
 use App\Services\Sharing\SharedAccess;
+use App\Providers\Flights\FlightQuery;
+use App\Services\Follow\PriceWatchService;
+use App\Services\Providers\CallContext;
+use App\Services\Travel\TravelData;
 
 /**
  * Generació de propostes i progrés (qualsevol adult membre, decisió Q9). El tauler i el detall
@@ -111,6 +115,37 @@ final class ProposalsController extends Controller
         $this->proposals->update($id, ['status' => 'saved', 'planned_at' => gmdate('Y-m-d H:i:s'), 'planned_by' => Auth::id()]);
         return $this->redirect(self::back($request, '/propostes/' . $id),
             t('Genial! La teniu guardada i ja no us la tornarem a proposar en altres dates.'));
+    }
+
+    /**
+     * POST /propostes/{id}/vols: busca vols a Google Flights (SerpApi) per a la proposta i en desa la llista
+     * (0.17.0). Gasta quota només quan la família ho demana; les propostes en avió ja la tenen des de la generació.
+     */
+    public function searchFlights(Request $request): Response
+    {
+        $id = $this->intParam($request->param('id'));
+        $p = $this->proposals->find($id);
+        if ($p === null) {
+            $this->notFound();
+        }
+        $back = '/propostes/' . $id . '#vols';
+        if ((string) $p['ends_on'] < date('Y-m-d')) {
+            return $this->redirect($back, t('Aquest viatge ja ha passat.'));
+        }
+        $params = (new PriceWatchService())->params($p);
+        if ($params['iata'] === null || $params['origins'] === [] || in_array($params['iata'], $params['origins'], true)) {
+            return $this->redirect($back, t('No hi ha cap aeroport per buscar vols: afegiu els aeroports de sortida a les preferències.'));
+        }
+        $query = new FlightQuery($params['origins'], [$params['iata']], (string) $p['starts_on'], (string) $p['ends_on'], $params['adults'], $params['ages']);
+        $result = (new TravelData())->flights($query, new CallContext(FamilyContext::require()->familyId, CallContext::PURPOSE_PROPOSAL));
+        $list = Engine::flightList($result, $query);
+        if ($list['offers'] === []) {
+            return $this->redirect($back, str_starts_with((string) $result->reason, 'quota')
+                ? t('S\'ha arribat al límit de consultes de vols d\'aquest mes. Ho podeu mirar directament a Google Flights.')
+                : t('No s\'han trobat vols per a aquestes dates.'));
+        }
+        $this->proposals->update($id, ['flights' => $list]);
+        return $this->redirect($back, tn('S\'ha trobat :n vol.', 'S\'han trobat :n vols.', count($list['offers'])));
     }
 
     /**
@@ -290,12 +325,24 @@ final class ProposalsController extends Controller
             'shareTargets' => $ctx->isAdmin() ? (new FamilyRepository())->shareTargets($ctx->familyId) : [],
             'origin' => $p['origin_family_id'] !== null ? (new FamilyRepository())->displayName((int) $p['origin_family_id']) : null,
             'composition' => json_decode((string) ($p['composition'] ?? 'null'), true),
+            'flights' => json_decode((string) ($p['flights'] ?? 'null'), true),
+            'canSearchFlights' => self::canSearchFlights($p),
             // MySQL reordena les claus dels objectes JSON: es mostren en l'ordre de Scorer::LABELS.
             'breakdown' => array_filter(array_map(
                 static fn (string $k): ?array => $stored[$k] ?? null,
                 array_keys(Scorer::LABELS)
             ), static fn (?array $b): bool => $b !== null),
         ]);
+    }
+
+    /** Si té sentit oferir «Busca vols»: proposta vigent amb aeroport a la destinació i aeroports de sortida. */
+    private static function canSearchFlights(array $p): bool
+    {
+        if ($p['status'] === 'discarded' || (string) $p['ends_on'] < self::today()) {
+            return false;
+        }
+        $params = (new PriceWatchService())->params($p);
+        return $params['iata'] !== null && $params['origins'] !== [] && !in_array($params['iata'], $params['origins'], true);
     }
 
     /** GET /propostes/{id}/estat (JSON: estat de la composició) */

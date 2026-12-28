@@ -14,6 +14,8 @@
 /** @var bool $isAdmin */
 /** @var array<int, string> $shareTargets */
 /** @var string|null $origin */
+/** @var array<string, mixed>|null $flights Llista de vols desada (0.17.0) */
+/** @var bool $canSearchFlights */
 use App\Services\Engine\ProposalPresenter;
 
 $view->extends('layouts.app', ['title' => $card['name']]);
@@ -255,37 +257,32 @@ $priceLine = static function (array $it): string {
       <?php endif; ?>
     </section>
 
+    <?= $view->partial('proposals._flights', ['p' => $p, 'flights' => $flights, 'canSearchFlights' => $canSearchFlights, 'self' => $self]) ?>
+
     <section class="mt-10" aria-labelledby="allotjament">
       <h2 id="allotjament" class="section-title"><?= e(t('On dormir')) ?></h2>
       <?php if ($byKind['lodging'] === []): ?>
         <p class="mt-3 text-ink-soft"><?= e(t('No s\'han trobat allotjaments per a aquestes dates.')) ?></p>
       <?php else: ?>
         <ul class="mt-3 grid gap-3">
-          <?php foreach ($byKind['lodging'] as $l): ?>
-            <?php $isRec = (int) $l['id'] === $recommendedId; $d = $l['data']; $lTitle = ProposalPresenter::itemTitle($l); ?>
-            <li class="panel<?= $isRec ? ' border-accent-btn' : '' ?>">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <p class="kicker"><?= e($lodgingTypes[$d['kind'] ?? ''] ?? t('Allotjament')) ?><?= $isRec ? ' · ' . e(t('Recomanat')) : '' ?></p>
-                  <h3 class="mt-1 text-lg font-semibold"><?= e($lTitle) ?></h3>
-                  <ul class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">
-                    <?php if (!empty($d['rating'])): ?><li class="flex items-center gap-1"><?= icon('star', 'size-4') ?><?= e(number_format((float) $d['rating'], 1, ',', '')) ?><?= !empty($d['reviews']) ? ' (' . e(tn(':n opinió', ':n opinions', (int) $d['reviews'])) . ')' : '' ?></li><?php endif; ?>
-                    <?php if (!empty($d['price_per_night_cents'])): ?><li><?= e(t(':price / nit', ['price' => format_eur((int) $d['price_per_night_cents'])])) ?></li><?php endif; ?>
-                    <?php if (!empty($d['free_cancellation'])): ?><li class="flex items-center gap-1"><?= icon('check', 'size-4') ?><?= e(t('Cancel·lació gratuïta')) ?></li><?php endif; ?>
-                  </ul>
-                  <?php if ($isRec && !empty($composition['lodging']['reason'])): ?><p class="mt-2 text-sm"><?= e((string) localized($composition['lodging'], 'reason')) ?></p><?php endif; ?>
-                </div>
-                <div class="text-right">
-                  <p class="font-display text-2xl font-semibold"><?= e($priceLine($l)) ?></p>
-                  <p class="text-xs text-ink-soft"><?= e($l['price_kind'] === 'consulted' ? t('Consultat el :date', ['date' => format_datetime($l['consulted_at'])]) : t('Preu estimat')) ?></p>
-                </div>
-              </div>
-              <?php if ($l['booking_url']): ?>
-                <a href="<?= e($l['booking_url']) ?>" rel="noopener noreferrer" target="_blank" class="btn-ghost mt-3 text-sm"><?= icon('external-link', 'size-4') ?><?= e(t('Mira-ho al proveïdor')) ?><span class="sr-only"> <?= e(t('(:name, s\'obre en una pestanya nova)', ['name' => $lTitle])) ?></span></a>
-              <?php endif; ?>
-            </li>
-          <?php endforeach; ?>
+          <?php
+          // Fins a 10 opcions (0.17.0): les 3 primeres (i la recomanada) a la vista, la resta darrere de «Mostra'n més».
+          $lodgingVisible = []; $lodgingMore = [];
+          foreach ($byKind['lodging'] as $pos => $l) {
+              if ($pos < 3 || (int) $l['id'] === $recommendedId) { $lodgingVisible[] = $l; } else { $lodgingMore[] = $l; }
+          }
+          $lodgingVars = ['recommendedId' => $recommendedId, 'lodgingTypes' => $lodgingTypes, 'composition' => $composition, 'priceLine' => $priceLine];
+          ?>
+          <?php foreach ($lodgingVisible as $l): ?><?= $view->partial('proposals._lodging-option', ['l' => $l] + $lodgingVars) ?><?php endforeach; ?>
         </ul>
+        <?php if ($lodgingMore !== []): ?>
+          <details class="mt-3">
+            <summary class="btn-ghost cursor-pointer list-none text-sm"><?= icon('plus', 'size-4') ?><?= e(t('Mostra\'n :n més', ['n' => count($lodgingMore)])) ?></summary>
+            <ul class="mt-3 grid gap-3">
+              <?php foreach ($lodgingMore as $l): ?><?= $view->partial('proposals._lodging-option', ['l' => $l] + $lodgingVars) ?><?php endforeach; ?>
+            </ul>
+          </details>
+        <?php endif; ?>
       <?php endif; ?>
     </section>
 

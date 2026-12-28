@@ -68,7 +68,7 @@ tests/             Unit/, Integration/, Isolation/, Fixtures/
 - **Formularis:** CSRF a tots els POST; controls reals amb `<label>`.
 - **Proveïdors externs:** cada un implementa la seva interfície, té *mock* equivalent i es selecciona per `.env` (`PROVIDER_X=mock|real`). Totes les crides passen per la capa de **memòria cau compartida** i de **quotes**, i registren el consum a `api_usage`. Si la quota s'esgota o el proveïdor falla, el sistema **mai falla**: torna a "preus estimats" marcats com a tals.
 - **Claude:** sortides sempre amb **esquema JSON** (fitxer a `resources/schemas/`) i validades al servidor. Claude **no pot inventar** preus, horaris ni establiments: només rep i fa servir dades dels proveïdors. A Claude només s'envien edats a la data del viatge, nombre de viatgers i preferències; **mai noms ni dades personals**. Registra tokens i cost per família i model.
-- **Fotos:** sempre reals, amb atribució visible segons el proveïdor (`PLAN.md` §5 bis). La clau d'Unsplash mai arriba al navegador.
+- **Fotos:** sempre reals. L'atribució (autor i font) es desa sempre, però des de 0.16.1 no es mostra per defecte perquè la plataforma és privada de la família (decisió de l'usuari); es torna a mostrar amb `APP_PHOTO_CREDITS=true` (`PLAN.md` §5 bis). La clau d'Unsplash mai arriba al navegador.
 - **RGPD:** dels infants només mes i any de naixement. Cap dada sanitària.
 - Les accions sensibles (usuaris, rols, comparticions, actualitzacions, exportacions i esborrats) s'escriuen a `audit_log`.
 

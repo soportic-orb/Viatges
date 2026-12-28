@@ -7,6 +7,9 @@
 $author = trim((string) ($photo['author'] ?? ''));
 $license = trim((string) ($photo['license'] ?? ''));
 $page = (string) ($photo['page_url'] ?? '');
+if (!\App\Core\Config::get('app.photo_credits', false)) {
+    return; // crèdit amagat (APP_PHOTO_CREDITS)
+}
 ?>
 <figcaption>
 <details class="photo-credit-wrap">

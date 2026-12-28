@@ -24,8 +24,15 @@ final class ViewTest extends TestCase
         self::assertStringNotContainsString('components.photo', $html);
     }
 
+    protected function tearDown(): void
+    {
+        Config::set('app.photo_credits', false);
+    }
+
     public function testLaFotoMostraElCreditSegonsElProveidor(): void
     {
+        // Amb el crèdit activat (APP_PHOTO_CREDITS); per defecte està amagat (PhotoCreditTest).
+        Config::set('app.photo_credits', true);
         $html = View::make()->partial('components.photo', ['name' => 'Cardona', 'photo' => [
             'url' => 'https://upload.wikimedia.org/x.jpg', 'alt' => 'Castell de Cardona', 'author' => 'Anna <b>',
             'license' => 'CC BY-SA 4.0', 'license_url' => 'https://creativecommons.org/licenses/by-sa/4.0/',

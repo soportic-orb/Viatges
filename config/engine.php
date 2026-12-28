@@ -71,6 +71,8 @@ return [
     // Activitats: radi de cerca al voltant de la destinació i quantes se'n desen a cada proposta.
     'activities_radius_m' => 15000,
     'activities_per_proposal' => 8,
+    // Opcions d'allotjament que es desen per proposta (d'una sola cerca d'hotels; 0.17.0).
+    'lodging_options' => 10,
 
     // Zones de la pàgina d'activitats: config/regions.php (una consulta a Overpass per zona, en segon
     // pla, renovada cada 30 dies).

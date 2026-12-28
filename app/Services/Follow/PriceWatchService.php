@@ -256,7 +256,7 @@ final class PriceWatchService
      *
      * @return array{adults: int, ages: list<int>, rentals: bool, origins: list<string>, iata: ?string}
      */
-    private function params(array $p): array
+    public function params(array $p): array
     {
         $run = $p['proposal_run_id'] !== null ? (new ProposalRunRepository())->find((int) $p['proposal_run_id']) : null;
         $state = $run !== null ? ProposalRunRepository::state($run) : [];

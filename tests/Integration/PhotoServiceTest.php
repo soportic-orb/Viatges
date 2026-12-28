@@ -163,7 +163,12 @@ final class PhotoServiceTest extends DatabaseTestCase
         $this->assertSame(['https://api.unsplash.com/photos/u1/download'], $unsplash->tracked);
         $this->assertSame(1, (int) Db::first("SELECT COUNT(*) AS n FROM api_usage WHERE endpoint = 'download_location'")['n']);
 
-        $html = (new \App\Core\View(Config::basePath('resources/views')))->render('components.photo', ['photo' => $photo, 'name' => 'Girona']);
+        $view = new \App\Core\View(Config::basePath('resources/views'));
+        // Per defecte el crèdit està amagat (plataforma privada); amb APP_PHOTO_CREDITS es mostra amb l'UTM d'Unsplash.
+        $this->assertStringNotContainsString('Anna', $view->render('components.photo', ['photo' => $photo, 'name' => 'Girona']));
+        Config::set('app.photo_credits', true);
+        $html = $view->render('components.photo', ['photo' => $photo, 'name' => 'Girona']);
+        Config::set('app.photo_credits', false);
         $this->assertStringContainsString('Anna', $html);
         $this->assertStringContainsString('Unsplash', $html);
         $this->assertStringContainsString('utm_medium=referral', $html);

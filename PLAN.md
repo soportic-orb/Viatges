@@ -153,7 +153,7 @@ Correspon a les pantalles de F2. Detall de camps al model de dades (§8).
 - **Openverse** (token OAuth de servidor; llicències `cc0`, `pdm`, `by`, `by-sa`; mida gran; apaïsada) i **Commons** (sense clau, `User-Agent` identificatiu, `extmetadata` per a autor i llicència): còpia local WebP 1280 px a `storage/photos/`, servida per `Media/PhotoController` amb capçaleres de memòria cau llargues.
 - **Canviar** («Una altra foto»: següent candidata o nova cerca) i **fixar** per a la destinació (`destination_photos.is_pinned`). La fixació és global (la foto és compartida); vegeu Q7.
 - **Reserva**: bloc de color de marca amb el nom en Fraunces i feina `RetryPhotoSearch` per a l'endemà.
-- **Atribució** a la cantonada inferior dreta: des de 0.16.0 (decisió de l'usuari, 28-12-2026) una icona de càmera (`<details>` natiu, objectiu de 44 px, accessible amb teclat i lector de pantalla) que en tocar-la mostra «Foto: Autor / Font» (fons fosc semitransparent, text blanc d'11 px). El crèdit continua a tocar de la foto, com demanen Unsplash i les llicències CC BY-SA. Capçalera del pla amb degradat `rgba(38,41,44,.92)` → `.35`. `alt` descriptiu sempre.
+- **Atribució** a la cantonada inferior dreta: des de 0.16.0 (decisió de l'usuari, 28-12-2026) una icona de càmera (`<details>` natiu, objectiu de 44 px, accessible amb teclat i lector de pantalla) que en tocar-la mostra «Foto: Autor / Font» (fons fosc semitransparent, text blanc d'11 px). Des de 0.16.1 (decisió de l'usuari, 28-12-2026: la plataforma només la fan servir ell i la seva família) el crèdit **no es mostra per defecte**; les dades d'autoria es continuen desant i `APP_PHOTO_CREDITS=true` el torna a mostrar. Cal activar-lo si mai la plataforma s'obre a altres persones (condicions d'Unsplash i llicències CC BY-SA). Capçalera del pla amb degradat `rgba(38,41,44,.92)` → `.35`. `alt` descriptiu sempre.
 - Conversió a WebP: extensió GD amb suport WebP (es comprova a `bin/install.php`).
 
 ---
@@ -666,6 +666,19 @@ Problema: les escapades tenen com a molt 3 h de trajecte porta a porta, i l'avi�
 - **Fotos clicables.** A les targetes de proposta, escapada, guardades, compartides i activitats, tota la foto porta al detall (enllaç superposat `.photo-link`, fora del teclat i dels lectors de pantalla perquè duplica el títol; el crèdit queda a sobre).
 - **Crèdit de les fotos plegat.** Vegeu §5 bis.
 - **Mòbil.** El text dels botons ja no es parteix (`whitespace-nowrap` al `btn`) i els botons del detall passen a la línia següent quan no hi caben. S'ha revisat a 375 px que cap pàgina tingui desbordament horitzontal.
+
+### Després de 0.16.0 — Fotos sense crèdit visible (0.16.1)
+
+- El crèdit de les fotos (icona de càmera de 0.16.0) s'amaga per defecte a totes les pàgines: la plataforma és privada de la família. Nova clau `APP_PHOTO_CREDITS` (per defecte `false`, documentada a `.env.example`) per tornar-lo a mostrar sense actualitzar el programari. Test `tests/Unit/PhotoCreditTest.php`.
+
+### Després de 0.16.1 — Llista de vols i d'allotjaments a la proposta (0.17.0)
+
+- **Vols** (secció «Vols» de la pàgina de la proposta, `proposals/_flights.php`): fins a 10 ofertes de Google Flights (SerpApi) ordenades per preu, amb companyia, horaris de l'anada, durada, escales i números de vol, i enllaç «Mira-ho a Google Flights». El preu és d'anada i tornada per a tota la família. Es desa a `proposals.flights` (JSON; migració `019_proposal_flights.sql`):
+  - Propostes en avió: la llista ve de la mateixa cerca que ja feia el motor (cap crida nova).
+  - Resta de propostes amb aeroport a la destinació (i aeroports de sortida a les preferències): botó **«Busca vols»** (`POST /propostes/{id}/vols`). Només gasta quota de SerpApi quan la família el prem (decisió de l'usuari, 28-12-2026); «Torna a buscar» actualitza la llista. Si s'esgota la quota, avís i enllaç directe a Google Flights.
+  - En moure una proposta a unes altres dates, la llista es renova (o s'esborra si no és en avió).
+- **Allotjament**: fins a 10 opcions per proposta (`engine.lodging_options`; abans 3), de la mateixa cerca d'hotels. Se'n veuen 3 (i la recomanada) i la resta darrere de «Mostra'n :n més». La vigilància de preus continua fent una sola cerca per proposta.
+- Tests: `EngineTest` (llista desada sense cerques noves, botó que només cerca quan es prem) i `EngineIsolationTest` (404 per a una altra família).
 
 ## 13. Decisions preses
 
