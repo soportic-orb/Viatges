@@ -15,7 +15,7 @@ $view->extends('layouts.app', ['title' => t('Compartits')]);
   <ul class="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
     <?php foreach ($incoming as $s): ?>
       <li class="card<?= $s['kind'] === 'getaway' ? ' card-getaway' : '' ?> flex flex-col">
-        <?= $view->partial('components.photo', ['photo' => $s['photo'], 'name' => $s['name'], 'class' => 'aspect-[16/10]']) ?>
+        <?= $view->partial('components.photo', ['photo' => $s['photo'], 'name' => $s['name'], 'class' => 'aspect-[16/10]', 'href' => '/compartits/' . (int) $s['share_id']]) ?>
         <div class="flex flex-1 flex-col gap-3 p-5">
           <div>
             <p class="kicker"><?= e($s['to_all'] ? t('De :family · per a totes les famílies', ['family' => $s['owner_name']]) : t('De :family', ['family' => $s['owner_name']])) ?></p>
