@@ -28,6 +28,7 @@ $sourceName = match ($provider) {
   <?php if (!empty($src)): ?>
     <img src="<?= e($src) ?>" alt="<?= e($photo['alt'] ?? $name) ?>" loading="lazy" decoding="async"
       <?php if (!empty($photo['width']) && !empty($photo['height'])): ?>width="<?= (int) $photo['width'] ?>" height="<?= (int) $photo['height'] ?>"<?php endif; ?>>
+    <?php if (\App\Core\Config::get('app.photo_credits', false)): ?>
     <details class="photo-credit-wrap">
     <summary><span class="photo-credit-icon"><?= icon('camera', 'size-4') ?></span><span class="sr-only"><?= e(t('Crèdit de la foto')) ?></span></summary>
     <p class="photo-credit">
@@ -48,6 +49,7 @@ $sourceName = match ($provider) {
       <?php endif; ?>
     </p>
     </details>
+    <?php endif; ?>
   <?php else: ?>
     <?php if ($fallbackLabel): ?>
       <div class="photo-fallback" role="img" aria-label="<?= e($name) ?>"><span><?= e($name) ?></span></div>
