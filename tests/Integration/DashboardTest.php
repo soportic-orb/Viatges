@@ -136,7 +136,7 @@ final class DashboardTest extends HttpTestCase
         $this->post("/propostes/{$id}/guarda", ['back' => '/']);
         $this->assertSame('new', Db::first('SELECT status FROM proposals WHERE id = ?', [$id])['status']);
 
-        $this->assertRedirect($this->post("/propostes/{$id}/descarta", ['back' => '/']), '/');
+        $this->assertRedirect($this->post("/propostes/{$id}/descarta", ['back' => '/', 'reason' => 'dislike']), '/');
         $this->assertSame('discarded', Db::first('SELECT status FROM proposals WHERE id = ?', [$id])['status']);
         $this->assertStringNotContainsString('/propostes/' . $id . '"', $this->get('/')->body);
         $this->assertStringContainsString("/propostes/{$id}/restaura", $this->get('/escapades', ['descartades' => '1'])->body);
@@ -144,6 +144,51 @@ final class DashboardTest extends HttpTestCase
 
         $this->post("/propostes/{$id}/restaura", ['back' => '/escapades']);
         $this->assertSame('new', Db::first('SELECT status FROM proposals WHERE id = ?', [$id])['status']);
+    }
+
+    public function testMotiuDeDescartar(): void
+    {
+        $rows = $this->proposals();
+        [$been, $dislike, $later] = [(int) $rows[0]['id'], (int) $rows[1]['id'], (int) $rows[2]['id']];
+        $key = static fn (int $id): string => (string) Db::first('SELECT destination_key FROM proposals WHERE id = ?', [$id])['destination_key'];
+
+        // El modal amb els tres motius surt a les targetes.
+        $home = $this->get('/')->body;
+        $this->assertStringContainsString('name="reason" value="been"', $home);
+        $this->assertStringContainsString('name="reason" value="later"', $home);
+
+        // Sense motiu (o amb un de desconegut) no es descarta res.
+        $this->post("/propostes/{$been}/descarta", ['back' => '/']);
+        $this->post("/propostes/{$been}/descarta", ['back' => '/', 'reason' => 'fart']);
+        $this->assertSame('new', Db::first('SELECT status FROM proposals WHERE id = ?', [$been])['status']);
+
+        $this->post("/propostes/{$been}/descarta", ['back' => '/', 'reason' => 'been']);
+        $this->post("/propostes/{$dislike}/descarta", ['back' => '/', 'reason' => 'dislike']);
+        $this->post("/propostes/{$later}/descarta", ['back' => '/', 'reason' => 'later']);
+        foreach ([$been => 'been', $dislike => 'dislike', $later => 'later'] as $id => $reason) {
+            $row = Db::first('SELECT status, discard_reason FROM proposals WHERE id = ?', [$id]);
+            $this->assertSame(['discarded', $reason], [$row['status'], $row['discard_reason']]);
+        }
+
+        [$history, $committed, $laterHere] = FamilyContext::runAs($this->family, static function () use ($rows): array {
+            $repo = new \App\Repositories\Family\ProposalRepository();
+            $windowId = (int) Db::first('SELECT r.availability_window_id AS w FROM proposals p JOIN proposal_runs r ON r.id = p.proposal_run_id WHERE p.id = ?', [(int) $rows[2]['id']])['w'];
+            return [$repo->history(), $repo->committedKeys(), $repo->laterKeysForWindow($windowId)];
+        });
+        $avoid = array_column($history['discarded'], 'key');
+        // Ja hi hem estat i no ens agrada: no es tornen a proposar. Ja hi hem estat, en cap altre període.
+        $this->assertContains($key($been), $avoid);
+        $this->assertContains($key($dislike), $avoid);
+        $this->assertContains($key($been), $committed);
+        $this->assertNotContains($key($dislike), $committed);
+        // Per més endavant: fora de l'historial (es pot tornar a proposar), però no en aquestes mateixes dates.
+        $this->assertNotContains($key($later), $avoid);
+        $this->assertNotContains($key($later), $committed);
+        $this->assertSame([$key($later)], $laterHere);
+
+        // En recuperar-la, el motiu s'esborra.
+        $this->post("/propostes/{$later}/restaura", ['back' => '/']);
+        $this->assertNull(Db::first('SELECT discard_reason FROM proposals WHERE id = ?', [$later])['discard_reason']);
     }
 
     public function testLaTornadaNomesAcceptaCaminsLocals(): void

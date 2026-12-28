@@ -65,7 +65,7 @@ $priceLine = static function (array $it): string {
       <div><dt class="text-on-dark-soft"><?= e(t($p['total_is_estimate'] ? 'Total estimat' : 'Total')) ?></dt><dd class="font-display text-2xl font-semibold text-on-dark"><?= e(format_eur((int) $p['total_cents'])) ?></dd></div>
     </dl>
     <?php if ($p['status'] !== 'discarded'): ?>
-      <div class="flex items-center gap-2">
+      <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
         <form method="post" action="<?= e($self) ?>/guarda">
           <?= csrf_field() ?>
           <input type="hidden" name="back" value="<?= e($self) ?>">
@@ -83,11 +83,8 @@ $priceLine = static function (array $it): string {
           </form>
         <?php endif; ?>
         <?php if ($p['status'] !== 'saved'): ?>
-          <form method="post" action="<?= e($self) ?>/descarta">
-            <?= csrf_field() ?>
-            <input type="hidden" name="back" value="/">
-            <button type="submit" class="btn-on-dark"><?= icon('x', 'size-4') ?><?= e(t('Descarta')) ?></button>
-          </form>
+          <?= $view->partial('components.discard-dialog', ['id' => (int) $p['id'], 'name' => (string) $p['destination_name'], 'back' => '/',
+              'compact' => false, 'buttonClass' => 'btn-on-dark']) ?>
         <?php endif; ?>
       </div>
     <?php endif; ?>
