@@ -144,6 +144,43 @@ final class ProviderGatewayTest extends DatabaseTestCase
         $this->assertNull((new QuotaService())->denialReason('serpapi', new CallContext($this->familyA)));
     }
 
+    public function testUnaCercaSenseVolsNoEsDesaALaMemoriaCau(): void
+    {
+        $empty = new class () implements FlightProvider {
+            public int $calls = 0;
+
+            public function source(): string
+            {
+                return 'mock_flights';
+            }
+
+            public function quotaProvider(): string
+            {
+                return 'serpapi';
+            }
+
+            public function search(FlightQuery $query): array
+            {
+                $this->calls++;
+                return ['offers' => [], 'price_level' => null, 'typical_range_cents' => null, 'search_url' => null];
+            }
+        };
+        Providers::fake('flights', $empty);
+        $data = new TravelData();
+        $this->assertSame([], $data->flights($this->query(), new CallContext($this->familyA))->data['offers']);
+        $this->assertSame([], $data->flights($this->query(), new CallContext($this->familyA))->data['offers']);
+        $this->assertSame(2, $empty->calls, '«Torna a provar» torna a preguntar al proveïdor');
+        $this->assertSame(0, (int) Db::first('SELECT COUNT(*) AS n FROM cache_flights')['n']);
+
+        // Una llista buida desada abans (0.18.0) tampoc no compta com a fresca.
+        Providers::reset();
+        $data->flights($this->query(), new CallContext($this->familyA));
+        Db::query("UPDATE cache_flights SET response = JSON_SET(response, '$.offers', JSON_ARRAY())");
+        Providers::fake('flights', $empty);
+        $data->flights($this->query(), new CallContext($this->familyA));
+        $this->assertSame(3, $empty->calls);
+    }
+
     public function testProviderFailureFallsBackToEstimateAndNeverThrows(): void
     {
         $failing = new class () implements FlightProvider {

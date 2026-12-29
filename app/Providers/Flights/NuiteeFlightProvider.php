@@ -48,7 +48,16 @@ final class NuiteeFlightProvider implements FlightProvider
                 ['X-API-Key' => $key],
                 35.0
             );
-            $offers = array_merge($offers, self::normalize($response, $query->currency, $to));
+            $found = self::normalize($response, $query->currency, $to);
+            if ($found === []) {
+                // Diagnòstic sense dades personals: ruta, dates i quants viatges ha tornat Nuitee.
+                $journeys = 0;
+                foreach (self::groups($response) as $g) {
+                    $journeys += count((array) ($g['journeys'] ?? []));
+                }
+                \App\Core\Logger::log('info', "Nuitee: cap vol {$from}-{$to} {$query->outboundDate}/{$query->returnDate} ({$journeys} viatges a la resposta)", [], 'providers');
+            }
+            $offers = array_merge($offers, $found);
         }
         usort($offers, static fn (array $a, array $b): int => $a['price_cents'] <=> $b['price_cents']);
         $offers = array_slice($offers, 0, self::MAX_OFFERS);
@@ -62,11 +71,13 @@ final class NuiteeFlightProvider implements FlightProvider
     public static function body(FlightQuery $query, string $from, string $to): array
     {
         [$adults, $children, $infants] = self::split($query->adults, $query->childAges);
-        $legs = [['origin' => $from, 'destination' => $to, 'date' => $query->outboundDate]];
+        // Anada i tornada: la tornada s'ha de marcar INBOUND (si no, el proveïdor la tracta com una segona anada).
+        $legs = [['origin' => $from, 'destination' => $to, 'date' => $query->outboundDate, 'direction' => 'OUTBOUND']];
         if ($query->returnDate !== null) {
-            $legs[] = ['origin' => $to, 'destination' => $from, 'date' => $query->returnDate];
+            $legs[] = ['origin' => $to, 'destination' => $from, 'date' => $query->returnDate, 'direction' => 'INBOUND'];
         }
-        $body = ['legs' => $legs, 'adults' => $adults, 'currency' => $query->currency, 'cabinClass' => 'ECONOMY'];
+        $body = ['legs' => $legs, 'adults' => $adults, 'currency' => $query->currency, 'country' => 'ES',
+            'cabinClass' => 'ECONOMY', 'sort' => ['sortBy' => 'price', 'sortOrder' => 'asc']];
         if ($children !== []) {
             $body += ['children' => count($children), 'childrenAges' => $children];
         }
@@ -107,7 +118,7 @@ final class NuiteeFlightProvider implements FlightProvider
             throw new ProviderException('Nuitee: ' . mb_substr((string) ($response['error']['message'] ?? 'error'), 0, 120));
         }
         $out = [];
-        foreach ((array) ($response['data'] ?? []) as $group) {
+        foreach (self::groups($response) as $group) {
             foreach ((array) ($group['journeys'] ?? []) as $journey) {
                 $offer = self::cheapest($journey);
                 if ($offer === null) {
@@ -140,6 +151,20 @@ final class NuiteeFlightProvider implements FlightProvider
             }
         }
         return array_values(array_filter($out, static fn (array $o): bool => $o['offer_id'] !== ''));
+    }
+
+    /**
+     * Grups de resultats: `data` és una llista de grups amb `journeys` (o directament un grup).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function groups(array $response): array
+    {
+        $data = $response['data'] ?? [];
+        if (is_array($data) && isset($data['journeys'])) {
+            return [$data];
+        }
+        return array_values(array_filter((array) $data, 'is_array'));
     }
 
     /** @param array<string, mixed> $journey */

@@ -28,7 +28,9 @@ final class NuiteeTest extends TestCase
     {
         $q = new FlightQuery(['BCN'], ['LIS'], '2027-01-28', '2027-01-30', 2, [6, 1]);
         $body = NuiteeFlightProvider::body($q, 'BCN', 'LIS');
-        $this->assertSame([['origin' => 'BCN', 'destination' => 'LIS', 'date' => '2027-01-28'], ['origin' => 'LIS', 'destination' => 'BCN', 'date' => '2027-01-30']], $body['legs']);
+        $this->assertSame([['origin' => 'BCN', 'destination' => 'LIS', 'date' => '2027-01-28', 'direction' => 'OUTBOUND'],
+            ['origin' => 'LIS', 'destination' => 'BCN', 'date' => '2027-01-30', 'direction' => 'INBOUND']], $body['legs']);
+        $this->assertSame('ES', $body['country']);
         $this->assertSame(2, $body['adults']);
         $this->assertSame([6], $body['childrenAges']);
         $this->assertSame([1], $body['infantAges']);
