@@ -49,6 +49,7 @@ final class MockHotelProvider implements HotelProvider
                 'thumbnail' => null,
                 'link' => $query->searchUrl(),
                 'property_token' => 'mock-' . substr(hash('sha256', $name . $seed), 0, 12),
+                'hotel_id' => 'mock-' . substr(hash('sha256', $name . $seed), 0, 12),
                 'offer_source' => 'Simulat',
             ];
         }

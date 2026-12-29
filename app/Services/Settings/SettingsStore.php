@@ -30,6 +30,7 @@ final class SettingsStore
         'serpapi_key' => ['path' => 'providers.serpapi.key', 'type' => 'secret'],
         'availability_mode' => ['path' => 'providers.drivers.availability', 'type' => 'mode'],
         'liteapi_key' => ['path' => 'providers.liteapi.key', 'type' => 'secret'],
+        'booking_mode' => ['path' => 'providers.drivers.booking', 'type' => 'mode'],
         'routes_mode' => ['path' => 'providers.drivers.routes', 'type' => 'mode'],
         'ors_key' => ['path' => 'providers.ors.key', 'type' => 'secret'],
         'fuel_mode' => ['path' => 'providers.drivers.fuel', 'type' => 'mode'],

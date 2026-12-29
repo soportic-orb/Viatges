@@ -332,6 +332,9 @@ final class ProposalsController extends Controller
             'composition' => json_decode((string) ($p['composition'] ?? 'null'), true),
             'flights' => json_decode((string) ($p['flights'] ?? 'null'), true),
             'canSearchFlights' => self::canSearchFlights($p),
+            // Reserves amb Nuitee (0.18.0): qualsevol membre, només viatges que encara no han començat.
+            'canBook' => $p['status'] !== 'discarded' && (string) $p['starts_on'] >= self::today(),
+            'bookings' => (new \App\Repositories\Family\BookingRepository())->forProposal((int) $p['id']),
             // MySQL reordena les claus dels objectes JSON: es mostren en l'ordre de Scorer::LABELS.
             'breakdown' => array_filter(array_map(
                 static fn (string $k): ?array => $stored[$k] ?? null,

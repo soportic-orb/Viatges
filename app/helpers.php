@@ -117,11 +117,24 @@ if (!function_exists('format_eur')) {
 }
 
 if (!function_exists('old')) {
-    /** Valor enviat abans d'un error de validació. */
+    /** Valor enviat abans d'un error de validació. Accepta camps niats: «pax.3.first_name» o «pax[3][first_name]». */
     function old(string $key, mixed $default = ''): mixed
     {
         $old = \App\Core\Session::getFlash('_old', []);
-        return is_array($old) && array_key_exists($key, $old) ? $old[$key] : $default;
+        if (!is_array($old)) {
+            return $default;
+        }
+        if (array_key_exists($key, $old)) {
+            return $old[$key];
+        }
+        $value = $old;
+        foreach (explode('.', str_replace(['][', '[', ']'], ['.', '.', ''], $key)) as $part) {
+            if (!is_array($value) || !array_key_exists($part, $value)) {
+                return $default;
+            }
+            $value = $value[$part];
+        }
+        return $value;
     }
 }
 
@@ -130,6 +143,7 @@ if (!function_exists('field_error')) {
     function field_error(string $key): ?string
     {
         $errors = \App\Core\Session::getFlash('_errors', []);
+        $key = isset($errors[$key]) ? $key : str_replace(['][', '[', ']'], ['.', '.', ''], $key);
         return is_array($errors) && isset($errors[$key]) ? (string) $errors[$key] : null;
     }
 }

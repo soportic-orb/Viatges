@@ -17,6 +17,6 @@ final class FamilyTables
         'travelers', 'preferences', 'transport_profiles', 'availability_windows',
         'proposal_runs', 'proposals', 'proposal_items', 'price_watches',
         'price_history', 'votes', 'comments', 'trips_done', 'activity_plans', 'activities_custom', 'family_photo_pins',
-        'family_holidays', 'shares',
+        'family_holidays', 'shares', 'bookings',
     ];
 }

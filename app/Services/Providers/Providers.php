@@ -14,8 +14,12 @@ use App\Providers as P;
 final class Providers
 {
     private const MAP = [
-        'flights' => ['mock' => P\Flights\MockFlightProvider::class, 'real' => P\Flights\SerpApiFlightProvider::class],
-        'hotels' => ['mock' => P\Hotels\MockHotelProvider::class, 'real' => P\Hotels\SerpApiHotelProvider::class],
+        // 0.18.0: el mode real de vols i hotels és Nuitee (es poden reservar); SerpApi queda amb el mode «serpapi».
+        'flights' => ['mock' => P\Flights\MockFlightProvider::class, 'real' => P\Flights\NuiteeFlightProvider::class,
+            'serpapi' => P\Flights\SerpApiFlightProvider::class],
+        'hotels' => ['mock' => P\Hotels\MockHotelProvider::class, 'real' => P\Hotels\LiteApiHotelProvider::class,
+            'serpapi' => P\Hotels\SerpApiHotelProvider::class],
+        'booking' => ['mock' => P\Booking\MockBookingProvider::class, 'real' => P\Booking\NuiteeBookingProvider::class],
         'availability' => ['mock' => P\Availability\MockAvailabilityProvider::class, 'real' => P\Availability\LiteApiAvailabilityProvider::class],
         'routes' => ['mock' => P\Routes\MockRouteProvider::class, 'real' => P\Routes\OrsRouteProvider::class],
         'fuel' => ['mock' => P\Fuel\MockFuelProvider::class, 'real' => P\Fuel\OpenDataFuelProvider::class],
@@ -66,13 +70,19 @@ final class Providers
         if (isset(self::$fakes[$area])) {
             return self::$fakes[$area];
         }
-        $class = self::MAP[$area][self::isReal($area) ? 'real' : 'mock'];
+        $mode = (string) Config::get("providers.drivers.{$area}", 'mock');
+        $class = self::MAP[$area][isset(self::MAP[$area][$mode]) && $mode !== 'real' ? $mode : (self::isReal($area) ? 'real' : 'mock')];
         return new $class();
     }
 
     public static function flights(): P\Flights\FlightProvider
     {
         return self::make('flights');
+    }
+
+    public static function booking(): P\Booking\BookingProvider
+    {
+        return self::make('booking');
     }
 
     public static function hotels(): P\Hotels\HotelProvider

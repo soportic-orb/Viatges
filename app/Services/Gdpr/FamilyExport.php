@@ -38,7 +38,7 @@ final class FamilyExport
             ),
         ];
         foreach ((new FamilyDataRepository())->dump() as $table => $rows) {
-            $files["dades/{$table}.json"] = $rows;
+            $files["dades/{$table}.json"] = self::readable($table, $rows);
         }
 
         $tmp = Config::basePath('storage/tmp/export-' . bin2hex(random_bytes(8)) . '.zip');
@@ -64,5 +64,29 @@ final class FamilyExport
         }
         $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower((string) iconv('UTF-8', 'ASCII//TRANSLIT', (string) ($family['name'] ?? 'familia')))), '-');
         return ['filename' => 'viatges-' . ($slug !== '' ? $slug : 'familia') . '-' . gmdate('Ymd') . '.zip', 'content' => $content];
+    }
+
+    /**
+     * Dades de viatge desxifrades (són de la família) i sense els secrets de pagament de les reserves.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function readable(string $table, array $rows): array
+    {
+        return array_map(static function (array $r) use ($table): array {
+            if ($table === 'travelers' && array_key_exists('travel_doc', $r)) {
+                $r['travel_doc'] = \App\Services\Booking\TravelDocuments::open($r['travel_doc']) ?: null;
+            }
+            if ($table === 'bookings') {
+                unset($r['payment_secret']);
+                $details = is_string($r['details'] ?? null) ? json_decode($r['details'], true) : ($r['details'] ?? null);
+                if (is_array($details)) {
+                    unset($details['holder_sealed']);
+                    $r['details'] = $details;
+                }
+            }
+            return $r;
+        }, $rows);
     }
 }

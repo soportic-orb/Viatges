@@ -356,7 +356,7 @@ return [
     'El preu del viatge a :destination (:start – :end) ha baixat un :pct %.' => 'El precio del viaje a :destination (:start – :end) ha bajado un :pct %.',
     'Quan el vas començar a vigilar' => 'Cuando empezaste a vigilarlo',
     'Ara' => 'Ahora',
-    'Són preus consultats avui; poden tornar a canviar. Viatges no reserva res: la reserva es fa a la web del proveïdor.' => 'Son precios consultados hoy; pueden volver a cambiar. Viatges no reserva nada: la reserva se hace en la web del proveedor.',
+    'Són preus consultats avui; poden tornar a canviar.' => 'Son precios consultados hoy; pueden volver a cambiar.',
     'Reps aquest avís perquè vigiles aquesta proposta amb un llindar del :threshold %. Pots canviar-lo o deixar de vigilar-la des de «Guardats».' => 'Recibes este aviso porque vigilas esta propuesta con un umbral del :threshold %. Puedes cambiarlo o dejar de vigilarla desde «Guardados».',
     'Teniu una escapada al calendari del :start al :end i us hem preparat aquestes idees:' => 'Tenéis una escapada en el calendario del :start al :end y os hemos preparado estas ideas:',
     'preu estimat' => 'precio estimado',

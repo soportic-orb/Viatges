@@ -7,6 +7,7 @@
  * @var array<string, mixed>|null $flights
  * @var bool $canSearchFlights
  * @var string $self
+ * @var bool $canBook
  */
 $offers = array_values((array) ($flights['offers'] ?? []));
 if ($offers === [] && !$canSearchFlights) {
@@ -50,7 +51,10 @@ $searchUrl = (string) ($flights['search_url'] ?? '');
       <?php if (!empty($flights['is_estimate'])): ?> <?= e(t('Última consulta coneguda.')) ?><?php endif; ?>
     </p>
     <?php
-    $renderOffer = static function (array $o) use ($hhmm, $duration): string {
+    // Reserva del vol amb Nuitee (0.18.0): només les ofertes amb identificador i encara no caducades.
+    $canBook = !empty($canBook);
+    $renderOffer = static function (array $o, int $n) use ($hhmm, $duration, $canBook, $self): string {
+        $bookable = $canBook && !empty($o['offer_id']) && (empty($o['expires_at']) || strtotime((string) $o['expires_at']) > time());
         $legs = array_values((array) ($o['legs'] ?? []));
         $first = $legs[0] ?? []; $last = $legs[count($legs) - 1] ?? [];
         $stops = (int) ($o['stops'] ?? max(0, count($legs) - 1));
@@ -70,20 +74,25 @@ $searchUrl = (string) ($flights['search_url'] ?? '');
                 <?php if ($numbers !== []): ?><li><?= e(implode(' · ', $numbers)) ?></li><?php endif; ?>
               </ul>
             </div>
-            <p class="font-display text-2xl font-semibold"><?= e(format_eur((int) ($o['price_cents'] ?? 0))) ?></p>
+            <div class="text-right">
+              <p class="font-display text-2xl font-semibold"><?= e(format_eur((int) ($o['price_cents'] ?? 0))) ?></p>
+              <?php if ($bookable): ?>
+                <a href="<?= e($self) ?>/vols/<?= $n + 1 ?>/reserva" class="btn-primary mt-2 text-sm"><?= icon('plane', 'size-4') ?><?= e(t('Reserva')) ?><span class="sr-only"> (<?= e((string) ($o['airline'] ?? '')) ?>)</span></a>
+              <?php endif; ?>
+            </div>
           </div>
         </li>
         <?php return (string) ob_get_clean();
     };
     ?>
     <ul class="mt-3 grid gap-3">
-      <?php foreach (array_slice($offers, 0, 3) as $o): ?><?= $renderOffer($o) ?><?php endforeach; ?>
+      <?php foreach (array_slice($offers, 0, 3, true) as $n => $o): ?><?= $renderOffer($o, (int) $n) ?><?php endforeach; ?>
     </ul>
     <?php if (count($offers) > 3): ?>
       <details class="mt-3">
         <summary class="btn-ghost cursor-pointer list-none text-sm"><?= icon('plus', 'size-4') ?><?= e(t('Mostra\'n :n més', ['n' => count($offers) - 3])) ?></summary>
         <ul class="mt-3 grid gap-3">
-          <?php foreach (array_slice($offers, 3) as $o): ?><?= $renderOffer($o) ?><?php endforeach; ?>
+          <?php foreach (array_slice($offers, 3, null, true) as $n => $o): ?><?= $renderOffer($o, (int) $n) ?><?php endforeach; ?>
         </ul>
       </details>
     <?php endif; ?>

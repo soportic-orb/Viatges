@@ -12,6 +12,7 @@ use App\Http\Controllers\Controller;
 use App\Repositories\Family\TravelerRepository;
 use App\Repositories\FamilyRepository;
 use App\Services\AuditLog;
+use App\Services\Booking\TravelDocuments;
 use App\Services\Family\Age;
 use DateTimeImmutable;
 
@@ -35,7 +36,7 @@ final class TravelersController extends Controller
     {
         [$data, $errors] = $this->validate($request, null);
         if ($errors !== []) {
-            return $this->invalid('/familia/viatgers/nou', $errors, $request->all());
+            return $this->invalid('/familia/viatgers/nou', $errors, self::safeOld($request));
         }
         $id = $this->travelers->insert($data);
         AuditLog::record('traveler.created', 'traveler', $id, ['kind' => $data['kind']]);
@@ -53,9 +54,12 @@ final class TravelersController extends Controller
         $id = (int) $traveler['id'];
         [$data, $errors] = $this->validate($request, $id);
         if ($errors !== []) {
-            return $this->invalid("/familia/viatgers/{$id}/edita", $errors, $request->all());
+            return $this->invalid("/familia/viatgers/{$id}/edita", $errors, self::safeOld($request));
         }
         $this->travelers->update($id, $data);
+        if (($data['travel_doc'] ?? null) !== $traveler['travel_doc']) {
+            AuditLog::record('traveler.travel_doc_saved', 'traveler', $id, []);
+        }
         return $this->redirect('/familia', t('S\'han desat els canvis.'));
     }
 
@@ -80,6 +84,7 @@ final class TravelersController extends Controller
         return $this->view('family.traveler-form', [
             'title' => $traveler ? t('Edita el viatger') : t('Nou viatger'),
             'traveler' => $traveler,
+            'doc' => TravelDocuments::open($traveler['travel_doc'] ?? null),
             'members' => $this->linkableMembers($traveler ? (int) $traveler['id'] : null),
             'years' => array_combine(range($year, $year - self::MAX_CHILD_AGE), range($year, $year - self::MAX_CHILD_AGE)),
         ]);
@@ -149,6 +154,27 @@ final class TravelersController extends Controller
             }
             $data['user_id'] = $userId;
         }
+        // Dades de viatge opcionals (0.18.0): només per reservar vols; es desen xifrades.
+        [$doc, $docErrors] = TravelDocuments::clean((array) $request->input('doc', []), $data);
+        foreach ($docErrors as $field => $message) {
+            $errors['doc.' . $field] = $message;
+        }
+        $data['travel_doc'] = array_filter($doc, static fn (string $v): bool => $v !== '') !== [] ? TravelDocuments::seal($doc) : null;
+        if ($travelerId !== null && $data['travel_doc'] !== null) {
+            // Si les dades no han canviat, es manté el xifrat desat (evita auditar un canvi inexistent).
+            $current = $this->travelers->find($travelerId);
+            if ($current !== null && TravelDocuments::open($current['travel_doc'] ?? null) == array_filter($doc, static fn (string $v): bool => $v !== '')) {
+                $data['travel_doc'] = $current['travel_doc'];
+            }
+        }
         return [$data, $errors];
+    }
+
+    /** @return array<string, mixed> Entrada per tornar al formulari, sense el número de document */
+    private static function safeOld(Request $request): array
+    {
+        $old = $request->all();
+        unset($old['doc']['doc_number']);
+        return $old;
     }
 }

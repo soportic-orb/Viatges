@@ -27,6 +27,8 @@ return [
         'wikimedia' => (string) Config::env('PROVIDER_WIKIMEDIA', ''),
         'geocoder' => (string) Config::env('PROVIDER_GEOCODER', ''),
         'ai' => (string) Config::env('PROVIDER_AI', 'mock'),
+        // 0.18.0: reserves d'hotels i vols amb Nuitee (LiteAPI). mock: flux complet amb pagament simulat.
+        'booking' => (string) Config::env('PROVIDER_BOOKING', 'mock'),
     ],
 
     'http' => [
@@ -63,6 +65,10 @@ return [
     'liteapi' => [
         'key' => (string) Config::env('LITEAPI_KEY', ''),
         'base_url' => 'https://api.liteapi.travel/v3.0',
+        // Prebook, reserva i cancel·lació d'hotels (0.18.0).
+        'book_url' => 'https://book.liteapi.travel/v3.0',
+        // Formulari de pagament de Nuitee (carrega Stripe des de js.stripe.com).
+        'payment_sdk_url' => 'https://payment-wrapper.liteapi.travel/dist/liteAPIPayment.js?v=a1',
         'guest_nationality' => 'ES',
     ],
     // ORS va migrar a api.heigit.org el 24-11-2026 (l'antic api.openrouteservice.org retorna 410).

@@ -580,6 +580,8 @@ final class Engine
         usort($top, static fn (array $a, array $b): int => (int) $a['total_cents'] <=> (int) $b['total_cents']);
         return array_map(static fn (array $h): array => [
             'name' => (string) $h['name'],
+            // 0.18.0: identificador de Nuitee (o del simulador) per poder reservar l'hotel des de la proposta.
+            'hotel_id' => isset($h['hotel_id']) ? (string) $h['hotel_id'] : null,
             'kind' => $h['kind'] ?? null,
             'rating' => $h['rating'] ?? null,
             'reviews' => $h['reviews'] ?? null,
