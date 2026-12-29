@@ -52,6 +52,10 @@ final class ProviderGateway
         $hash = SharedCache::hash($source, $query);
         $cached = $this->cache->get($scope, $source, $hash);
 
+        // Una resposta desada que ja no es desaria (p. ex. una llista buida d'abans de 0.18.1) no compta com a fresca.
+        if ($cached !== null && $cached['fresh'] && $cacheable !== null && !$cacheable($cached['response'])) {
+            $cached['fresh'] = false;
+        }
         if ($cached !== null && $cached['fresh']) {
             UsageRecorder::record($provider, $source, $ctx->familyId, $ctx->purpose, true, 'ok');
             return new ProviderResult($cached['response'], true, false, self::date($cached['fetched_at']));

@@ -35,7 +35,9 @@ final class TravelData
         $p = Providers::flights();
         return $this->gateway->fetch('flights', $p->source(), $p->quotaProvider(), $query->toArray(), self::ttl('flights'),
             fn (): array => $p->search($query), $ctx,
-            fn (array $d): ?int => isset($d['offers'][0]['price_cents']) ? (int) $d['offers'][0]['price_cents'] : null);
+            fn (array $d): ?int => isset($d['offers'][0]['price_cents']) ? (int) $d['offers'][0]['price_cents'] : null,
+            // Una cerca sense vols no es desa: «Torna a provar» ha de tornar a preguntar al proveïdor.
+            fn (array $d): bool => ($d['offers'] ?? []) !== []);
     }
 
     public function hotels(HotelQuery $query, CallContext $ctx): ProviderResult
@@ -43,7 +45,8 @@ final class TravelData
         $p = Providers::hotels();
         return $this->gateway->fetch('hotels', $p->source(), $p->quotaProvider(), $query->toArray(), self::ttl('hotels'),
             fn (): array => $p->search($query), $ctx,
-            fn (array $d): ?int => isset($d['hotels'][0]['total_cents']) ? (int) $d['hotels'][0]['total_cents'] : null);
+            fn (array $d): ?int => isset($d['hotels'][0]['total_cents']) ? (int) $d['hotels'][0]['total_cents'] : null,
+            fn (array $d): bool => ($d['hotels'] ?? []) !== []);
     }
 
     /** Disponibilitat real: només en guardar una proposta o amb «Verificar disponibilitat». */

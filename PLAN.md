@@ -717,6 +717,16 @@ Disseny:
 - Correcció de passada: a la capçalera, la icona de «Guardats» (i ara la de «Reserves») es veia també al mòbil perquè `hidden` i `inline-flex` anaven juntes; ara són només d'escriptori i al mòbil són al menú.
 - Pendent de verificar amb una clau real (`sand_…`): la forma exacta de les respostes de `/flights/rates`, `/flights/verify` i de les cancel·lacions de vols, i els dominis de la CSP del formulari de pagament.
 
+### Després de 0.18.0 — Cerca de vols amb Nuitee (0.18.1)
+
+Problema reportat per l'usuari (29-12-2026): amb Nuitee activat, «Busca vols» no trobava cap vol i el text de la secció encara deia que es buscaven a Google Flights.
+
+- Documentació tornada a consultar el 29-12-2026: https://docs.nuitee.com/reference/post_flights-rates i https://docs.nuitee.com/docs/search-flights-rates.md. En una cerca d'anada i tornada, cada cama porta `direction` (`OUTBOUND` / `INBOUND`); sense, el proveïdor la tracta com una anada. Ara s'envia, juntament amb `country: ES` (punt de venda) i l'ordre per preu. Una cerca sense resultats torna HTTP 200 amb `journeys` buit (també per dates fora de la finestra d'11 mesos o errors del proveïdor).
+- Una cerca sense vols (o sense hotels) ja no es desa a la memòria cau compartida: abans quedava 24 h i «Torna a provar» tornava el buit sense preguntar al proveïdor. Les llistes buides desades abans es tracten com a caducades.
+- Quan Nuitee no torna cap vol, el registre `providers` anota la ruta, les dates i quants viatges ha tornat la resposta (sense dades personals), per poder-ho diagnosticar.
+- Text de la secció «Vols» sense referència a Google Flights (l'enllaç «Mira-ho a Google Flights» es manté com a alternativa).
+- Pendent: amb la clau de proves, les dades de vols de Nuitee són limitades i poden no tenir rutes per a totes les dates.
+
 ## 13. Decisions preses
 
 Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):

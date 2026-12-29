@@ -162,7 +162,7 @@ return [
     'S\'ha trobat :n vol.' => 'Se ha encontrado :n vuelo.',
     'S\'han trobat :n vols.' => 'Se han encontrado :n vuelos.',
     'Vols' => 'Vuelos',
-    'Voleu veure quins vols hi ha per a aquestes dates? Els buscarem a Google Flights.' => '¿Queréis ver qué vuelos hay para estas fechas? Los buscaremos en Google Flights.',
+    'Voleu veure quins vols hi ha per a aquestes dates? Us els busquem ara, amb el preu per a tota la família.' => '¿Queréis ver qué vuelos hay para estas fechas? Os los buscamos ahora, con el precio para toda la familia.',
     'Busca vols' => 'Buscar vuelos',
     ':origins – :airport · preu d\'anada i tornada per a tota la família; horaris del vol d\'anada.' => ':origins – :airport · precio de ida y vuelta para toda la familia; horarios del vuelo de ida.',
     'Última consulta coneguda.' => 'Última consulta conocida.',

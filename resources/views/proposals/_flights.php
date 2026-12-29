@@ -1,6 +1,6 @@
 <?php
 /**
- * Vols de la proposta (0.17.0): llista de Google Flights (SerpApi) desada a `proposals.flights`. A les propostes en
+ * Vols de la proposta (0.17.0): llista de vols (Nuitee des de 0.18.0; abans Google Flights via SerpApi) desada a `proposals.flights`. A les propostes en
  * avió ve de la generació; a la resta, del botó «Busca vols», que només gasta quota quan la família el prem.
  *
  * @var array<string, mixed> $p
@@ -15,7 +15,7 @@ if ($offers === [] && !$canSearchFlights) {
 }
 $hhmm = static fn (string $dt): string => strlen($dt) >= 16 ? substr($dt, 11, 5) : $dt;
 $duration = static fn (int $min): string => $min >= 60 ? sprintf('%d h %02d min', intdiv($min, 60), $min % 60) : sprintf('%d min', $min);
-// Mentre SerpApi respon (uns segons), el botó es desactiva i diu «Buscant vols…».
+// Mentre el proveïdor respon (uns segons), el botó es desactiva i diu «Buscant vols…».
 $searchForm = static function (string $label, string $class) use ($self): string {
     return '<form method="post" action="' . e($self) . '/vols" x-data="busySubmit" @submit="submit">' . csrf_field()
         . '<button type="submit" class="' . e($class) . '" :disabled="busy" :aria-busy="busy">' . icon('plane', 'size-4')
@@ -40,7 +40,7 @@ $searchUrl = (string) ($flights['search_url'] ?? '');
   <?php endif; ?>
   <?php if ($offers === []): ?>
     <div class="panel mt-3 flex flex-wrap items-center justify-between gap-4">
-      <p class="text-ink-soft"><?= e(t('Voleu veure quins vols hi ha per a aquestes dates? Els buscarem a Google Flights.')) ?></p>
+      <p class="text-ink-soft"><?= e(t('Voleu veure quins vols hi ha per a aquestes dates? Us els busquem ara, amb el preu per a tota la família.')) ?></p>
       <?= $searchForm($lastError !== null ? t('Torna a provar') : t('Busca vols'), 'btn-primary') ?>
     </div>
   <?php else: ?>
