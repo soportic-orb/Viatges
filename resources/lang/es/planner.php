@@ -174,6 +174,10 @@ return [
     'Mira-ho a Google Flights' => 'Míralo en Google Flights',
     'Torna a buscar' => 'Volver a buscar',
     'fins a' => 'hasta',
+    'El servei de vols no ha respost. Torneu-ho a provar més tard o mireu-ho directament a Google Flights.' => 'El servicio de vuelos no ha respondido. Volved a intentarlo más tarde o miradlo directamente en Google Flights.',
+    'Última cerca: :date' => 'Última búsqueda: :date',
+    'Buscant vols…' => 'Buscando vuelos…',
+    'Torna a provar' => 'Volver a intentarlo',
     // 0.16.0: motiu de descartar una proposta.
     'Ja hi hem estat' => 'Ya hemos estado',
     'No ens agrada' => 'No nos gusta',

@@ -30,6 +30,7 @@ use App\Http\Controllers\Media\PhotoController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\Sharing\SharingController;
 use App\Http\Controllers\Planner\ActivitiesController;
+use App\Http\Controllers\Planner\BookingsController;
 use App\Http\Controllers\Planner\DashboardController;
 use App\Http\Controllers\Planner\FollowController;
 use App\Http\Controllers\Planner\MapController;
@@ -130,6 +131,20 @@ return static function (Router $router): void {
                 $r->post('/activitats/{id:\d+}/amaga', [ActivitiesController::class, 'hide']);
                 $r->post('/activitats/{id:\d+}/mostra', [ActivitiesController::class, 'show']);
                 $r->post('/activitats/propies/{id:\d+}/esborra', [ActivitiesController::class, 'destroy']);
+                // Reserves d'hotels i vols amb Nuitee (0.18.0): qualsevol membre de la família.
+                $r->get('/reserves', [BookingsController::class, 'index'], 'bookings');
+                $r->get('/reserves/{id:\d+}', [BookingsController::class, 'show'], 'bookings.show');
+                $r->get('/reserves/{id:\d+}/pagament', [BookingsController::class, 'payment'], 'bookings.payment');
+                $r->get('/reserves/{id:\d+}/confirma', [BookingsController::class, 'confirm']);
+                $r->post('/reserves/{id:\d+}/confirma', [BookingsController::class, 'confirm']);
+                $r->get('/reserves/{id:\d+}/cancela', [BookingsController::class, 'cancelForm'], 'bookings.cancel');
+                $r->post('/reserves/{id:\d+}/cancela', [BookingsController::class, 'cancel']);
+                $r->post('/reserves/{id:\d+}/anula', [BookingsController::class, 'abandon']);
+                $r->get('/propostes/{id:\d+}/hotels', [BookingsController::class, 'hotels'], 'bookings.hotels');
+                $r->get('/propostes/{id:\d+}/hotels/{hotel:[A-Za-z0-9_-]+}', [BookingsController::class, 'hotel'], 'bookings.hotel');
+                $r->post('/propostes/{id:\d+}/hotels/{hotel:[A-Za-z0-9_-]+}', [BookingsController::class, 'startHotel']);
+                $r->get('/propostes/{id:\d+}/vols/{n:\d+}/reserva', [BookingsController::class, 'flight'], 'bookings.flight');
+                $r->post('/propostes/{id:\d+}/vols/{n:\d+}/reserva', [BookingsController::class, 'startFlight']);
                 // Mapa amb viatges, escapades i activitats de la família.
                 $r->get('/mapa', [MapController::class, 'index'], 'map');
 

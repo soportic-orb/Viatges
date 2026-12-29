@@ -7,6 +7,8 @@
  * @var array<string, string> $lodgingTypes
  * @var array<string, mixed>|null $composition
  * @var \Closure $priceLine
+ * @var bool $canBook La proposta encara es pot reservar (0.18.0)
+ * @var string $self
  */
 use App\Services\Engine\ProposalPresenter;
 
@@ -29,6 +31,9 @@ use App\Services\Engine\ProposalPresenter;
                   <p class="text-xs text-ink-soft"><?= e($l['price_kind'] === 'consulted' ? t('Consultat el :date', ['date' => format_datetime($l['consulted_at'])]) : t('Preu estimat')) ?></p>
                 </div>
               </div>
+              <?php if (!empty($canBook) && !empty($d['hotel_id'])): ?>
+                <a href="<?= e($self) ?>/hotels/<?= e(rawurlencode((string) $d['hotel_id'])) ?>" class="btn-primary mt-3 text-sm"><?= icon('bed', 'size-4') ?><?= e(t('Reserva')) ?><span class="sr-only"> (<?= e($lTitle) ?>)</span></a>
+              <?php endif; ?>
               <?php if ($l['booking_url']): ?>
                 <a href="<?= e($l['booking_url']) ?>" rel="noopener noreferrer" target="_blank" class="btn-ghost mt-3 text-sm"><?= icon('external-link', 'size-4') ?><?= e(t('Mira-ho al proveïdor')) ?><span class="sr-only"> <?= e(t('(:name, s\'obre en una pestanya nova)', ['name' => $lTitle])) ?></span></a>
               <?php endif; ?>

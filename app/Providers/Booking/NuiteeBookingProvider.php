@@ -1,0 +1,352 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers\Booking;
+
+use App\Core\Config;
+use App\Providers\Flights\NuiteeFlightProvider;
+use App\Providers\Http\HttpClient;
+use App\Providers\ProviderException;
+
+/**
+ * Reserves reals amb Nuitee (LiteAPI v3.0). Pagament sempre amb el formulari de Nuitee (`usePaymentSdk`) i
+ * reserva amb `payment.method = TRANSACTION_ID`: la plataforma no veu mai cap targeta.
+ * Les crides no es reintenten soles (HttpClient::sendOnce) per no duplicar reserves.
+ * Documentació consultada el 29-12-2026: vegeu PLAN.md (secció de 0.18.0).
+ */
+final class NuiteeBookingProvider implements BookingProvider
+{
+    /** Codis d'error de Nuitee → tipus d'error per a la interfície. */
+    private const ERRORS = [
+        408 => 'expired', 4002 => 'expired', 42004 => 'expired', 43004 => 'expired', 43015 => 'expired',
+        43017 => 'expired', 43019 => 'expired', 40042 => 'expired',
+        52020 => 'price_changed', 52021 => 'price_changed',
+        2014 => 'payment',
+        40901 => 'rejected', 40906 => 'rejected', 45035 => 'rejected', 59099 => 'unavailable',
+    ];
+
+    public function __construct(private readonly HttpClient $http = new HttpClient())
+    {
+    }
+
+    public function paymentMode(): string
+    {
+        return str_starts_with($this->key(), 'sand') ? 'sandbox' : 'live';
+    }
+
+    public function hotelOffers(string $hotelId, string $checkIn, string $checkOut, int $adults, array $childAges, string $currency): array
+    {
+        $r = $this->call('POST', $this->api('/hotels/rates'), [
+            'hotelIds' => [$hotelId],
+            'occupancies' => [['adults' => $adults, 'children' => array_values($childAges)]],
+            'currency' => $currency,
+            'guestNationality' => (string) Config::get('providers.liteapi.guest_nationality', 'ES'),
+            'checkin' => $checkIn,
+            'checkout' => $checkOut,
+            'timeout' => 12,
+            'maxRatesPerHotel' => 10,
+            'includeHotelData' => true,
+        ], [2001 => 'none']);
+        return self::normalizeHotelOffers($r, $hotelId, $currency);
+    }
+
+    /** @param array<string, mixed> $r */
+    public static function normalizeHotelOffers(array $r, string $hotelId, string $currency): array
+    {
+        $hotel = ['name' => '', 'address' => null, 'photo' => null];
+        foreach (array_merge((array) ($r['hotels'] ?? []), (array) ($r['data'] ?? [])) as $h) {
+            $info = is_array($h['hotel'] ?? null) ? $h['hotel'] : $h;
+            if ((string) ($info['id'] ?? $h['hotelId'] ?? '') === $hotelId && !empty($info['name'])) {
+                $hotel = ['name' => (string) $info['name'], 'address' => isset($info['address']) ? (string) $info['address'] : null,
+                    'photo' => isset($info['main_photo']) ? (string) $info['main_photo'] : (isset($info['mainPhoto']) ? (string) $info['mainPhoto'] : null)];
+            }
+        }
+        $offers = [];
+        foreach ((array) ($r['data'] ?? []) as $entry) {
+            if ((string) ($entry['hotelId'] ?? '') !== $hotelId) {
+                continue;
+            }
+            foreach ((array) ($entry['roomTypes'] ?? []) as $roomType) {
+                $offerId = (string) ($roomType['offerId'] ?? '');
+                $rates = array_values(array_filter((array) ($roomType['rates'] ?? []), 'is_array'));
+                if ($offerId === '' || $rates === []) {
+                    continue;
+                }
+                $total = 0.0;
+                foreach ($rates as $rate) {
+                    $total += (float) (NuiteeFlightProvider::amount($rate['retailRate']['total'] ?? null) ?? 0);
+                }
+                $offerTotal = NuiteeFlightProvider::amount($roomType['offerRetailRate'] ?? null);
+                $total = $offerTotal ?? $total;
+                if ($total <= 0) {
+                    continue;
+                }
+                $policy = (array) ($rates[0]['cancellationPolicies'] ?? []);
+                $offers[] = [
+                    'offer_id' => $offerId,
+                    'room' => mb_substr((string) ($rates[0]['name'] ?? ''), 0, 120),
+                    'board' => mb_substr((string) ($rates[0]['boardName'] ?? ''), 0, 60),
+                    'total_cents' => (int) round($total * 100),
+                    'currency' => $currency,
+                    'refundable' => ($policy['refundableTag'] ?? '') === 'RFN',
+                    'free_cancel_until' => self::freeUntil($policy),
+                ];
+            }
+        }
+        usort($offers, static fn (array $a, array $b): int => $a['total_cents'] <=> $b['total_cents']);
+        return ['hotel' => $hotel, 'offers' => $offers];
+    }
+
+    public function prebookHotel(string $offerId): array
+    {
+        $d = self::data($this->call('POST', $this->book('/rates/prebook'), ['offerId' => $offerId, 'usePaymentSdk' => true]));
+        $policy = (array) ($d['roomTypes'][0]['rates'][0]['cancellationPolicies'] ?? $d['cancellationPolicies'] ?? []);
+        $policies = [];
+        foreach ((array) ($policy['cancelPolicyInfos'] ?? []) as $p) {
+            if (isset($p['cancelTime'])) {
+                $policies[] = ['from' => self::dateTime((string) $p['cancelTime']) ?? (string) $p['cancelTime'],
+                    'amount_cents' => (int) round((float) ($p['amount'] ?? 0) * 100)];
+            }
+        }
+        return [
+            'prebook_id' => self::required($d, 'prebookId'),
+            'transaction_id' => self::required($d, 'transactionId'),
+            'secret_key' => self::required($d, 'secretKey'),
+            'total_cents' => (int) round((float) (NuiteeFlightProvider::amount($d['price'] ?? null) ?? 0) * 100),
+            'currency' => (string) ($d['currency'] ?? 'EUR'),
+            'price_changed' => abs((float) ($d['priceDifferencePercent'] ?? 0)) > 0.0 || !empty($d['cancellationChanged']) || !empty($d['boardChanged']),
+            'refundable' => ($policy['refundableTag'] ?? '') === 'RFN',
+            'free_cancel_until' => self::freeUntil($policy),
+            'policies' => $policies,
+        ];
+    }
+
+    public function bookHotel(string $prebookId, string $transactionId, array $holder, string $reference): array
+    {
+        $person = ['firstName' => $holder['first_name'], 'lastName' => $holder['last_name'], 'email' => $holder['email']];
+        $d = self::data($this->call('POST', $this->book('/rates/book'), [
+            'prebookId' => $prebookId,
+            'clientReference' => $reference,
+            'holder' => $person + ['phone' => $holder['phone']],
+            'payment' => ['method' => 'TRANSACTION_ID', 'transactionId' => $transactionId],
+            'guests' => [['occupancyNumber' => 1] + $person],
+        ]));
+        return [
+            'booking_id' => self::required($d, 'bookingId'),
+            'status' => self::status((string) ($d['status'] ?? '')),
+            'confirmation_code' => isset($d['hotelConfirmationCode']) && $d['hotelConfirmationCode'] !== '' ? (string) $d['hotelConfirmationCode'] : null,
+            'total_cents' => ($p = NuiteeFlightProvider::amount($d['price'] ?? null)) !== null ? (int) round($p * 100) : null,
+        ];
+    }
+
+    public function cancelHotel(string $bookingId): array
+    {
+        $d = self::data($this->call('PUT', $this->book('/bookings/' . rawurlencode($bookingId)), null));
+        return [
+            'status' => self::status((string) ($d['status'] ?? 'CANCELLED')),
+            'refund_cents' => isset($d['refund_amount']) ? (int) round((float) $d['refund_amount'] * 100) : null,
+            'fee_cents' => isset($d['cancellation_fee']) ? (int) round((float) $d['cancellation_fee'] * 100) : null,
+        ];
+    }
+
+    public function verifyFlight(string $offerId): array
+    {
+        $d = self::data($this->call('POST', $this->api('/flights/verify'), ['offerId' => $offerId]));
+        $journey = (array) ($d['journey'] ?? []);
+        $req = (array) ($journey['bookingRequirements'] ?? []);
+        $types = [];
+        foreach ((array) ($req['documentTypes'] ?? []) as $t) {
+            $types[] = str_contains(strtoupper((string) $t), 'PASS') ? 'passport' : 'id_card';
+        }
+        return [
+            'total_cents' => (int) round((float) (NuiteeFlightProvider::amount($journey['pricing']['display']['total'] ?? null) ?? 0) * 100),
+            'currency' => (string) ($journey['pricing']['display']['currency'] ?? 'EUR'),
+            // «unknown» es tracta com a obligatori: millor demanar-lo que perdre la reserva.
+            'document_required' => ($req['document'] ?? 'unknown') !== 'optional',
+            'document_types' => array_values(array_unique($types)) ?: ['passport', 'id_card'],
+            'price_changed' => !empty($d['changes']['fareChanged']) || !empty($d['changes']['pricing']),
+        ];
+    }
+
+    public function prebookFlight(string $offerId, array $contact, array $passengers): array
+    {
+        $list = [];
+        foreach ($passengers as $p) {
+            $item = [
+                'passengerType' => ['adult' => 0, 'child' => 1, 'infant' => 2][$p['type']] ?? 0,
+                'firstName' => $p['first_name'],
+                'lastName' => $p['last_name'],
+                'birthday' => $p['birth_date'],
+                'gender' => $p['gender'],
+                'nationality' => $p['nationality'],
+            ];
+            if (($p['doc_number'] ?? '') !== '') {
+                $item += [
+                    'documentType' => ($p['doc_type'] ?? '') === 'id_card' ? 'ID_CARD' : 'PASSPORT',
+                    'documentNumber' => $p['doc_number'],
+                    'documentIssueCountry' => $p['doc_country'],
+                    'documentExpiry' => $p['doc_expiry'],
+                ];
+            }
+            $list[] = $item;
+        }
+        $d = self::data($this->call('POST', $this->api('/flights/prebooks'), [
+            'offerId' => $offerId,
+            'usePaymentSdk' => true,
+            'travelPurpose' => 'LEISURE',
+            'contact' => [
+                'firstName' => $contact['first_name'], 'lastName' => $contact['last_name'], 'email' => $contact['email'],
+                'phoneCountryCode' => $contact['phone_prefix'], 'phoneNumber' => $contact['phone'],
+            ],
+            'passengers' => $list,
+        ]));
+        return [
+            'prebook_id' => self::required($d, 'prebookId'),
+            'transaction_id' => self::required($d, 'transactionId'),
+            'secret_key' => self::required($d, 'secretKey'),
+            'total_cents' => (int) round((float) (NuiteeFlightProvider::amount($d['price'] ?? null) ?? 0) * 100),
+            'currency' => (string) ($d['currency'] ?? 'EUR'),
+        ];
+    }
+
+    public function bookFlight(string $prebookId, string $transactionId, string $reference): array
+    {
+        $d = self::data($this->call('POST', $this->api('/flights/bookings'), [
+            'prebookId' => $prebookId,
+            'clientReference' => $reference,
+            'payment' => ['method' => 'TRANSACTION_ID', 'transactionId' => $transactionId],
+        ]));
+        $b = (array) ($d['booking'] ?? $d);
+        return [
+            'booking_id' => (string) ($b['bookingId'] ?? $b['id'] ?? self::required($b, 'bookingId')),
+            'status' => self::status((string) ($b['status'] ?? '')),
+            'confirmation_code' => isset($b['pnr']) ? (string) $b['pnr'] : (isset($b['bookingReference']) ? (string) $b['bookingReference'] : null),
+            'total_cents' => ($p = NuiteeFlightProvider::amount($b['price'] ?? $b['pricing']['display']['total'] ?? null)) !== null ? (int) round($p * 100) : null,
+        ];
+    }
+
+    public function flightCancelQuote(string $bookingId): array
+    {
+        $d = self::data($this->call('GET', $this->api('/flights/bookings/' . rawurlencode($bookingId) . '/cancellations'), null));
+        return [
+            'refundable' => (bool) ($d['isRefundable'] ?? false) || (bool) ($d['isVoidable'] ?? false),
+            'refund_cents' => ($r = NuiteeFlightProvider::amount($d['refund']['display'] ?? $d['refund'] ?? null)) !== null ? (int) round($r * 100) : null,
+            'fee_cents' => ($f = NuiteeFlightProvider::amount($d['penalty']['display'] ?? $d['penalty'] ?? null)) !== null ? (int) round($f * 100) : null,
+        ];
+    }
+
+    public function cancelFlight(string $bookingId): array
+    {
+        $d = self::data($this->call('POST', $this->api('/flights/bookings/' . rawurlencode($bookingId) . '/cancellations'), []));
+        return [
+            'status' => self::status((string) ($d['status'] ?? 'CANCELLED')),
+            'refund_cents' => isset($d['refund_amount']) ? (int) round((float) $d['refund_amount'] * 100) : null,
+            'fee_cents' => isset($d['cancellation_fee']) ? (int) round((float) $d['cancellation_fee'] * 100) : null,
+        ];
+    }
+
+    /**
+     * @param array<mixed>|null $body
+     * @param array<int, string> $okCodes Codis d'error que són una resposta vàlida (p. ex. 2001: sense tarifes)
+     * @return array<mixed>
+     */
+    private function call(string $method, string $url, ?array $body, array $okCodes = []): array
+    {
+        try {
+            $r = $this->http->sendOnce($method, $url, $body, ['X-API-Key' => $this->key()], 45.0);
+        } catch (ProviderException $e) {
+            throw new BookingException('unavailable', $e->getMessage());
+        }
+        $status = (int) ($r['_http_status'] ?? 200);
+        $code = $r['error']['code'] ?? $r['code'] ?? null;
+        $code = is_numeric($code) ? (int) $code : null;
+        if ($code !== null && isset($okCodes[$code])) {
+            return ['data' => []];
+        }
+        if ($status >= 400 || isset($r['error'])) {
+            $kind = $code !== null && isset(self::ERRORS[$code]) ? self::ERRORS[$code] : ($status === 408 ? 'expired' : 'rejected');
+            if ($status === 401 || $status === 403) {
+                $kind = 'unavailable';
+            }
+            // Només el codi: el missatge pot repetir dades de la petició.
+            throw new BookingException($kind, sprintf('Nuitee HTTP %d%s', $status, $code !== null ? " (codi {$code})" : ''), $code);
+        }
+        return $r;
+    }
+
+    /** @return array<string, mixed> `data` de la resposta (objecte, o el primer element si és una llista) */
+    private static function data(array $r): array
+    {
+        $d = $r['data'] ?? $r;
+        if (is_array($d) && array_is_list($d)) {
+            $d = $d[0] ?? [];
+        }
+        return is_array($d) ? $d : [];
+    }
+
+    private static function required(array $d, string $key): string
+    {
+        $value = $d[$key] ?? null;
+        if (!is_scalar($value) || (string) $value === '') {
+            throw new BookingException('unavailable', "Nuitee: falta {$key} a la resposta");
+        }
+        return (string) $value;
+    }
+
+    /** Estat de Nuitee → estat intern (CANCELED i CANCELLED, totes dues grafies). */
+    public static function status(string $status): string
+    {
+        $s = strtoupper($status);
+        return match (true) {
+            str_starts_with($s, 'CANCEL') && str_contains($s, 'CHARGE') => 'cancelled_with_charges',
+            str_starts_with($s, 'CANCEL') => 'cancelled',
+            in_array($s, ['CONFIRMED', 'CREATED', 'PENDING_CONFIRMATION', 'PENDING', 'BOOKED'], true) => 'confirmed',
+            default => 'failed',
+        };
+    }
+
+    /** @param array<string, mixed> $policy Fi de la cancel·lació gratuïta (primera penalització), si n'hi ha. */
+    private static function freeUntil(array $policy): ?string
+    {
+        if (($policy['refundableTag'] ?? '') !== 'RFN') {
+            return null;
+        }
+        $first = null;
+        foreach ((array) ($policy['cancelPolicyInfos'] ?? []) as $p) {
+            $t = isset($p['cancelTime']) ? self::dateTime((string) $p['cancelTime']) : null;
+            if ($t !== null && ($first === null || $t < $first)) {
+                $first = $t;
+            }
+        }
+        return $first;
+    }
+
+    private static function dateTime(string $value): ?string
+    {
+        try {
+            return (new \DateTimeImmutable($value, new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+        } catch (\Exception) {
+            return null;
+        }
+    }
+
+    private function key(): string
+    {
+        $key = (string) Config::get('providers.liteapi.key', '');
+        if ($key === '') {
+            throw new BookingException('unavailable', 'Falta LITEAPI_KEY');
+        }
+        return $key;
+    }
+
+    private function api(string $path): string
+    {
+        return rtrim((string) Config::get('providers.liteapi.base_url'), '/') . $path;
+    }
+
+    private function book(string $path): string
+    {
+        return rtrim((string) Config::get('providers.liteapi.book_url', 'https://book.liteapi.travel/v3.0'), '/') . $path;
+    }
+}

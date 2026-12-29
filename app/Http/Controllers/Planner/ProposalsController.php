@@ -139,12 +139,17 @@ final class ProposalsController extends Controller
         $query = new FlightQuery($params['origins'], [$params['iata']], (string) $p['starts_on'], (string) $p['ends_on'], $params['adults'], $params['ages']);
         $result = (new TravelData())->flights($query, new CallContext(FamilyContext::require()->familyId, CallContext::PURPOSE_PROPOSAL));
         $list = Engine::flightList($result, $query);
+        $now = gmdate('Y-m-d H:i:s');
         if ($list['offers'] === []) {
-            return $this->redirect($back, str_starts_with((string) $result->reason, 'quota')
-                ? t('S\'ha arribat al límit de consultes de vols d\'aquest mes. Ho podeu mirar directament a Google Flights.')
-                : t('No s\'han trobat vols per a aquestes dates.'));
+            // Sense vols: el motiu es desa perquè la secció «Vols» el mostri (l'avís de dalt de la pàgina queda
+            // fora de la vista en tornar a #vols). Una llista trobada abans es manté.
+            $error = $result->reason === null ? 'empty' : (str_starts_with((string) $result->reason, 'quota') ? 'quota' : 'provider_error');
+            $previous = json_decode((string) ($p['flights'] ?? 'null'), true);
+            $keep = is_array($previous) && ($previous['offers'] ?? []) !== [] ? $previous : $list;
+            $this->proposals->update($id, ['flights' => ['last_error' => $error, 'last_attempt_at' => $now] + $keep]);
+            return $this->redirect($back, self::flightErrorMessage($error));
         }
-        $this->proposals->update($id, ['flights' => $list]);
+        $this->proposals->update($id, ['flights' => $list + ['last_attempt_at' => $now]]);
         return $this->redirect($back, tn('S\'ha trobat :n vol.', 'S\'han trobat :n vols.', count($list['offers'])));
     }
 
@@ -327,12 +332,25 @@ final class ProposalsController extends Controller
             'composition' => json_decode((string) ($p['composition'] ?? 'null'), true),
             'flights' => json_decode((string) ($p['flights'] ?? 'null'), true),
             'canSearchFlights' => self::canSearchFlights($p),
+            // Reserves amb Nuitee (0.18.0): qualsevol membre, només viatges que encara no han començat.
+            'canBook' => $p['status'] !== 'discarded' && (string) $p['starts_on'] >= self::today(),
+            'bookings' => (new \App\Repositories\Family\BookingRepository())->forProposal((int) $p['id']),
             // MySQL reordena les claus dels objectes JSON: es mostren en l'ordre de Scorer::LABELS.
             'breakdown' => array_filter(array_map(
                 static fn (string $k): ?array => $stored[$k] ?? null,
                 array_keys(Scorer::LABELS)
             ), static fn (?array $b): bool => $b !== null),
         ]);
+    }
+
+    /** Text de l'avís quan «Busca vols» no troba res (també el fa servir la vista de la proposta). */
+    public static function flightErrorMessage(string $error): string
+    {
+        return match ($error) {
+            'quota' => t('S\'ha arribat al límit de consultes de vols d\'aquest mes. Ho podeu mirar directament a Google Flights.'),
+            'provider_error' => t('El servei de vols no ha respost. Torneu-ho a provar més tard o mireu-ho directament a Google Flights.'),
+            default => t('No s\'han trobat vols per a aquestes dates.'),
+        };
     }
 
     /** Si té sentit oferir «Busca vols»: proposta vigent amb aeroport a la destinació i aeroports de sortida. */

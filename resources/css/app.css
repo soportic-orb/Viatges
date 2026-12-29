@@ -133,6 +133,9 @@
   .on-dark h1 em, .on-dark h2 em { @apply text-on-dark-accent; }
 
   .btn-primary { @apply btn bg-accent-btn text-white hover:bg-accent-btn-hover; }
+  /* Botó «Paga» del formulari de pagament de Nuitee (0.18.0), amb l'estil dels botons primaris. */
+  .lp-submit-button { @apply btn mt-4 w-full bg-accent-btn text-white hover:bg-accent-btn-hover sm:w-auto; }
+  #st-error-message:not(:empty) { @apply mt-3 text-sm font-semibold text-danger; }
   .btn-dark { @apply btn bg-brand text-white hover:bg-brand-hover; }
   .btn-ghost { @apply btn border border-line bg-surface text-ink hover:bg-surface-alt; }
   .btn-on-dark { @apply btn border border-on-dark-soft/40 text-on-dark hover:bg-white/10; }

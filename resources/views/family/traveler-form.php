@@ -3,6 +3,7 @@
 /** @var array<string, mixed>|null $traveler */
 /** @var array<int, string> $members */
 /** @var array<int, int> $years */
+/** @var array<string, string> $doc Dades de viatge desxifrades (0.18.0) */
 $view->extends('layouts.app', ['title' => $traveler ? t('Edita el viatger') : t('Nou viatger')]);
 $action = $traveler ? '/familia/viatgers/' . $traveler['id'] : '/familia/viatgers';
 $kind = (string) old('kind', $traveler['kind'] ?? 'child');
@@ -36,6 +37,26 @@ $months = array_combine(range(1, 12), array_map(static fn (string $m): string =>
       <p class="field-help"><?= e(t('No hi ha cap membre amb compte per vincular.')) ?></p>
     <?php endif; ?>
   </div>
+
+  <?php
+  $docField = static fn (string $f): string => (string) old("doc.{$f}", $doc[$f] ?? '');
+  $docOpen = $doc !== [] || array_filter(array_map(static fn (string $f): ?string => field_error("doc.{$f}"), \App\Services\Booking\TravelDocuments::FIELDS)) !== [];
+  ?>
+  <details class="panel"<?= $docOpen ? ' open' : '' ?>>
+    <summary class="flex min-h-11 cursor-pointer items-center gap-2 font-semibold"><?= icon('id', 'size-5') ?><?= e(t('Dades per reservar vols (opcional)')) ?></summary>
+    <p class="field-help mt-2"><?= e(t('Les companyies demanen el nom complet, la data de naixement i el document de cada passatger. Es desen xifrades i només s\'envien a Nuitee quan reserveu un vol. També les podeu omplir en el moment de reservar.')) ?></p>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      <?= $view->partial('components.field', ['name' => 'doc[first_name]', 'label' => t('Nom (com al document)'), 'value' => $docField('first_name'), 'autocomplete' => 'off']) ?>
+      <?= $view->partial('components.field', ['name' => 'doc[last_name]', 'label' => t('Cognoms'), 'value' => $docField('last_name'), 'autocomplete' => 'off']) ?>
+      <?= $view->partial('components.field', ['name' => 'doc[birth_date]', 'label' => t('Data de naixement'), 'type' => 'date', 'value' => $docField('birth_date')]) ?>
+      <?= $view->partial('components.select', ['name' => 'doc[gender]', 'label' => t('Sexe (com al document)'), 'options' => ['F' => t('Dona'), 'M' => t('Home')], 'empty' => t('Tria'), 'value' => $docField('gender')]) ?>
+      <?= $view->partial('components.field', ['name' => 'doc[nationality]', 'label' => t('Nacionalitat'), 'value' => $docField('nationality'), 'help' => t('Codi de país de 2 lletres (ES, FR…).')]) ?>
+      <?= $view->partial('components.select', ['name' => 'doc[doc_type]', 'label' => t('Document'), 'options' => ['passport' => t('Passaport'), 'id_card' => t('DNI o document d\'identitat')], 'empty' => t('Tria'), 'value' => $docField('doc_type')]) ?>
+      <?= $view->partial('components.field', ['name' => 'doc[doc_number]', 'label' => t('Número del document'), 'value' => $docField('doc_number'), 'autocomplete' => 'off']) ?>
+      <?= $view->partial('components.field', ['name' => 'doc[doc_country]', 'label' => t('País d\'expedició'), 'value' => $docField('doc_country')]) ?>
+      <?= $view->partial('components.field', ['name' => 'doc[doc_expiry]', 'label' => t('Data de caducitat'), 'type' => 'date', 'value' => $docField('doc_expiry')]) ?>
+    </div>
+  </details>
 
   <div class="flex flex-wrap gap-3">
     <button type="submit" class="btn-primary"><?= e(t('Desa')) ?></button>

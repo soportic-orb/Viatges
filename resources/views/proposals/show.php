@@ -16,6 +16,8 @@
 /** @var string|null $origin */
 /** @var array<string, mixed>|null $flights Llista de vols desada (0.17.0) */
 /** @var bool $canSearchFlights */
+/** @var bool $canBook Es pot reservar hotel i vols (0.18.0) */
+/** @var list<array<string, mixed>> $bookings Reserves d'aquesta proposta */
 use App\Services\Engine\ProposalPresenter;
 
 $view->extends('layouts.app', ['title' => $card['name']]);
@@ -257,9 +259,23 @@ $priceLine = static function (array $it): string {
       <?php endif; ?>
     </section>
 
-    <?= $view->partial('proposals._flights', ['p' => $p, 'flights' => $flights, 'canSearchFlights' => $canSearchFlights, 'self' => $self]) ?>
+    <?php if ($bookings !== []): ?>
+      <section class="panel mt-10" aria-labelledby="reserves-proposta">
+        <h2 id="reserves-proposta" class="section-title"><?= e(t('Reserves d\'aquest viatge')) ?></h2>
+        <ul class="mt-3 grid gap-2">
+          <?php foreach ($bookings as $bk): ?>
+            <li class="flex flex-wrap items-center justify-between gap-3">
+              <a href="/reserves/<?= (int) $bk['id'] ?>" class="flex min-h-11 items-center gap-2 font-semibold"><?= icon($bk['kind'] === 'flight' ? 'plane' : 'bed', 'size-4') ?><?= e((string) $bk['title']) ?></a>
+              <span class="flex items-center gap-3"><?= $view->partial('bookings._status', ['status' => (string) $bk['status']]) ?><span class="font-semibold"><?= e(format_eur((int) $bk['amount_cents'], true)) ?></span></span>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      </section>
+    <?php endif; ?>
 
-    <section class="mt-10" aria-labelledby="allotjament">
+    <?= $view->partial('proposals._flights', ['p' => $p, 'flights' => $flights, 'canSearchFlights' => $canSearchFlights, 'self' => $self, 'canBook' => $canBook]) ?>
+
+    <section class="mt-10" id="on-dormir" aria-labelledby="allotjament">
       <h2 id="allotjament" class="section-title"><?= e(t('On dormir')) ?></h2>
       <?php if ($byKind['lodging'] === []): ?>
         <p class="mt-3 text-ink-soft"><?= e(t('No s\'han trobat allotjaments per a aquestes dates.')) ?></p>
@@ -271,7 +287,7 @@ $priceLine = static function (array $it): string {
           foreach ($byKind['lodging'] as $pos => $l) {
               if ($pos < 3 || (int) $l['id'] === $recommendedId) { $lodgingVisible[] = $l; } else { $lodgingMore[] = $l; }
           }
-          $lodgingVars = ['recommendedId' => $recommendedId, 'lodgingTypes' => $lodgingTypes, 'composition' => $composition, 'priceLine' => $priceLine];
+          $lodgingVars = ['recommendedId' => $recommendedId, 'lodgingTypes' => $lodgingTypes, 'composition' => $composition, 'priceLine' => $priceLine, 'canBook' => $canBook, 'self' => $self];
           ?>
           <?php foreach ($lodgingVisible as $l): ?><?= $view->partial('proposals._lodging-option', ['l' => $l] + $lodgingVars) ?><?php endforeach; ?>
         </ul>
@@ -283,6 +299,9 @@ $priceLine = static function (array $it): string {
             </ul>
           </details>
         <?php endif; ?>
+      <?php endif; ?>
+      <?php if ($canBook && $p['lat'] !== null): ?>
+        <a href="<?= e($self) ?>/hotels" class="btn-ghost mt-3 text-sm"><?= icon('search', 'size-4') ?><?= e(t('Altres hotels per reservar')) ?></a>
       <?php endif; ?>
     </section>
 

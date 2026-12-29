@@ -36,6 +36,16 @@ document.addEventListener('alpine:init', function () {
     };
   });
 
+  // Botó que es desactiva i canvia el text mentre el formulari s'envia (cerques lentes com «Busca vols»).
+  // Ús: <form x-data="busySubmit" @submit="submit"> amb <button :disabled="busy"> i <span x-show="idle">/<span x-show="busy">.
+  Alpine.data('busySubmit', function () {
+    return {
+      busy: false,
+      get idle() { return !this.busy; },
+      submit: function () { this.busy = true; }
+    };
+  });
+
   Alpine.data('confirmSubmit', function () {
     return {
       confirm: function (event) {

@@ -16,10 +16,12 @@ $nav = $ctx !== null ? [
     ['/compartits', t('Compartits'), 'share'],
     ['/familia', t('Família'), 'users'],
 ] : [];
-// Guardats: a la barra d'escriptori només com a icona (al costat de la família); al menú mòbil, amb text.
-$navMobile = $ctx !== null ? array_merge(array_slice($nav, 0, 3), [['/guardats', t('Guardats'), 'bookmark']], array_slice($nav, 3)) : [];
+// Guardats i Reserves: a la barra d'escriptori només com a icona (al costat de la família); al menú mòbil, amb text.
+$navMobile = $ctx !== null ? array_merge(array_slice($nav, 0, 3), [['/guardats', t('Guardats'), 'bookmark'], ['/reserves', t('Reserves'), 'luggage']], array_slice($nav, 3)) : [];
 // Botons d'icona compactes: àrea de toc de 44 px però cercle visible petit.
 $iconBtn = 'group inline-flex size-11 items-center justify-center rounded-full text-ink';
+// Variant només d'escriptori: «hidden» i «inline-flex» a la vegada depenen de l'ordre del CSS (al mòbil es veien).
+$iconBtnDesktop = 'group hidden size-11 items-center justify-center rounded-full text-ink xl:inline-flex';
 $iconDot = 'inline-flex size-8 items-center justify-center rounded-full group-hover:bg-surface-alt group-aria-[current=page]:bg-surface-alt group-aria-[current=page]:text-accent-ink';
 ?>
 <header class="border-b border-line bg-surface" x-data="mobileMenu">
@@ -35,7 +37,8 @@ $iconDot = 'inline-flex size-8 items-center justify-center rounded-full group-ho
     </nav>
     <div class="flex items-center gap-1">
       <?php if ($ctx !== null): ?>
-        <a href="/guardats" class="<?= $iconBtn ?> hidden xl:inline-flex" aria-label="<?= e(t('Guardats')) ?>" title="<?= e(t('Guardats')) ?>"<?= $isCurrent('/guardats') ? ' aria-current="page"' : '' ?>><span class="<?= $iconDot ?>"><?= icon('bookmark', 'size-4') ?></span></a>
+        <a href="/guardats" class="<?= $iconBtnDesktop ?>" aria-label="<?= e(t('Guardats')) ?>" title="<?= e(t('Guardats')) ?>"<?= $isCurrent('/guardats') ? ' aria-current="page"' : '' ?>><span class="<?= $iconDot ?>"><?= icon('bookmark', 'size-4') ?></span></a>
+        <a href="/reserves" class="<?= $iconBtnDesktop ?>" aria-label="<?= e(t('Reserves')) ?>" title="<?= e(t('Reserves')) ?>"<?= $isCurrent('/reserves') ? ' aria-current="page"' : '' ?>><span class="<?= $iconDot ?>"><?= icon('luggage', 'size-4') ?></span></a>
         <div class="hidden items-center gap-1 rounded-2xl bg-surface-alt py-1 pl-4 pr-1 xl:flex">
           <?php if (count($families) > 1): ?>
             <form method="post" action="/familia/activa" class="flex items-center gap-1">

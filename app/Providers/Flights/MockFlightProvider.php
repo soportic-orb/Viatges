@@ -55,6 +55,12 @@ final class MockFlightProvider implements FlightProvider
                 ];
             $perPerson = $base + $i * 18 - $stops * 12;
             $offers[] = [
+                // 0.18.0: identificador d'oferta, com a Nuitee, perquè el vol es pugui reservar en mode simulat.
+                'offer_id' => 'mock-' . substr(hash('sha256', json_encode($query->toArray()) . $i), 0, 16),
+                'expires_at' => null,
+                'return_legs' => [],
+                'refundable' => $i % 2 === 0,
+                'checked_bag' => $i === 0,
                 'price_cents' => $perPerson * $passengers * $roundTrip * 100,
                 'currency' => $query->currency,
                 'airline' => $airline,

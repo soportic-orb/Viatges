@@ -6,7 +6,7 @@ Pla d'implementació de la plataforma Viatges (viatges.soportic.es). Complementa
 
 ## 1. Abast i principis
 
-- Assessor de viatges per a famílies: viatges, escapades low cost i activitats per a infants. **No reserva ni cobra**: enllaça al proveïdor (evitem la figura de viatge combinat).
+- Assessor de viatges per a famílies: viatges, escapades low cost i activitats per a infants. Des de 0.18.0 **reserva hotels i vols a través de Nuitee**, que és qui cobra amb el seu formulari de pagament (la plataforma no toca targetes ni hi posa marge). Ús personal i no comercial; vegeu la secció de 0.18.0.
 - **Multifamília** amb aïllament estricte, i compartició explícita de viatges entre famílies.
 - **Cost mínim**: memòria cau compartida entre famílies, quotes, crides sota demanda i models de Claude escalonats (Haiku per volum, Sonnet només en obrir un pla, Opus opcional).
 - **Mai falla**: si un proveïdor cau o la quota s'esgota, es mostren preus estimats marcats com a tals.
@@ -679,6 +679,43 @@ Problema: les escapades tenen com a molt 3 h de trajecte porta a porta, i l'avi�
   - En moure una proposta a unes altres dates, la llista es renova (o s'esborra si no és en avió).
 - **Allotjament**: fins a 10 opcions per proposta (`engine.lodging_options`; abans 3), de la mateixa cerca d'hotels. Se'n veuen 3 (i la recomanada) i la resta darrere de «Mostra'n :n més». La vigilància de preus continua fent una sola cerca per proposta.
 - Tests: `EngineTest` (llista desada sense cerques noves, botó que només cerca quan es prem) i `EngineIsolationTest` (404 per a una altra família).
+
+### Després de 0.17.0 — «Busca vols» amb resposta visible (0.17.1)
+
+- En prémer «Busca vols» sense resultats (cap vol, quota esgotada o SerpApi sense resposta), l'avís sortia a dalt de la pàgina i la redirecció a `#vols` el deixava fora de la vista: semblava que el botó no feia res. Ara el motiu es desa a `proposals.flights` (`last_error`: `empty`, `quota` o `provider_error`, i `last_attempt_at`) i es mostra dins la secció «Vols», amb l'enllaç a Google Flights i el botó «Torna a provar». Una fallada no esborra una llista trobada abans.
+- Mentre SerpApi respon, el botó es desactiva i diu «Buscant vols…» (component Alpine `busySubmit`).
+- Si continua sense trobar vols a producció, cal revisar a Administració → Consum els errors de SerpApi (clau, quota o resposta del proveïdor).
+
+### Després de 0.17.1 — Reserves d'hotels i vols amb Nuitee (0.18.0)
+
+Decisions de l'usuari (29-12-2026): la plataforma reserva hotels i vols a través de Nuitee (LiteAPI); tots els pagaments es fan amb el formulari de pagament de Nuitee; és d'ús personal i no comercial (sense marge); les reserves queden al compte de la família i a l'historial; qualsevol membre de la família pot reservar i cancel·lar; les dades de viatge dels passatgers es desen xifrades a la fitxa de cada viatger; Nuitee substitueix SerpApi com a font de vols i d'hotels (SerpApi queda disponible amb `PROVIDER_FLIGHTS=serpapi` / `PROVIDER_HOTELS=serpapi`); hotels i vols en una sola versió.
+
+Documentació consultada el 29-12-2026:
+- https://docs.nuitee.com/reference/overview, https://docs.nuitee.com/docs/llms.txt
+- Hotels: https://docs.nuitee.com/reference/post_hotels-rates, https://docs.nuitee.com/reference/post_rates-prebook, https://docs.nuitee.com/reference/post_rates-book, https://docs.nuitee.com/reference/put_bookings-bookingid, https://docs.nuitee.com/reference/get_bookings-bookingid
+- Vols: https://docs.nuitee.com/docs/getting-access-to-flights, https://docs.nuitee.com/reference/post_flights-rates, https://docs.nuitee.com/reference/post_flights-verify, https://docs.nuitee.com/reference/post_flights-prebooks, https://docs.nuitee.com/reference/post_flights-bookings, https://docs.nuitee.com/docs/flight-cancellations-refunds
+- Pagament: https://docs.nuitee.com/docs/implementing-payment, https://docs.nuitee.com/docs/user-payment
+- Preus i límits: https://docs.nuitee.com/reference/api-pricing-usage-costs, https://docs.nuitee.com/reference/rate-limiting, https://docs.nuitee.com/docs/getting-a-sandbox-key, https://docs.nuitee.com/docs/regulatory-compliance
+
+Punts clau de la documentació:
+- Cerca, prebook i reserva d'hotels gratuïts mentre hi hagi com a màxim 5.000 cerques per reserva; vols, 1.500 (per sobre, 0,005 € per cerca) i comissió d'emissió de l'1 % (mínim 2 €, màxim 10 €). Claus de proves (`sand_…`): 5 peticions per segon.
+- Flux: cerca → prebook (`usePaymentSdk: true`, torna `transactionId` i `secretKey`) → formulari de pagament de Nuitee (`https://payment-wrapper.liteapi.travel/dist/liteAPIPayment.js`, `publicKey` `sandbox` o `live`, que carrega Stripe de `js.stripe.com`) → `returnUrl` → book amb `payment.method = TRANSACTION_ID`. Nuitee cobra (és el comerç registrat) i nosaltres hem d'enviar la confirmació.
+- Hotels: titular (`holder`: nom, cognom, correu, telèfon) i un hoste per habitació. Vols: contacte i passatgers (tipus, nom, cognom, data de naixement, sexe M|F, nacionalitat i, si la companyia ho demana, document) al prebook; els requisits de document els diu `/flights/verify` (`bookingRequirements`).
+- Les ofertes caduquen: abans de reservar es torna a consultar l'hotel (o es verifica el vol) i es mostra el preu final.
+- Vols a producció: Nuitee els ha d'activar al compte (Flights → Introduction al tauler) un cop el compte és de producció. A les proves, les dades de vols són limitades.
+- No confirmat a la documentació: dominis de marcs i connexions de Stripe per a la CSP (s'han deduït del codi del formulari: `payment-wrapper.liteapi.travel` i `js.stripe.com`, i dels requisits públics de Stripe: `api.stripe.com`, `hooks.stripe.com`, `*.js.stripe.com`); durada d'un prebook; escriptura exacta dels estats (`CANCELED`/`CANCELLED`, tractats igual).
+
+Disseny:
+- Migració `020_bookings.sql`: taula `bookings` (de família) i `travelers.travel_doc` (JSON xifrat amb `SecretBox`, propòsit `travel-doc`).
+- Proveïdors: `NuiteeFlightProvider` (vols, `FlightProvider`), `LiteApiHotelProvider` (hotels, `HotelProvider`, amb `hotel_id`) i `Booking\BookingProvider` (`MockBookingProvider` i `NuiteeBookingProvider`), seleccionat amb `PROVIDER_BOOKING=mock|real`. Les crides de reserva no es reintenten soles (evita reserves duplicades) i es registren a `api_usage` amb el propòsit `booking`.
+- `App\Services\Booking\BookingService`: prepara la reserva (torna a consultar l'oferta i fa el prebook), la desa com a `pending_payment`, la confirma en tornar del pagament i la cancel·la. Cada pas va al registre d'auditoria.
+- Rutes (qualsevol membre de la família activa; 404 per a una altra família): `/reserves` (historial: properes i passades), `/reserves/{id}`, `/reserves/{id}/pagament`, `/reserves/{id}/confirma` (GET: tornada de Nuitee; POST: botó del pagament simulat), `/reserves/{id}/cancela` (GET condicions, POST cancel·la), `POST /reserves/{id}/anula` (reserva sense pagar). Des de la proposta: `/propostes/{id}/hotels` (hotels de Nuitee a la destinació), `/propostes/{id}/hotels/{hotel}` (habitacions amb el preu d'ara i titular) i `/propostes/{id}/vols/{n}/reserva` (`n` comptant des d'1; passatgers i contacte). Només per a viatges que encara no han començat.
+- Les ofertes triades es desen a la sessió entre la pàgina i l'enviament (el navegador només envia l'identificador i es comprova). La confirmació reclama la reserva de manera atòmica (`pending_payment` → `processing`) perquè una doble tornada no reservi dues vegades. Les dades del titular es desen xifrades fins a la confirmació i s'esborren després; les reserves sense pagar de més de 2 dies passen a «anul·lada».
+- La pàgina de pagament té una CSP pròpia que només hi afegeix els dominis de Nuitee i Stripe, i `Permissions-Policy: payment` per a Apple Pay i Google Pay; la resta de pàgines mantenen la CSP estricta. El formulari s'inicia des de `public/assets/js/payment.js` (sense scripts en línia).
+- En mode simulat (`mock`) el pagament és un botó «Simula el pagament»: tot el flux es pot provar sense claus. En mode real, la confirmació només arriba per la tornada de Nuitee (GET); si Stripe torna `redirect_status=failed`, la reserva queda pendent per tornar-ho a provar.
+- Les dades de viatge es poden omplir a la fitxa del viatger (family_admin, opcional) o en reservar el vol (qualsevol membre); en tots dos casos es desen xifrades. L'exportació RGPD les inclou desxifrades i sense els secrets de pagament.
+- Correcció de passada: a la capçalera, la icona de «Guardats» (i ara la de «Reserves») es veia també al mòbil perquè `hidden` i `inline-flex` anaven juntes; ara són només d'escriptori i al mòbil són al menú.
+- Pendent de verificar amb una clau real (`sand_…`): la forma exacta de les respostes de `/flights/rates`, `/flights/verify` i de les cancel·lacions de vols, i els dominis de la CSP del formulari de pagament.
 
 ## 13. Decisions preses
 

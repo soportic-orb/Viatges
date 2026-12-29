@@ -4,7 +4,7 @@ Guia de treball per a Claude Code en aquest repositori. El pla detallat (arquite
 
 ## Què és
 
-Plataforma web autoallotjada i **multifamília** que fa d'assessor de viatges per a famílies: proposa viatges, escapades low cost i activitats per a infants a partir del calendari de disponibilitat i les preferències de cada família. **No reserva ni cobra res**: sempre enllaça a la web del proveïdor. Requisit transversal: **cost mínim** (plans gratuïts, memòria cau compartida, crides sota demanda).
+Plataforma web autoallotjada i **multifamília** que fa d'assessor de viatges per a famílies: proposa viatges, escapades low cost i activitats per a infants a partir del calendari de disponibilitat i les preferències de cada família. Des de 0.18.0 **es pot reservar hotels i vols des de la plataforma a través de Nuitee (LiteAPI)**: la plataforma no toca mai cap targeta, el pagament el fa la persona al formulari de pagament de Nuitee, que és qui cobra. Totes les reserves queden desades al compte de la família (historial). És una plataforma d'ús personal, no comercial: no hi afegim marge (`margin` 0). Requisit transversal: **cost mínim** (plans gratuïts, memòria cau compartida, crides sota demanda).
 
 ## Regles de treball (obligatòries)
 
@@ -66,10 +66,11 @@ tests/             Unit/, Integration/, Isolation/, Fixtures/
 - **Autorització centralitzada:** cada controlador declara rol mínim i si requereix família activa (middleware). El `superadmin` **no** veu dades privades de famílies de les quals no és membre.
 - **Vistes:** tota sortida s'escapa amb el helper `e()`. Res d'HTML sense escapar llevat de contingut generat i sanejat explícitament.
 - **Formularis:** CSRF a tots els POST; controls reals amb `<label>`.
-- **Proveïdors externs:** cada un implementa la seva interfície, té *mock* equivalent i es selecciona per `.env` (`PROVIDER_X=mock|real`). Totes les crides passen per la capa de **memòria cau compartida** i de **quotes**, i registren el consum a `api_usage`. Si la quota s'esgota o el proveïdor falla, el sistema **mai falla**: torna a "preus estimats" marcats com a tals.
+- **Proveïdors externs:** cada un implementa la seva interfície, té *mock* equivalent i es selecciona per `.env` (`PROVIDER_X=mock|real`). Totes les crides passen per la capa de **memòria cau compartida** i de **quotes**, i registren el consum a `api_usage`. Si la quota s'esgota o el proveïdor falla, el sistema **mai falla**: torna a "preus estimats" marcats com a tals. Excepció: les crides de reserva (prebook, book, cancel·lació) no passen per la memòria cau ni es reintenten soles; si fallen, l'usuari veu l'error i res no es cobra sense confirmació.
 - **Claude:** sortides sempre amb **esquema JSON** (fitxer a `resources/schemas/`) i validades al servidor. Claude **no pot inventar** preus, horaris ni establiments: només rep i fa servir dades dels proveïdors. A Claude només s'envien edats a la data del viatge, nombre de viatgers i preferències; **mai noms ni dades personals**. Registra tokens i cost per família i model.
 - **Fotos:** sempre reals. L'atribució (autor i font) es desa sempre, però des de 0.16.1 no es mostra per defecte perquè la plataforma és privada de la família (decisió de l'usuari); es torna a mostrar amb `APP_PHOTO_CREDITS=true` (`PLAN.md` §5 bis). La clau d'Unsplash mai arriba al navegador.
-- **RGPD:** dels infants només mes i any de naixement. Cap dada sanitària.
+- **RGPD:** dels infants, als càlculs i a Claude, només mes i any de naixement. Cap dada sanitària.
+- **Dades de viatge (des de 0.18.0, decisió de l'usuari):** per reservar vols calen el nom complet, la data de naixement, el sexe, la nacionalitat i el document de cada passatger. Es desen a la fitxa del viatger **xifrades** (`travelers.travel_doc`, `SecretBox` amb clau pròpia), mai es mostren fora dels formularis de reserva i de viatgers, i **només s'envien a Nuitee** en el moment de reservar (titular i passatgers). Mai als registres, a Claude ni a cap altre proveïdor. A la reserva desada només hi queden els noms dels viatgers, no el document ni la data de naixement.
 - Les accions sensibles (usuaris, rols, comparticions, actualitzacions, exportacions i esborrats) s'escriuen a `audit_log`.
 
 ## Interfície

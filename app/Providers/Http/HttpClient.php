@@ -61,6 +61,43 @@ final class HttpClient
     }
 
     /**
+     * Petició JSON sense reintents automàtics, per a operacions que no es poden repetir (reserves, cancel·lacions).
+     * Torna també el cos de les respostes d'error 4xx (amb el codi HTTP a `_http_status`) perquè el proveïdor
+     * pugui interpretar-ne el codi d'error; les 5xx i els errors de xarxa llancen ProviderException.
+     *
+     * @param array<mixed>|null $body
+     * @param array<string, string> $headers
+     * @return array<mixed>
+     */
+    public function sendOnce(string $method, string $url, ?array $body, array $headers = [], ?float $timeout = null): array
+    {
+        $options = ['headers' => $headers + ['Accept' => 'application/json'], 'http_errors' => false];
+        if ($body !== null) {
+            $options['json'] = $body;
+        }
+        $options['headers'] += ['User-Agent' => (string) Config::get('providers.http.user_agent', 'Viatges')];
+        if ($timeout !== null) {
+            $options['timeout'] = $timeout;
+        }
+        try {
+            $response = $this->client()->request($method, $url, $options);
+        } catch (ConnectException $e) {
+            throw new ProviderException('Sense connexió amb ' . self::host($url), null, $e);
+        } catch (GuzzleException $e) {
+            throw new ProviderException('Error HTTP amb ' . self::host($url), null, $e);
+        }
+        $status = $response->getStatusCode();
+        $data = json_decode((string) $response->getBody(), true);
+        if ($status >= 500 || ($status >= 400 && !is_array($data))) {
+            throw new ProviderException(sprintf('HTTP %d de %s', $status, self::host($url)), $status);
+        }
+        if (!is_array($data)) {
+            throw new ProviderException('Resposta no JSON de ' . self::host($url));
+        }
+        return $data + ['_http_status' => $status];
+    }
+
+    /**
      * @param array<string, scalar> $form
      * @param array<string, string> $headers
      * @return array<mixed>

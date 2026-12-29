@@ -7,6 +7,7 @@
  * @var array<string, mixed>|null $flights
  * @var bool $canSearchFlights
  * @var string $self
+ * @var bool $canBook
  */
 $offers = array_values((array) ($flights['offers'] ?? []));
 if ($offers === [] && !$canSearchFlights) {
@@ -14,17 +15,33 @@ if ($offers === [] && !$canSearchFlights) {
 }
 $hhmm = static fn (string $dt): string => strlen($dt) >= 16 ? substr($dt, 11, 5) : $dt;
 $duration = static fn (int $min): string => $min >= 60 ? sprintf('%d h %02d min', intdiv($min, 60), $min % 60) : sprintf('%d min', $min);
+// Mentre SerpApi respon (uns segons), el botó es desactiva i diu «Buscant vols…».
 $searchForm = static function (string $label, string $class) use ($self): string {
-    return '<form method="post" action="' . e($self) . '/vols">' . csrf_field()
-        . '<button type="submit" class="' . e($class) . '">' . icon('plane', 'size-4') . e($label) . '</button></form>';
+    return '<form method="post" action="' . e($self) . '/vols" x-data="busySubmit" @submit="submit">' . csrf_field()
+        . '<button type="submit" class="' . e($class) . '" :disabled="busy" :aria-busy="busy">' . icon('plane', 'size-4')
+        . '<span x-show="idle">' . e($label) . '</span><span x-show="busy" x-cloak>' . e(t('Buscant vols…')) . '</span></button></form>';
 };
+$lastError = is_string($flights['last_error'] ?? null) ? (string) $flights['last_error'] : null;
+$searchUrl = (string) ($flights['search_url'] ?? '');
 ?>
 <section class="mt-10" id="vols" aria-labelledby="titol-vols">
   <h2 id="titol-vols" class="section-title"><?= e(t('Vols')) ?></h2>
+  <?php if ($lastError !== null): ?>
+    <div class="mt-3 flex items-start gap-3 rounded-2xl border border-line bg-surface p-4" role="status">
+      <span class="mt-0.5 text-accent-ink"><?= icon('info-circle') ?></span>
+      <div>
+        <p><?= e(\App\Http\Controllers\Planner\ProposalsController::flightErrorMessage($lastError)) ?></p>
+        <?php if (!empty($flights['last_attempt_at'])): ?><p class="text-sm text-ink-soft"><?= e(t('Última cerca: :date', ['date' => format_datetime((string) $flights['last_attempt_at'])])) ?></p><?php endif; ?>
+        <?php if ($offers === [] && $searchUrl !== ''): ?>
+          <a href="<?= e($searchUrl) ?>" rel="noopener noreferrer" target="_blank" class="btn-ghost mt-2 text-sm"><?= icon('external-link', 'size-4') ?><?= e(t('Mira-ho a Google Flights')) ?><span class="sr-only"> <?= e(t('(s\'obre en una pestanya nova)')) ?></span></a>
+        <?php endif; ?>
+      </div>
+    </div>
+  <?php endif; ?>
   <?php if ($offers === []): ?>
     <div class="panel mt-3 flex flex-wrap items-center justify-between gap-4">
       <p class="text-ink-soft"><?= e(t('Voleu veure quins vols hi ha per a aquestes dates? Els buscarem a Google Flights.')) ?></p>
-      <?= $searchForm(t('Busca vols'), 'btn-primary') ?>
+      <?= $searchForm($lastError !== null ? t('Torna a provar') : t('Busca vols'), 'btn-primary') ?>
     </div>
   <?php else: ?>
     <p class="mt-1 text-sm text-ink-soft">
@@ -34,7 +51,10 @@ $searchForm = static function (string $label, string $class) use ($self): string
       <?php if (!empty($flights['is_estimate'])): ?> <?= e(t('Última consulta coneguda.')) ?><?php endif; ?>
     </p>
     <?php
-    $renderOffer = static function (array $o) use ($hhmm, $duration): string {
+    // Reserva del vol amb Nuitee (0.18.0): només les ofertes amb identificador i encara no caducades.
+    $canBook = !empty($canBook);
+    $renderOffer = static function (array $o, int $n) use ($hhmm, $duration, $canBook, $self): string {
+        $bookable = $canBook && !empty($o['offer_id']) && (empty($o['expires_at']) || strtotime((string) $o['expires_at']) > time());
         $legs = array_values((array) ($o['legs'] ?? []));
         $first = $legs[0] ?? []; $last = $legs[count($legs) - 1] ?? [];
         $stops = (int) ($o['stops'] ?? max(0, count($legs) - 1));
@@ -54,20 +74,25 @@ $searchForm = static function (string $label, string $class) use ($self): string
                 <?php if ($numbers !== []): ?><li><?= e(implode(' · ', $numbers)) ?></li><?php endif; ?>
               </ul>
             </div>
-            <p class="font-display text-2xl font-semibold"><?= e(format_eur((int) ($o['price_cents'] ?? 0))) ?></p>
+            <div class="text-right">
+              <p class="font-display text-2xl font-semibold"><?= e(format_eur((int) ($o['price_cents'] ?? 0))) ?></p>
+              <?php if ($bookable): ?>
+                <a href="<?= e($self) ?>/vols/<?= $n + 1 ?>/reserva" class="btn-primary mt-2 text-sm"><?= icon('plane', 'size-4') ?><?= e(t('Reserva')) ?><span class="sr-only"> (<?= e((string) ($o['airline'] ?? '')) ?>)</span></a>
+              <?php endif; ?>
+            </div>
           </div>
         </li>
         <?php return (string) ob_get_clean();
     };
     ?>
     <ul class="mt-3 grid gap-3">
-      <?php foreach (array_slice($offers, 0, 3) as $o): ?><?= $renderOffer($o) ?><?php endforeach; ?>
+      <?php foreach (array_slice($offers, 0, 3, true) as $n => $o): ?><?= $renderOffer($o, (int) $n) ?><?php endforeach; ?>
     </ul>
     <?php if (count($offers) > 3): ?>
       <details class="mt-3">
         <summary class="btn-ghost cursor-pointer list-none text-sm"><?= icon('plus', 'size-4') ?><?= e(t('Mostra\'n :n més', ['n' => count($offers) - 3])) ?></summary>
         <ul class="mt-3 grid gap-3">
-          <?php foreach (array_slice($offers, 3) as $o): ?><?= $renderOffer($o) ?><?php endforeach; ?>
+          <?php foreach (array_slice($offers, 3, null, true) as $n => $o): ?><?= $renderOffer($o, (int) $n) ?><?php endforeach; ?>
         </ul>
       </details>
     <?php endif; ?>
