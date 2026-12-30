@@ -55,6 +55,8 @@ final class BookingIsolationTest extends HttpTestCase
             $id = $this->booking;
             $this->assertSame(404, $this->get("/reserves/{$id}")->status);
             $this->assertSame(404, $this->get("/reserves/{$id}/pagament")->status);
+            $this->assertSame(404, $this->get("/reserves/{$id}/extres")->status);
+            $this->assertSame(404, $this->post("/reserves/{$id}/extres", ['seat' => [[0]]])->status);
             $this->assertSame(404, $this->get("/reserves/{$id}/confirma")->status);
             $this->assertSame(404, $this->post("/reserves/{$id}/confirma")->status);
             $this->assertSame(404, $this->get("/reserves/{$id}/cancela")->status);
@@ -65,6 +67,9 @@ final class BookingIsolationTest extends HttpTestCase
             $this->assertSame(404, $this->post("/propostes/{$this->proposal}/hotels/{$hotel}", ['offer_id' => 'x'])->status);
             $this->assertSame(404, $this->get("/propostes/{$this->proposal}/vols/1/reserva")->status);
             $this->assertSame(404, $this->post("/propostes/{$this->proposal}/vols/1/reserva", ['pax' => []])->status);
+            // «Qui hi va» (0.19.0): ni amb els ids dels viatgers de l'altra família.
+            $theirs = array_map(static fn (array $r): int => (int) $r['id'], Db::all('SELECT id FROM travelers WHERE family_id = ?', [$this->soler]));
+            $this->assertSame(404, $this->post("/propostes/{$this->proposal}/viatgers", ['travelers' => $theirs])->status);
             $list = $this->get('/reserves');
             $this->assertSame(200, $list->status);
             $this->assertStringNotContainsString("/reserves/{$id}", $list->body);
@@ -72,6 +77,7 @@ final class BookingIsolationTest extends HttpTestCase
         }
         $this->assertSame($calls, count(MockBookingProvider::$log), 'cap crida a Nuitee des d\'una altra família');
         $this->assertSame('confirmed', Db::first('SELECT status FROM bookings WHERE id = ?', [$this->booking])['status']);
+        $this->assertNull(Db::first('SELECT traveler_ids FROM proposals WHERE id = ?', [$this->proposal])['traveler_ids']);
 
         // La vista compartida no mostra cap botó de reserva ni les reserves de la família propietària.
         $this->loginAs('pere@example.com');

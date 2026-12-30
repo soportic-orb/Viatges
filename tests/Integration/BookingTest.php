@@ -204,9 +204,9 @@ final class BookingTest extends HttpTestCase
             $this->child => ['first_name' => 'Laia', 'last_name' => 'Pujol Ferrer', 'birth_date' => "{$childYear}-04-15", 'gender' => 'F', 'nationality' => 'ES',
                 'doc_type' => 'passport', 'doc_number' => 'PAB123456', 'doc_country' => 'ES', 'doc_expiry' => '2030-09-01'],
         ];
-        // Falta el document de la nena: torna al formulari sense desar res.
+        // Falta el document de l'adult: torna al formulari sense desar res. (La nena, de 6 anys, no en necessita: 0.19.0.)
         $missing = $pax;
-        $missing[$this->child]['doc_number'] = '';
+        $missing[$this->adult]['doc_number'] = '';
         $this->assertRedirect($this->post("/propostes/{$this->proposal}/vols/1/reserva", ['pax' => $missing, 'contact' => $this->holder()]),
             "/propostes/{$this->proposal}/vols/1/reserva");
         $this->assertStringContainsString('Cal per reservar el vol.', $this->get("/propostes/{$this->proposal}/vols/1/reserva")->body);
@@ -220,7 +220,7 @@ final class BookingTest extends HttpTestCase
 
         $res = $this->post("/propostes/{$this->proposal}/vols/1/reserva", ['pax' => $pax, 'contact' => $this->holder()]);
         $id = (int) Db::first('SELECT MAX(id) AS id FROM bookings')['id'];
-        $this->assertRedirect($res, "/reserves/{$id}/pagament");
+        $this->assertRedirect($res, "/reserves/{$id}/extres");
         $prebook = array_values(array_filter(MockBookingProvider::$log, static fn (array $c): bool => $c[0] === 'prebookFlight'))[0];
         $this->assertSame(['adult', 'child'], $prebook[1][2]);
 
@@ -246,6 +246,171 @@ final class BookingTest extends HttpTestCase
         $this->assertStringContainsString('PAB123456', $this->get("/propostes/{$this->proposal}/vols/1/reserva")->body);
         $log = (string) @file_get_contents(\App\Core\Config::basePath('storage/logs/providers-' . date('Y-m-d') . '.log'));
         $this->assertStringNotContainsString('12345678Z', $log, 'el document mai arriba als registres');
+    }
+
+    public function testQuiHiVaLimitaLesCerquesILesReserves(): void
+    {
+        $offer = [
+            'offer_id' => 'mock-flight-1', 'expires_at' => null, 'price_cents' => 20000, 'currency' => 'EUR', 'airline' => 'Vueling',
+            'carriers' => [['code' => 'VY', 'name' => 'Vueling', 'logo' => 'https://evil.example/logo.png']],
+            'stops' => 0, 'duration_min' => 95, 'category' => 'best',
+            'legs' => [['from' => 'BCN', 'to' => 'LIS', 'departs_at' => '2027-01-28T08:00', 'arrives_at' => '2027-01-28T09:35', 'flight_number' => 'VY8460']],
+            'return_legs' => [],
+        ];
+        Db::query('UPDATE proposals SET flights = ? WHERE id = ?', [json_encode(['offers' => [$offer], 'origins' => ['BCN']]), $this->proposal]);
+        Db::query('INSERT INTO price_watches (family_id, proposal_id, user_id, threshold_pct, baseline_cents, is_active)
+            SELECT family_id, id, (SELECT id FROM users WHERE email = ?), 10, 99900, 1 FROM proposals WHERE id = ?', ['anna@example.com', $this->proposal]);
+        $this->loginAs('bernat@example.com'); // qualsevol membre
+        $page = $this->get("/propostes/{$this->proposal}")->body;
+        $this->assertStringContainsString('id="qui-hi-va"', $page);
+        $this->assertStringContainsString('Tota la família', $page);
+        // Logotip d'un servidor no permès: no es carrega; es mostra el codi de la companyia.
+        $this->assertStringNotContainsString('evil.example', $page);
+        $this->assertStringContainsString('carrier-badge', $page);
+
+        // Cap adult: no es desa.
+        $this->assertRedirect($this->post("/propostes/{$this->proposal}/viatgers", ['travelers' => [$this->child]]), "/propostes/{$this->proposal}#qui-hi-va");
+        $this->assertNull(Db::first('SELECT traveler_ids FROM proposals WHERE id = ?', [$this->proposal])['traveler_ids']);
+
+        // Només la mare: la llista de vols es buida i la vigilància pren referència nova.
+        $this->post("/propostes/{$this->proposal}/viatgers", ['travelers' => [$this->adult, 999999]]);
+        $row = Db::first('SELECT traveler_ids, flights FROM proposals WHERE id = ?', [$this->proposal]);
+        $this->assertSame([$this->adult], json_decode((string) $row['traveler_ids'], true));
+        $this->assertNull($row['flights']);
+        $this->assertSame(0, (int) Db::first('SELECT baseline_cents FROM price_watches WHERE proposal_id = ?', [$this->proposal])['baseline_cents']);
+        $this->assertStringContainsString('1 viatger de 2', $this->get("/propostes/{$this->proposal}")->body);
+        $p = \App\Core\FamilyContext::runAs((int) Db::first('SELECT family_id FROM proposals WHERE id = ?', [$this->proposal])['family_id'],
+            fn (): array => (new \App\Services\Follow\PriceWatchService())->params((new \App\Repositories\Family\ProposalRepository())->find($this->proposal)));
+        $this->assertSame([1, []], [$p['adults'], $p['ages']]);
+
+        // Les habitacions es busquen per a 1 adult i la reserva de vol només demana la mare.
+        $hotel = $this->hotelId();
+        $this->get("/propostes/{$this->proposal}/hotels/{$hotel}");
+        $rates = array_values(array_filter(MockBookingProvider::$log, static fn (array $c): bool => $c[0] === 'hotelOffers'));
+        $this->assertSame(1, $rates[count($rates) - 1][1][3]);
+        $this->assertSame([], $rates[count($rates) - 1][1][4]);
+        Db::query('UPDATE proposals SET flights = ? WHERE id = ?', [json_encode(['offers' => [$offer], 'origins' => ['BCN']]), $this->proposal]);
+        $form = $this->get("/propostes/{$this->proposal}/vols/1/reserva")->body;
+        $this->assertStringContainsString("pax[{$this->adult}][first_name]", $form);
+        $this->assertStringNotContainsString("pax[{$this->child}][first_name]", $form);
+
+        // Tota la família altra vegada: la nena (6 anys) pot volar sense document.
+        $this->post("/propostes/{$this->proposal}/viatgers", ['travelers' => [$this->adult, $this->child]]);
+        $this->assertNull(Db::first('SELECT traveler_ids FROM proposals WHERE id = ?', [$this->proposal])['traveler_ids']);
+        Db::query('UPDATE proposals SET flights = ? WHERE id = ?', [json_encode(['offers' => [$offer], 'origins' => ['BCN']]), $this->proposal]);
+        $this->assertStringContainsString('Els menors de 14 anys', $this->get("/propostes/{$this->proposal}/vols/1/reserva")->body);
+        $childYear = (int) date('Y') - 6;
+        $res = $this->post("/propostes/{$this->proposal}/vols/1/reserva", ['contact' => $this->holder(), 'pax' => [
+            $this->adult => ['first_name' => 'Marta', 'last_name' => 'Pujol', 'birth_date' => '1985-02-10', 'gender' => 'F', 'nationality' => 'ES',
+                'doc_type' => 'id_card', 'doc_number' => '12345678Z', 'doc_country' => 'ES', 'doc_expiry' => '2031-05-01'],
+            $this->child => ['first_name' => 'Laia', 'last_name' => 'Pujol', 'birth_date' => "{$childYear}-04-15", 'gender' => 'F', 'nationality' => 'ES'],
+        ]]);
+        $id = (int) Db::first('SELECT MAX(id) AS id FROM bookings')['id'];
+        $this->assertRedirect($res, "/reserves/{$id}/extres");
+        $this->assertStringContainsString('"carriers"', (string) Db::first('SELECT details FROM bookings WHERE id = ?', [$id])['details']);
+    }
+
+    public function testLaFitxaDeLHotelMostraServeisIHabitacions(): void
+    {
+        $this->loginAs('anna@example.com');
+        $hotel = $this->hotelId();
+        $page = $this->get("/propostes/{$this->proposal}/hotels/{$hotel}");
+        $this->assertSame(200, $page->status);
+        foreach (['Serveis de l\'hotel', 'Piscina exterior', 'Entrada i sortida', '15:00', 'Informació important', 'Què inclou l\'habitació',
+            'Televisor de pantalla plana', '28 m²', 'fins a 4 persones'] as $text) {
+            $this->assertStringContainsString(e($text), $page->body, $text);
+        }
+        $this->assertStringContainsString('Fotos, habitacions i reserva', $this->get("/propostes/{$this->proposal}/hotels")->body);
+        // La fitxa es desa a la memòria cau compartida: la segona visita no torna a preguntar al proveïdor.
+        $this->get("/propostes/{$this->proposal}/hotels/{$hotel}");
+        $details = array_filter(MockBookingProvider::$log, static fn (array $c): bool => $c[0] === 'hotelDetails');
+        $this->assertCount(1, $details);
+        // Si la fitxa falla, les habitacions es poden reservar igualment.
+        Db::query('DELETE FROM cache_hotels');
+        MockBookingProvider::$failOn = ['hotelDetails' => 'unavailable'];
+        $page = $this->get("/propostes/{$this->proposal}/hotels/{$hotel}");
+        $this->assertSame(200, $page->status);
+        $this->assertStringContainsString('name="offer_id"', $page->body);
+        $this->assertStringNotContainsString('Piscina exterior', $page->body);
+    }
+
+    public function testTriaSeientsIMaletesAbansDePagar(): void
+    {
+        $offer = [
+            'offer_id' => 'mock-flight-1', 'expires_at' => null, 'price_cents' => 41250, 'currency' => 'EUR', 'airline' => 'Vueling',
+            'baggage' => [['type' => 'cabin', 'pieces' => 1, 'weight_kg' => 10.0, 'passenger_type' => null]],
+            'stops' => 0, 'duration_min' => 95, 'category' => 'best',
+            'legs' => [['from' => 'BCN', 'to' => 'LIS', 'departs_at' => '2027-01-28T08:00', 'arrives_at' => '2027-01-28T09:35', 'flight_number' => 'VY8460']],
+            'return_legs' => [['from' => 'LIS', 'to' => 'BCN', 'departs_at' => '2027-01-30T18:00', 'arrives_at' => '2027-01-30T21:15', 'flight_number' => 'VY8461']],
+        ];
+        Db::query('UPDATE proposals SET flights = ? WHERE id = ?', [json_encode(['offers' => [$offer], 'origins' => ['BCN']]), $this->proposal]);
+        $this->loginAs('anna@example.com');
+        $form = $this->get("/propostes/{$this->proposal}/vols/1/reserva")->body;
+        $this->assertStringContainsString('1 maleta de cabina · 10 kg', $form);
+        $this->assertStringContainsString('podreu triar el seient', $form);
+        $childYear = (int) date('Y') - 6;
+        $this->post("/propostes/{$this->proposal}/vols/1/reserva", ['contact' => $this->holder(), 'pax' => [
+            $this->adult => ['first_name' => 'Marta', 'last_name' => 'Pujol', 'birth_date' => '1985-02-10', 'gender' => 'F', 'nationality' => 'ES',
+                'doc_type' => 'id_card', 'doc_number' => '12345678Z', 'doc_country' => 'ES', 'doc_expiry' => '2031-05-01'],
+            $this->child => ['first_name' => 'Laia', 'last_name' => 'Pujol', 'birth_date' => "{$childYear}-04-15", 'gender' => 'F', 'nationality' => 'ES'],
+        ]]);
+        $id = (int) Db::first('SELECT MAX(id) AS id FROM bookings')['id'];
+        $base = (int) Db::first('SELECT amount_cents FROM bookings WHERE id = ?', [$id])['amount_cents'];
+
+        // Pantalla d'extres: plànol de seients de cada tram i passatger, maletes i altres serveis.
+        $page = $this->get("/reserves/{$id}/extres");
+        $this->assertSame(200, $page->status);
+        foreach (['BCN → LIS', 'LIS → BCN', 'Marta Pujol', 'Laia Pujol', 'Plànol de seients', 'Seient 4C', '1 maleta facturada · 23 kg',
+            'Embarcament prioritari', 'Més espai per a les cames'] as $text) {
+            $this->assertStringContainsString(e($text), $page->body, $text);
+        }
+        $this->assertMatchesRegularExpression('/name="seat\[0\]\[0\]" value="24" class="seat-input" disabled/', $page->body, '5A està ocupat');
+        $this->assertStringContainsString('Tria seients, maletes i extres', $this->get("/reserves/{$id}/pagament")->body);
+
+        // El mateix seient per a dos passatgers, o un d'ocupat: no es desa res.
+        $this->assertRedirect($this->post("/reserves/{$id}/extres", ['seat' => [0 => [0 => '0', 1 => '0']]]), "/reserves/{$id}/extres");
+        $this->assertStringContainsString('ja l&apos;heu triat per a un altre passatger', $this->get("/reserves/{$id}/extres")->body);
+        $this->post("/reserves/{$id}/extres", ['seat' => [0 => [0 => '24']]]);
+        $this->assertStringContainsString('ja està ocupat', $this->get("/reserves/{$id}/extres")->body);
+        $this->post("/reserves/{$id}/extres", ['bag' => [0 => [0 => [300 => '3']]]]);
+        $this->assertSame([], array_filter(MockBookingProvider::$log, static fn (array $c): bool => $c[0] === 'attachFlightServices'));
+
+        // 4C (7,50 €) i 4B (5 €) a l'anada, 2 maletes de 23 kg (64 €) i embarcament prioritari a la tornada (6 €).
+        $tx = (string) Db::first('SELECT transaction_id FROM bookings WHERE id = ?', [$id])['transaction_id'];
+        $res = $this->post("/reserves/{$id}/extres", ['seat' => [0 => [0 => '20', 1 => '19']], 'bag' => [0 => [0 => [300 => '2', 301 => '0']]],
+            'other' => [1 => [0 => ['305']]]]);
+        $this->assertRedirect($res, "/reserves/{$id}/pagament");
+        $attach = array_values(array_filter(MockBookingProvider::$log, static fn (array $c): bool => $c[0] === 'attachFlightServices'));
+        $this->assertSame(['S1-SEAT-4C', 'S1-BAG-23', 'S1-SEAT-4B', 'S2-PRIO'], $attach[0][1][1]);
+        $b = Db::first('SELECT * FROM bookings WHERE id = ?', [$id]);
+        $this->assertSame($base + 8250, (int) $b['amount_cents']);
+        $this->assertNotSame($tx, $b['transaction_id'], 'es paga amb la transacció nova');
+        $pay = $this->get("/reserves/{$id}/pagament")->body;
+        $this->assertStringContainsString('Inclou aquests extres', $pay);
+        $this->assertStringContainsString('2 × Maleta facturada · 23 kg', $pay);
+        $this->assertStringContainsString('Canvia els extres', $pay);
+        // La selecció es recorda en tornar a la pantalla d'extres; sense canvis no es torna a cridar Nuitee.
+        $this->assertMatchesRegularExpression('/value="20" class="seat-input" checked/', $this->get("/reserves/{$id}/extres")->body);
+        $this->post("/reserves/{$id}/extres", ['seat' => [0 => [0 => '20', 1 => '19']], 'bag' => [0 => [0 => [300 => '2']]], 'other' => [1 => [0 => ['305']]]]);
+        $this->assertCount(1, array_filter(MockBookingProvider::$log, static fn (array $c): bool => $c[0] === 'attachFlightServices'));
+
+        // Un seient que s'ocupa mentrestant: Nuitee ho diu i es torna a triar.
+        MockBookingProvider::$failOn = ['attachFlightServices' => 'seat_taken'];
+        $this->post("/reserves/{$id}/extres", ['seat' => [0 => [0 => '0']]]);
+        $this->assertStringContainsString('ja no està lliure', $this->get("/reserves/{$id}/extres")->body);
+        MockBookingProvider::$failOn = [];
+
+        // Un cop pagada, a la reserva només queden els extres triats.
+        $this->post("/reserves/{$id}/confirma");
+        $b = Db::first('SELECT * FROM bookings WHERE id = ?', [$id]);
+        $this->assertSame('confirmed', $b['status']);
+        $details = json_decode((string) $b['details'], true);
+        $this->assertSame(['lines'], array_keys($details['extras']));
+        $this->assertCount(4, $details['extras']['lines']);
+        $show = $this->get("/reserves/{$id}")->body;
+        $this->assertStringContainsString('Seient 4C', $show);
+        $this->assertStringContainsString('1 maleta de cabina · 10 kg', $show);
+        $this->assertRedirect($this->get("/reserves/{$id}/extres"), "/reserves/{$id}/pagament");
     }
 
     public function testLaPaginaDePagamentRealTeLaCspDeNuitee(): void

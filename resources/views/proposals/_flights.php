@@ -53,7 +53,7 @@ $searchUrl = (string) ($flights['search_url'] ?? '');
     <?php
     // Reserva del vol amb Nuitee (0.18.0): només les ofertes amb identificador i encara no caducades.
     $canBook = !empty($canBook);
-    $renderOffer = static function (array $o, int $n) use ($hhmm, $duration, $canBook, $self): string {
+    $renderOffer = static function (array $o, int $n) use ($hhmm, $duration, $canBook, $self, $view): string {
         $bookable = $canBook && !empty($o['offer_id']) && (empty($o['expires_at']) || strtotime((string) $o['expires_at']) > time());
         $legs = array_values((array) ($o['legs'] ?? []));
         $first = $legs[0] ?? []; $last = $legs[count($legs) - 1] ?? [];
@@ -62,6 +62,8 @@ $searchUrl = (string) ($flights['search_url'] ?? '');
         ob_start(); ?>
         <li class="panel">
           <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="flex min-w-0 items-start gap-3">
+            <?= $view->partial('components.carriers', ['offer' => $o]) ?>
             <div class="min-w-0">
               <p class="kicker"><?= e((string) ($o['airline'] ?? '')) ?><?= ($o['category'] ?? '') === 'best' ? ' · ' . e(t('Millor opció')) : '' ?></p>
               <p class="mt-1 text-lg font-semibold"><?= e($hhmm((string) ($first['departs_at'] ?? ''))) ?> <?= e((string) ($first['from'] ?? '')) ?>
@@ -73,6 +75,8 @@ $searchUrl = (string) ($flights['search_url'] ?? '');
                 <?php $numbers = array_filter(array_map(static fn (array $l): string => (string) ($l['flight_number'] ?? ''), $legs)); ?>
                 <?php if ($numbers !== []): ?><li><?= e(implode(' · ', $numbers)) ?></li><?php endif; ?>
               </ul>
+              <?php if (!empty($o['baggage'])): ?><div class="mt-2"><?= $view->partial('components.baggage', ['baggage' => (array) $o['baggage']]) ?></div><?php endif; ?>
+            </div>
             </div>
             <div class="text-right">
               <p class="font-display text-2xl font-semibold"><?= e(format_eur((int) ($o['price_cents'] ?? 0))) ?></p>

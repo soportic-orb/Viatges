@@ -20,6 +20,7 @@ use App\Repositories\Family\ProposalRepository;
 use App\Repositories\Family\ProposalRunRepository;
 use App\Services\Engine\EngineProfile;
 use App\Services\Providers\CallContext;
+use App\Services\Travel\ProposalTravelers;
 use App\Services\Travel\TravelData;
 
 /**
@@ -171,6 +172,10 @@ final class PriceWatchService
             $baseline = (int) $w['baseline_cents'];
             $limit = (int) floor($baseline * (100 - (int) $w['threshold_pct']) / 100);
             $lastAlert = $w['last_alert_cents'] !== null ? (int) $w['last_alert_cents'] : null;
+            // Referència a 0 (han canviat els viatgers de la proposta, 0.19.0): el primer preu consultat fa de referència.
+            if ($baseline === 0 && $fresh && $total > 0) {
+                $update['baseline_cents'] = $total;
+            }
             // Baixada: com a mínim el llindar respecte de la referència i, si ja s'ha avisat, per sota de l'últim avís.
             if ($fresh && $baseline > 0 && $total <= $limit && ($lastAlert === null || $total < $lastAlert)) {
                 if ($this->send($w, 'Ha baixat el preu: :destination', 'price-drop', [
@@ -262,7 +267,9 @@ final class PriceWatchService
         $state = $run !== null ? ProposalRunRepository::state($run) : [];
         $ai = (array) ($state['profile']['ai'] ?? []);
         $trip = (array) ($state['profile']['trip'] ?? []);
-        $travellers = (array) ($ai['travellers'] ?? EngineProfile::travellers(new \DateTimeImmutable((string) $p['starts_on'])));
+        // «Qui hi va» (0.19.0): si la família ha triat viatgers, les cerques i les reserves són només per a ells.
+        $travellers = ProposalTravelers::group($p)
+            ?? (array) ($ai['travellers'] ?? EngineProfile::travellers(new \DateTimeImmutable((string) $p['starts_on'])));
         $lodgingTypes = (array) ($ai['lodging_types'] ?? ((new PreferencesRepository())->current()['lodging_types'] ?? []));
         $origins = (array) ($trip['origin_airports'] ?? ((new PreferencesRepository())->current()['origin_airports'] ?? []));
         $iata = null;

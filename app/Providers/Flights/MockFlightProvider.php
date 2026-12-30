@@ -31,6 +31,7 @@ final class MockFlightProvider implements FlightProvider
         $base = 60 + $seed % 140; // € per persona i trajecte
         $roundTrip = $query->returnDate !== null ? 2 : 1;
         $airlines = ['Vueling', 'Iberia', 'Ryanair', 'Air Europa', 'easyJet', 'Transavia'];
+        $codes = ['Vueling' => 'VY', 'Iberia' => 'IB', 'Ryanair' => 'FR', 'Air Europa' => 'UX', 'easyJet' => 'U2', 'Transavia' => 'HV'];
         $from = $query->origins[0] ?? 'BCN';
         $to = $query->destinations[0] ?? 'LIS';
         $offers = [];
@@ -61,9 +62,15 @@ final class MockFlightProvider implements FlightProvider
                 'return_legs' => [],
                 'refundable' => $i % 2 === 0,
                 'checked_bag' => $i === 0,
+                'baggage' => array_values(array_filter([
+                    ['type' => 'cabin', 'pieces' => 1, 'weight_kg' => 10.0, 'passenger_type' => null],
+                    $i === 0 ? ['type' => 'checked', 'pieces' => 1, 'weight_kg' => 23.0, 'passenger_type' => null] : null,
+                ])),
                 'price_cents' => $perPerson * $passengers * $roundTrip * 100,
                 'currency' => $query->currency,
                 'airline' => $airline,
+                // Sense logotip al simulador (no es carreguen imatges externes): la targeta mostra el codi.
+                'carriers' => [['code' => $codes[$airline], 'name' => $airline, 'logo' => null]],
                 'stops' => $stops,
                 'duration_min' => $duration,
                 'category' => $i < 2 ? 'best' : 'other',

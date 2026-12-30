@@ -43,6 +43,7 @@ final class MockBookingProvider implements BookingProvider
             $refundable = $i !== 0;
             $offers[] = [
                 'offer_id' => 'mock-offer-' . substr(hash('sha256', $hotelId . $checkIn . $i), 0, 12),
+                'room_id' => $i === 2 ? '2' : '1',
                 'room' => $room,
                 'board' => $board,
                 'total_cents' => (int) (($perNight + $i * 2200) * $nights),
@@ -52,6 +53,40 @@ final class MockBookingProvider implements BookingProvider
             ];
         }
         return ['hotel' => ['name' => 'Hotel simulat ' . strtoupper(substr($hotelId, -4)), 'address' => null, 'photo' => null], 'offers' => $offers];
+    }
+
+    /**
+     * Fitxa simulada amb dades realistes. Sense fotos: la plataforma només mostra fotos reals (al mode real
+     * vénen de Nuitee).
+     */
+    public function hotelDetails(string $hotelId): array
+    {
+        $this->call('hotelDetails', func_get_args());
+        $seed = Mock::seed([$hotelId]);
+        return [
+            'hotel_id' => $hotelId,
+            'name' => 'Hotel simulat ' . strtoupper(substr($hotelId, -4)),
+            'description' => 'Hotel familiar a cinc minuts a peu del centre històric, amb habitacions àmplies, piscina exterior oberta a l\'estiu i esmorzar de bufet. A la recepció us poden recomanar activitats per a infants.',
+            'important' => 'Cal presentar un document d\'identitat en arribar. Les cunes s\'han de demanar abans.',
+            'address' => 'Carrer Major, ' . (1 + $seed % 80),
+            'stars' => 3 + $seed % 2,
+            'rating' => round(3.8 + ($seed % 10) / 10, 1),
+            'reviews' => 120 + $seed % 900,
+            'lat' => null,
+            'lon' => null,
+            'images' => [],
+            'facilities' => ['Wifi gratuït', 'Piscina exterior', 'Aire condicionat', 'Ascensor', 'Bressols disponibles', 'Recepció 24 hores', 'Aparcament (amb cost)', 'Esmorzar de bufet', 'Habitacions familiars', 'Terrassa'],
+            'checkin' => '15:00',
+            'checkout' => '11:00',
+            'rooms' => [
+                '1' => ['id' => '1', 'name' => 'Habitació familiar', 'description' => 'Habitació amb un llit doble i dos llits individuals, ideal per a famílies amb dos infants.',
+                    'size_m2' => 28, 'max_occupancy' => 4, 'beds' => ['1 llit doble', '2 llits individuals'],
+                    'amenities' => ['Aire condicionat', 'Wifi gratuït', 'Televisor de pantalla plana', 'Bany privat', 'Assecador de cabells', 'Minibar', 'Caixa forta', 'Tovalloles'], 'photos' => []],
+                '2' => ['id' => '2', 'name' => 'Suite familiar', 'description' => 'Suite amb dormitori i sala d\'estar amb sofà llit, i balcó.',
+                    'size_m2' => 42, 'max_occupancy' => 5, 'beds' => ['1 llit doble', '1 sofà llit'],
+                    'amenities' => ['Aire condicionat', 'Wifi gratuït', 'Balcó', 'Cafetera', 'Banyera', 'Televisor de pantalla plana', 'Caixa forta'], 'photos' => []],
+            ],
+        ];
     }
 
     public function prebookHotel(string $offerId): array
@@ -102,7 +137,51 @@ final class MockBookingProvider implements BookingProvider
             'secret_key' => 'mock-secret-' . bin2hex(random_bytes(8)),
             'total_cents' => 0,
             'currency' => 'EUR',
-        ];
+        ] + NuiteeBookingProvider::normalizeServices(self::servicesAttachable());
+    }
+
+    public function attachFlightServices(string $prebookId, array $selected): array
+    {
+        $this->call('attachFlightServices', [$prebookId, array_map(static fn (array $s): string => $s['service_id'], $selected)]);
+        return ['transaction_id' => 'mock-tx-' . bin2hex(random_bytes(8)), 'secret_key' => 'mock-secret-' . bin2hex(random_bytes(8)),
+            'total_cents' => 0, 'currency' => 'EUR'];
+    }
+
+    /**
+     * Resposta simulada de `servicesAttachable` amb la forma de Nuitee: plànol de seients d'un A320 (files 1-25,
+     * A-F; algunes ocupades), maletes i embarcament prioritari, per a l'anada (S1) i la tornada (S2).
+     *
+     * @return array<string, mixed>
+     */
+    public static function servicesAttachable(): array
+    {
+        $seats = $bags = $other = [];
+        foreach (['S1', 'S2'] as $seg) {
+            for ($row = 1; $row <= 25; $row++) {
+                foreach (str_split('ABCDEF') as $c => $col) {
+                    $position = in_array($col, ['A', 'F'], true) ? 'window' : (in_array($col, ['C', 'D'], true) ? 'aisle' : 'middle');
+                    $type = $row <= 3 ? 'extra_legroom' : ($row === 12 ? 'exit' : 'standard');
+                    $price = match ($type) { 'extra_legroom' => 18.0, 'exit' => 15.0, default => $position === 'middle' ? 5.0 : 7.5 };
+                    $seats[] = ['serviceId' => "{$seg}-SEAT-{$row}{$col}", 'name' => "Seient {$row}{$col}", 'segmentKey' => $seg,
+                        'pricing' => ['display' => ['amount' => $price, 'currency' => 'EUR']],
+                        'metadata' => ['seat' => ['seatRow' => $row, 'seatColumn' => $col, 'seatNumber' => "{$row}{$col}", 'seatType' => $type,
+                            'position' => $position, 'available' => ($row * 7 + $c * 3) % 5 !== 0]]];
+                }
+            }
+            $bags[] = ['serviceId' => "{$seg}-BAG-23", 'name' => 'Maleta facturada 23 kg', 'segmentKey' => $seg,
+                'pricing' => ['display' => ['amount' => 32.0, 'currency' => 'EUR']],
+                'metadata' => ['baggage' => ['bagType' => 'checked', 'pieces' => 1, 'weightKg' => 23, 'maxQuantity' => 2]]];
+            $bags[] = ['serviceId' => "{$seg}-BAG-CABIN", 'name' => 'Maleta de cabina 10 kg', 'segmentKey' => $seg,
+                'pricing' => ['display' => ['amount' => 14.0, 'currency' => 'EUR']],
+                'metadata' => ['baggage' => ['bagType' => 'cabin', 'pieces' => 1, 'weightKg' => 10, 'maxQuantity' => 1]]];
+            $other[] = ['serviceId' => "{$seg}-PRIO", 'name' => 'Embarcament prioritari', 'segmentKey' => $seg,
+                'pricing' => ['display' => ['amount' => 6.0, 'currency' => 'EUR']]];
+        }
+        return ['servicesAttachable' => ['expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + 1800), 'groups' => [
+            ['available' => true, 'category' => 'seat', 'label' => 'Seients', 'services' => $seats],
+            ['available' => true, 'category' => 'baggage', 'label' => 'Maletes', 'services' => $bags],
+            ['available' => true, 'category' => 'priority', 'label' => 'Prioritat', 'services' => $other],
+        ]]];
     }
 
     public function bookFlight(string $prebookId, string $transactionId, string $reference): array

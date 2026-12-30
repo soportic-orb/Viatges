@@ -319,6 +319,9 @@ final class EngineTest extends HttpTestCase
 
         $body = $this->get('/propostes/' . $p['id'])->body;
         $this->assertStringContainsString('Pla dia a dia', $body);
+        // Plegat per defecte (0.19.0): <details> sense «open», amb el text per desplegar-lo.
+        $this->assertStringContainsString('<details class="collapsible mt-8" id="pla-dia-a-dia">', $body);
+        $this->assertStringContainsString('Mostra el pla', $body);
         $this->assertStringContainsString('On dinar', $body);
         $this->assertStringContainsString('Passeig a peu', $body);
         $this->assertStringContainsString('mapa-dia-2', $body);

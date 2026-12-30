@@ -24,6 +24,9 @@ final class NuiteeBookingProvider implements BookingProvider
         52020 => 'price_changed', 52021 => 'price_changed',
         2014 => 'payment',
         40901 => 'rejected', 40906 => 'rejected', 45035 => 'rejected', 59099 => 'unavailable',
+        // Extres del vol (reference/post_flights-prebooks-prebookid-services, consultada el 30-12-2026).
+        44012 => 'seat_taken', 54003 => 'seat_taken', 44013 => 'expired', 44006 => 'expired',
+        44008 => 'extras', 44016 => 'extras', 44019 => 'extras', 54001 => 'extras', 54016 => 'extras',
     ];
 
     public function __construct(private readonly HttpClient $http = new HttpClient())
@@ -47,8 +50,111 @@ final class NuiteeBookingProvider implements BookingProvider
             'timeout' => 12,
             'maxRatesPerHotel' => 10,
             'includeHotelData' => true,
+            // Enllaça cada tarifa amb l'habitació de la fitxa de l'hotel (mappedRoomId), per mostrar-ne fotos i serveis.
+            'roomMapping' => true,
         ], [2001 => 'none']);
         return self::normalizeHotelOffers($r, $hotelId, $currency);
+    }
+
+    public function hotelDetails(string $hotelId): array
+    {
+        $url = $this->api('/data/hotel') . '?' . http_build_query(['hotelId' => $hotelId, 'language' => 'es', 'timeout' => 8]);
+        return self::normalizeHotelDetails(self::data($this->call('GET', $url, null)), $hotelId);
+    }
+
+    /**
+     * Fitxa de l'hotel de GET /data/hotel (reference/get_data-hotel, consultada el 30-12-2026). Només el que es
+     * mostra: textos sense HTML, fotos (url i peu), serveis, horaris d'entrada i sortida i habitacions.
+     *
+     * @param array<string, mixed> $d
+     * @return array<string, mixed>
+     */
+    public static function normalizeHotelDetails(array $d, string $hotelId): array
+    {
+        $text = static fn (mixed $v, int $max): string => mb_substr(trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(
+            str_replace(['<br>', '<br/>', '<br />', '</p>', '</li>'], ' ', (string) (is_scalar($v) ? $v : ''))), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? ''), 0, $max);
+        $images = [];
+        $hotelImages = array_values(array_filter((array) ($d['hotelImages'] ?? []), 'is_array'));
+        usort($hotelImages, static fn (array $a, array $b): int => [empty($a['defaultImage']), (int) ($a['order'] ?? 0)] <=> [empty($b['defaultImage']), (int) ($b['order'] ?? 0)]);
+        foreach ($hotelImages as $img) {
+            $url = (string) ($img['urlHd'] ?? $img['url'] ?? '');
+            if ($url !== '' && !isset($images[$url])) {
+                $images[$url] = ['url' => $url, 'thumb' => (string) ($img['url'] ?? $url), 'caption' => $text($img['caption'] ?? '', 120)];
+            }
+        }
+        if ($images === [] && !empty($d['main_photo'])) {
+            $images[(string) $d['main_photo']] = ['url' => (string) $d['main_photo'], 'thumb' => (string) ($d['thumbnail'] ?? $d['main_photo']), 'caption' => ''];
+        }
+        $facilities = [];
+        foreach ((array) ($d['hotelFacilities'] ?? []) as $f) {
+            if (is_string($f) && trim($f) !== '') {
+                $facilities[mb_strtolower(trim($f))] ??= trim($f);
+            }
+        }
+        foreach ((array) ($d['facilities'] ?? []) as $f) {
+            $name = is_array($f) ? (string) ($f['name'] ?? '') : '';
+            if (trim($name) !== '') {
+                $facilities[mb_strtolower(trim($name))] ??= trim($name);
+            }
+        }
+        $rooms = [];
+        foreach ((array) ($d['rooms'] ?? []) as $room) {
+            if (!is_array($room) || !isset($room['id'])) {
+                continue;
+            }
+            $amenities = [];
+            $list = array_values(array_filter((array) ($room['roomAmenities'] ?? []), 'is_array'));
+            usort($list, static fn (array $a, array $b): int => (int) ($a['sort'] ?? 0) <=> (int) ($b['sort'] ?? 0));
+            foreach ($list as $a) {
+                if (trim((string) ($a['name'] ?? '')) !== '') {
+                    $amenities[] = trim((string) $a['name']);
+                }
+            }
+            $photos = [];
+            foreach ((array) ($room['photos'] ?? []) as $ph) {
+                $url = is_array($ph) ? (string) ($ph['hd_url'] ?? $ph['url'] ?? '') : '';
+                if ($url !== '') {
+                    $photos[] = ['url' => $url, 'thumb' => (string) ($ph['url'] ?? $url), 'caption' => $text($ph['imageDescription'] ?? '', 120)];
+                }
+            }
+            $beds = [];
+            foreach ((array) ($room['bedTypes'] ?? []) as $bed) {
+                if (is_array($bed) && !empty($bed['bedType'])) {
+                    $beds[] = trim(((int) ($bed['quantity'] ?? 1) > 1 ? (int) $bed['quantity'] . ' × ' : '') . (string) $bed['bedType']);
+                }
+            }
+            $rooms[(string) $room['id']] = [
+                'id' => (string) $room['id'],
+                'name' => $text($room['roomName'] ?? '', 120),
+                'description' => $text($room['description'] ?? '', 600),
+                'size_m2' => is_numeric($room['roomSizeSquare'] ?? null) && (float) $room['roomSizeSquare'] > 0 ? (int) round((float) $room['roomSizeSquare']) : null,
+                'max_occupancy' => is_numeric($room['maxOccupancy'] ?? null) ? (int) $room['maxOccupancy'] : null,
+                'beds' => array_slice($beds, 0, 4),
+                'amenities' => array_values(array_unique(array_slice($amenities, 0, 40))),
+                'photos' => array_slice($photos, 0, 12),
+            ];
+        }
+        $times = (array) ($d['checkinCheckoutTimes'] ?? []);
+        $lat = $d['location']['latitude'] ?? $d['latitude'] ?? null;
+        $lon = $d['location']['longitude'] ?? $d['longitude'] ?? null;
+        $rating = is_numeric($d['rating'] ?? null) ? (float) $d['rating'] : null;
+        return [
+            'hotel_id' => $hotelId,
+            'name' => $text($d['name'] ?? '', 190),
+            'description' => $text($d['hotelDescription'] ?? $d['markdownDescription'] ?? '', 4000),
+            'important' => $text($d['hotelImportantInformation'] ?? '', 1500),
+            'address' => $text(trim((string) ($d['address'] ?? '') . (!empty($d['city']) ? ', ' . $d['city'] : ''), ', '), 255),
+            'stars' => is_numeric($d['starRating'] ?? null) && (int) $d['starRating'] > 0 ? (int) $d['starRating'] : null,
+            'rating' => $rating !== null && $rating > 0 ? round($rating > 5 ? $rating / 2 : $rating, 1) : null,
+            'reviews' => is_numeric($d['reviewCount'] ?? null) ? (int) $d['reviewCount'] : null,
+            'lat' => is_numeric($lat) ? (float) $lat : null,
+            'lon' => is_numeric($lon) ? (float) $lon : null,
+            'images' => array_slice(array_values($images), 0, 30),
+            'facilities' => array_slice(array_values($facilities), 0, 60),
+            'checkin' => $text($times['checkin_start'] ?? $d['policyAttributes']['checkIn']['from'] ?? '', 10),
+            'checkout' => $text($times['checkout'] ?? $d['policyAttributes']['checkOut']['until'] ?? '', 10),
+            'rooms' => $rooms,
+        ];
     }
 
     /** @param array<string, mixed> $r */
@@ -83,8 +189,10 @@ final class NuiteeBookingProvider implements BookingProvider
                     continue;
                 }
                 $policy = (array) ($rates[0]['cancellationPolicies'] ?? []);
+                $mapped = $rates[0]['mappedRoomId'] ?? $roomType['mappedRoomId'] ?? null;
                 $offers[] = [
                     'offer_id' => $offerId,
+                    'room_id' => is_scalar($mapped) && (string) $mapped !== '' ? (string) $mapped : null,
                     'room' => mb_substr((string) ($rates[0]['name'] ?? ''), 0, 120),
                     'board' => mb_substr((string) ($rates[0]['boardName'] ?? ''), 0, 60),
                     'total_cents' => (int) round($total * 100),
@@ -183,7 +291,8 @@ final class NuiteeBookingProvider implements BookingProvider
             ];
             if (($p['doc_number'] ?? '') !== '') {
                 $item += [
-                    'documentType' => ($p['doc_type'] ?? '') === 'id_card' ? 'ID_CARD' : 'PASSPORT',
+                    // Enum de Nuitee: «passport» o «id» (reference/post_flights-prebooks, consultada el 30-12-2026).
+                    'documentType' => ($p['doc_type'] ?? '') === 'id_card' ? 'id' : 'passport',
                     'documentNumber' => $p['doc_number'],
                     'documentIssueCountry' => $p['doc_country'],
                     'documentExpiry' => $p['doc_expiry'],
@@ -207,6 +316,105 @@ final class NuiteeBookingProvider implements BookingProvider
             'secret_key' => self::required($d, 'secretKey'),
             'total_cents' => (int) round((float) (NuiteeFlightProvider::amount($d['price'] ?? null) ?? 0) * 100),
             'currency' => (string) ($d['currency'] ?? 'EUR'),
+        ] + self::normalizeServices($d);
+    }
+
+    public function attachFlightServices(string $prebookId, array $selected): array
+    {
+        $d = self::data($this->call('POST', $this->api('/flights/prebooks/' . rawurlencode($prebookId) . '/services'), [
+            // Cada crida substitueix tota la selecció; una llista buida la treu.
+            'selectedServices' => array_map(static fn (array $s): array => [
+                'passengerIndex' => (int) $s['passenger_index'],
+                'serviceId' => (string) $s['service_id'],
+                'quantity' => max(1, (int) ($s['quantity'] ?? 1)),
+            ], $selected),
+        ]));
+        return [
+            'transaction_id' => self::required($d, 'transactionId'),
+            'secret_key' => self::required($d, 'secretKey'),
+            'total_cents' => (int) round((float) (NuiteeFlightProvider::amount($d['price'] ?? null) ?? 0) * 100),
+            'currency' => (string) ($d['currency'] ?? 'EUR'),
+        ];
+    }
+
+    /**
+     * Extres que es poden afegir al vol (`servicesAttachable` del prebook): seients amb el plànol, maletes i
+     * altres serveis (embarcament prioritari, àpats…), segons la companyia.
+     *
+     * @return array{services: list<array<string, mixed>>, segments: array<string, string|null>, services_expire_at: ?string}
+     */
+    public static function normalizeServices(array $d): array
+    {
+        $attachable = (array) ($d['servicesAttachable'] ?? []);
+        // Etiquetes dels trams del viatge reservat, si la resposta les porta.
+        $segments = [];
+        foreach ((array) ($d['booking']['journey']['segments'] ?? []) as $seg) {
+            if (!is_array($seg)) {
+                continue;
+            }
+            $key = (string) ($seg['segmentKey'] ?? $seg['key'] ?? '');
+            $from = (string) ($seg['originCode'] ?? $seg['origin']['code'] ?? $seg['origin'] ?? '');
+            $to = (string) ($seg['destinationCode'] ?? $seg['destination']['code'] ?? $seg['destination'] ?? '');
+            if ($key !== '' && is_string($from) && is_string($to) && $from !== '' && $to !== '') {
+                $segments[$key] = $from . ' → ' . $to;
+            }
+        }
+        $services = [];
+        foreach ((array) ($attachable['groups'] ?? []) as $group) {
+            if (!is_array($group) || (isset($group['available']) && !$group['available'])) {
+                continue;
+            }
+            foreach ((array) ($group['services'] ?? []) as $sv) {
+                $id = is_array($sv) ? (string) ($sv['serviceId'] ?? $sv['id'] ?? '') : '';
+                if ($id === '') {
+                    continue;
+                }
+                $category = strtolower((string) ($sv['category'] ?? $group['category'] ?? 'other'));
+                $category = in_array($category, ['seat', 'baggage'], true) ? $category : 'other';
+                $segment = (string) ($sv['segmentKey'] ?? '');
+                if ($segment !== '' && !array_key_exists($segment, $segments)) {
+                    $segments[$segment] = null;
+                }
+                $price = NuiteeFlightProvider::amount($sv['pricing']['display'] ?? $sv['pricing'] ?? null);
+                $item = [
+                    'id' => mb_substr($id, 0, 200),
+                    'category' => $category,
+                    'label' => mb_substr(trim((string) ($sv['name'] ?? $sv['label'] ?? $group['label'] ?? '')), 0, 120),
+                    'group' => mb_substr(trim((string) ($group['label'] ?? '')), 0, 80),
+                    'segment' => $segment,
+                    'passenger_type' => isset($sv['passengerType']) ? strtoupper((string) $sv['passengerType']) : null,
+                    'price_cents' => $price !== null ? (int) round($price * 100) : 0,
+                ];
+                if ($category === 'seat') {
+                    $seat = (array) ($sv['metadata']['seat'] ?? []);
+                    $row = (int) ($seat['seatRow'] ?? 0);
+                    $column = strtoupper((string) ($seat['seatColumn'] ?? ''));
+                    if ($row < 1 || !preg_match('/^[A-Z]$/', $column)) {
+                        continue;
+                    }
+                    $item['seat'] = [
+                        'row' => $row, 'column' => $column,
+                        'number' => (string) ($seat['seatNumber'] ?? ($row . $column)),
+                        'type' => strtolower((string) ($seat['seatType'] ?? 'standard')),
+                        'position' => strtolower((string) ($seat['position'] ?? '')),
+                        'available' => (bool) ($seat['available'] ?? $sv['available'] ?? true),
+                    ];
+                } elseif ($category === 'baggage') {
+                    $bag = (array) ($sv['metadata']['baggage'] ?? []);
+                    $item['bag'] = [
+                        'type' => strtolower((string) ($bag['bagType'] ?? 'checked')),
+                        'pieces' => isset($bag['pieces']) ? (int) $bag['pieces'] : null,
+                        'weight_kg' => isset($bag['weightKg']) ? (float) $bag['weightKg'] : null,
+                        'max' => max(1, min(5, (int) ($bag['maxQuantity'] ?? 1))),
+                    ];
+                }
+                $services[] = $item;
+            }
+        }
+        return [
+            'services' => $services,
+            'segments' => $segments,
+            'services_expire_at' => isset($attachable['expiresAt']) ? self::dateTime((string) $attachable['expiresAt']) : null,
         ];
     }
 

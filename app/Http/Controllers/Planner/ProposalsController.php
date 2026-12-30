@@ -24,6 +24,7 @@ use App\Services\Sharing\SharedAccess;
 use App\Providers\Flights\FlightQuery;
 use App\Services\Follow\PriceWatchService;
 use App\Services\Providers\CallContext;
+use App\Services\Travel\ProposalTravelers;
 use App\Services\Travel\TravelData;
 
 /**
@@ -173,6 +174,41 @@ final class ProposalsController extends Controller
             $this->notFound();
         }
         return $this->redirect('/propostes/execucions/' . $runId);
+    }
+
+    /**
+     * POST /propostes/{id}/viatgers (`travelers[]`): qui hi va (0.19.0). Les cerques de vols i hotels, la
+     * vigilància de preus i les reserves passen a ser només per a aquests viatgers. La llista de vols es buida
+     * (era per a un altre grup) i la vigilància pren de referència el primer preu nou.
+     */
+    public function travelers(Request $request): Response
+    {
+        $id = $this->intParam($request->param('id'));
+        $p = $this->proposals->find($id);
+        if ($p === null) {
+            $this->notFound();
+        }
+        $back = '/propostes/' . $id . '#qui-hi-va';
+        if ($p['status'] === 'discarded' || (string) $p['ends_on'] < self::today()) {
+            return $this->redirect($back, t('Aquest viatge ja no es pot canviar.'));
+        }
+        $all = (new \App\Repositories\Family\TravelerRepository())->all();
+        $chosen = array_map('intval', (array) $request->input('travelers', []));
+        $ids = array_values(array_filter(array_map(static fn (array $t): int => (int) $t['id'], $all),
+            static fn (int $tid): bool => in_array($tid, $chosen, true)));
+        $adults = array_filter($all, static fn (array $t): bool => $t['kind'] !== 'child' && in_array((int) $t['id'], $ids, true));
+        if ($adults === []) {
+            return $this->redirect($back, t('Hi ha d\'anar com a mínim un adult.'));
+        }
+        $new = count($ids) === count($all) ? null : $ids;
+        if ($new === ProposalTravelers::selectedIds($p, $all)) {
+            return $this->redirect($back, t('No hi ha cap canvi.'));
+        }
+        $this->proposals->update($id, ['traveler_ids' => $new, 'flights' => null]);
+        (new \App\Repositories\Family\PriceWatchRepository())->rebase($id, 0);
+        return $this->redirect($back, $new === null
+            ? t('Ara hi va tota la família. Torneu a buscar vols per veure el preu per a tothom.')
+            : tn('Ara hi va :n viatger. Torneu a buscar vols per veure el preu per al grup.', 'Ara hi van :n viatgers. Torneu a buscar vols per veure el preu per al grup.', count($new)));
     }
 
     /**
@@ -335,6 +371,10 @@ final class ProposalsController extends Controller
             // Reserves amb Nuitee (0.18.0): qualsevol membre, només viatges que encara no han començat.
             'canBook' => $p['status'] !== 'discarded' && (string) $p['starts_on'] >= self::today(),
             'bookings' => (new \App\Repositories\Family\BookingRepository())->forProposal((int) $p['id']),
+            // «Qui hi va» (0.19.0): fins que s'acaba el viatge, si hi ha més d'un viatger.
+            'travelers' => $travelers = (new \App\Repositories\Family\TravelerRepository())->all(),
+            'travelerIds' => ProposalTravelers::selectedIds($p, $travelers),
+            'canChooseTravelers' => $p['status'] !== 'discarded' && (string) $p['ends_on'] >= self::today() && count($travelers) > 1,
             // MySQL reordena les claus dels objectes JSON: es mostren en l'ordre de Scorer::LABELS.
             'breakdown' => array_filter(array_map(
                 static fn (string $k): ?array => $stored[$k] ?? null,

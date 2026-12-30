@@ -49,6 +49,27 @@ final class TravelData
             fn (array $d): bool => ($d['hotels'] ?? []) !== []);
     }
 
+    /**
+     * Fitxa d'un hotel per reservar (0.19.0): del mateix proveïdor que les reserves, amb memòria cau compartida
+     * i quota. Si falla, sense dades (la pàgina de l'hotel es mostra igualment amb les habitacions).
+     */
+    public function hotelDetails(string $hotelId, CallContext $ctx): ProviderResult
+    {
+        $p = Providers::booking();
+        $real = Providers::isReal('booking');
+        return $this->gateway->fetch('hotels', $real ? 'liteapi_hotel_details' : 'mock_hotel_details', $real ? 'liteapi' : 'mock_booking',
+            ['hotel_id' => $hotelId, 'language' => 'es'], self::ttl('hotel_details'),
+            static function () use ($p, $hotelId): array {
+                try {
+                    return $p->hotelDetails($hotelId);
+                } catch (\App\Providers\Booking\BookingException $e) {
+                    throw new \App\Providers\ProviderException('Fitxa de l\'hotel: ' . $e->getMessage());
+                }
+            }, $ctx, null,
+            // Una fitxa sense nom (hotel desconegut) no es desa.
+            static fn (array $d): bool => ($d['name'] ?? '') !== '');
+    }
+
     /** Disponibilitat real: només en guardar una proposta o amb «Verificar disponibilitat». */
     public function availability(AvailabilityQuery $query, CallContext $ctx): ProviderResult
     {

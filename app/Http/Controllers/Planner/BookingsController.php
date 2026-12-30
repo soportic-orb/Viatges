@@ -19,9 +19,11 @@ use App\Repositories\Family\ProposalRepository;
 use App\Repositories\Family\TravelerRepository;
 use App\Services\AuditLog;
 use App\Services\Booking\BookingService;
+use App\Services\Booking\FlightExtras;
 use App\Services\Booking\TravelDocuments;
 use App\Services\Follow\PriceWatchService;
 use App\Services\Providers\CallContext;
+use App\Services\Travel\ProposalTravelers;
 use App\Services\Travel\TravelData;
 
 /**
@@ -85,9 +87,18 @@ final class BookingsController extends Controller
         } catch (BookingException $e) {
             return $this->redirect('/propostes/' . (int) $p['id'] . '#on-dormir', self::message($e));
         }
+        // Fitxa de l'hotel (0.19.0): fotos, ubicació, serveis i habitacions. Si no es pot llegir, només les tarifes.
+        $details = (new TravelData())->hotelDetails($hotelId, new CallContext(FamilyContext::require()->familyId, CallContext::PURPOSE_PROPOSAL));
+        $info = !$details->isEstimate && is_array($details->data) ? $details->data : [];
         if ($rates['hotel']['name'] === '') {
-            $rates['hotel']['name'] = $this->lodgingName((int) $p['id'], $hotelId) ?? t('Hotel');
+            $rates['hotel']['name'] = (string) ($info['name'] ?? '') ?: ($this->lodgingName((int) $p['id'], $hotelId) ?? t('Hotel'));
         }
+        $rates['hotel']['address'] ??= ($info['address'] ?? '') !== '' ? (string) $info['address'] : null;
+        $rates['hotel']['photo'] ??= $info['images'][0]['url'] ?? null;
+        if (($info['lat'] ?? null) === null) {
+            [$info['lat'], $info['lon']] = $this->lodgingPoint((int) $p['id'], $hotelId);
+        }
+        $rooms = (array) ($info['rooms'] ?? []);
         // L'oferta triada es recupera de la sessió en enviar el formulari (no es refia del navegador).
         Session::put(self::hotelKey((int) $p['id'], $hotelId), $rates);
         return $this->view('bookings.hotel', [
@@ -95,7 +106,8 @@ final class BookingsController extends Controller
             'p' => $p,
             'hotelId' => $hotelId,
             'hotel' => $rates['hotel'],
-            'offers' => $rates['offers'],
+            'offers' => array_map(static fn (array $o): array => $o + ['room_info' => self::roomFor($o, $rooms)], $rates['offers']),
+            'info' => $info,
             'guests' => $params,
             'holder' => $this->holderDefaults(),
             'paymentMode' => $this->paymentMode(),
@@ -125,7 +137,8 @@ final class BookingsController extends Controller
         try {
             $bookHolder = ['first_name' => $holder['first_name'], 'last_name' => $holder['last_name'], 'email' => $holder['email'],
                 'phone' => '+' . $holder['phone_prefix'] . $holder['phone']];
-            $id = $this->service->startHotel($p, (array) $rates['hotel'], $offer, $bookHolder, ['adults' => $params['adults'], 'ages' => $params['ages']]);
+            $names = array_map(static fn (array $t): string => (string) $t['display_name'], ProposalTravelers::travelers($p));
+            $id = $this->service->startHotel($p, (array) $rates['hotel'], $offer, $bookHolder, ['adults' => $params['adults'], 'ages' => $params['ages'], 'names' => $names]);
         } catch (BookingException $e) {
             return $this->redirect($back, self::message($e));
         }
@@ -157,7 +170,7 @@ final class BookingsController extends Controller
             'n' => $n,
             'offer' => $offer,
             'verified' => $verified,
-            'travelers' => $this->travelersWithDocs(),
+            'travelers' => $this->travelersWithDocs($p),
             'contact' => $this->holderDefaults(),
             'paymentMode' => $this->paymentMode(),
         ]);
@@ -177,13 +190,16 @@ final class BookingsController extends Controller
         $input = (array) $request->input('pax', []);
         $passengers = [];
         $docs = [];
-        foreach ($this->travelers->all() as $t) {
+        // Només els viatgers que van a aquesta proposta («Qui hi va», 0.19.0).
+        foreach (ProposalTravelers::travelers($p) as $t) {
             $tid = (int) $t['id'];
             [$doc, $docErrors] = TravelDocuments::clean((array) ($input[$tid] ?? []), $t);
             foreach ($docErrors as $field => $msg) {
                 $errors["pax.{$tid}.{$field}"] = $msg;
             }
-            foreach (TravelDocuments::missingForFlight($doc, (bool) $verified['document_required']) as $field) {
+            // Els menors de 14 anys que viatgen amb adults a la mateixa reserva no necessiten document.
+            $age = TravelDocuments::ageAt($doc, (string) $p['starts_on']);
+            foreach (TravelDocuments::missingForFlight($doc, (bool) $verified['document_required'], $age) as $field) {
                 $errors["pax.{$tid}.{$field}"] ??= t('Cal per reservar el vol.');
             }
             $docs[$tid] = [$t, $doc];
@@ -223,7 +239,73 @@ final class BookingsController extends Controller
         }
         Session::forget(self::flightKey((int) $p['id'], $n));
         $this->rememberHolder($contact);
+        // Si la companyia ofereix seients, maletes o altres extres, es trien abans de pagar (0.19.0).
+        $b = $this->bookings->find($id);
+        $hasExtras = $b !== null && !empty((json_decode((string) $b['details'], true) ?: [])['extras']['services']);
+        return $this->redirect('/reserves/' . $id . ($hasExtras ? '/extres' : '/pagament'));
+    }
+
+    // ---- Extres del vol: seients, maletes i altres serveis (0.19.0) ----
+
+    public function extras(Request $request): Response
+    {
+        [$b, $details] = $this->extrasBooking($request);
+        if ($b === null) {
+            return $this->redirect('/reserves/' . $this->intParam($request->param('id')) . '/pagament');
+        }
+        $extras = (array) $details['extras'];
+        return $this->view('bookings.extras', [
+            'title' => t('Seients, maletes i extres'),
+            'b' => $b,
+            'details' => $details,
+            'segments' => FlightExtras::segments($extras, (array) ($details['passengers'] ?? []), self::allLegs($details)),
+            'choice' => (array) (old('choice') ?: ($extras['choice'] ?? [])),
+            'baseCents' => (int) ($extras['base_cents'] ?? $b['amount_cents']),
+        ]);
+    }
+
+    public function saveExtras(Request $request): Response
+    {
+        [$b, $details] = $this->extrasBooking($request);
+        $id = $this->intParam($request->param('id'));
+        if ($b === null) {
+            return $this->redirect('/reserves/' . $id . '/pagament');
+        }
+        $extras = (array) $details['extras'];
+        $selection = FlightExtras::select($extras, (array) ($details['passengers'] ?? []),
+            ['seat' => (array) $request->input('seat', []), 'bag' => (array) $request->input('bag', []), 'other' => (array) $request->input('other', [])],
+            self::allLegs($details));
+        if ($selection['errors'] !== []) {
+            return $this->invalid('/reserves/' . $id . '/extres', $selection['errors'], ['choice' => $selection['choice']]);
+        }
+        // Res de nou: no cal tornar a preguntar a Nuitee. (== i no ===: MySQL reordena les claus del JSON.)
+        if ($selection['choice'] == ($extras['choice'] ?? []) || ($selection['selected'] === [] && ($extras['lines'] ?? []) === [])) {
+            return $this->redirect('/reserves/' . $id . '/pagament');
+        }
+        try {
+            $this->service->attachExtras($b, $selection);
+        } catch (BookingException $e) {
+            return $e->kind === 'expired'
+                ? $this->redirect('/reserves/' . $id, t('El temps per triar els extres s\'ha acabat. Torneu a començar la reserva des de la proposta.'))
+                : $this->redirect('/reserves/' . $id . '/extres', self::message($e));
+        }
         return $this->redirect('/reserves/' . $id . '/pagament');
+    }
+
+    /** @return array{0: ?array<string, mixed>, 1: array<string, mixed>} Reserva de vol pendent de pagar amb extres per triar */
+    private function extrasBooking(Request $request): array
+    {
+        $b = $this->booking($request);
+        $details = json_decode((string) ($b['details'] ?? '{}'), true) ?: [];
+        $ok = $b['kind'] === 'flight' && $b['status'] === 'pending_payment' && !empty($details['extras']['services'])
+            && (empty($details['extras']['expires_at']) || strtotime((string) $details['extras']['expires_at'] . ' UTC') > time());
+        return [$ok ? $b : null, $details];
+    }
+
+    /** @return list<array<string, mixed>> Trams d'anada i tornada, en ordre */
+    private static function allLegs(array $details): array
+    {
+        return array_values(array_merge((array) ($details['legs'] ?? []), (array) ($details['return_legs'] ?? [])));
     }
 
     // ---- Pagament, confirmació i cancel·lació ----
@@ -248,6 +330,7 @@ final class BookingsController extends Controller
             'secret' => $mode === 'mock' ? null : $secret,
             'sdkUrl' => (string) Config::get('providers.liteapi.payment_sdk_url'),
             'returnUrl' => rtrim((string) Config::get('app.url'), '/') . '/reserves/' . (int) $b['id'] . '/confirma',
+            'canChangeExtras' => $this->extrasBooking($request)[0] !== null,
         ]);
         if ($mode !== 'mock') {
             $response->headers = self::paymentHeaders() + $response->headers;
@@ -332,6 +415,8 @@ final class BookingsController extends Controller
             'price_changed' => t('El preu o les condicions han canviat. Torneu a buscar per veure el preu d\'ara.'),
             'payment' => t('El pagament no s\'ha completat. Podeu tornar-ho a provar.'),
             'unavailable' => t('El servei de reserves no respon ara mateix. Torneu-ho a provar d\'aquí a una estona.'),
+            'seat_taken' => t('Algun dels seients que heu triat ja no està lliure. Trieu-ne un altre.'),
+            'extras' => t('La companyia no ha acceptat algun dels extres triats. Reviseu la selecció.'),
             default => t('Nuitee no ha pogut fer la reserva. Si el banc havia retingut l\'import, l\'allibera en uns dies.'),
         };
     }
@@ -405,6 +490,39 @@ final class BookingsController extends Controller
         return $offer;
     }
 
+    /**
+     * Habitació de la fitxa que correspon a una tarifa: per l'identificador enllaçat (mappedRoomId) o, si no, pel nom.
+     *
+     * @param array<string, mixed> $offer
+     * @param array<string, array<string, mixed>> $rooms
+     * @return array<string, mixed>|null
+     */
+    public static function roomFor(array $offer, array $rooms): ?array
+    {
+        if (!empty($offer['room_id']) && isset($rooms[(string) $offer['room_id']])) {
+            return $rooms[(string) $offer['room_id']];
+        }
+        $name = mb_strtolower(trim((string) ($offer['room'] ?? '')));
+        foreach ($rooms as $room) {
+            if ($name !== '' && mb_strtolower(trim((string) $room['name'])) === $name) {
+                return $room;
+            }
+        }
+        return null;
+    }
+
+    /** @return array{0: ?float, 1: ?float} Coordenades de l'allotjament de la proposta, si n'hi ha. */
+    private function lodgingPoint(int $proposalId, string $hotelId): array
+    {
+        foreach ((new \App\Repositories\Family\ProposalItemRepository())->forProposal($proposalId) as $item) {
+            $d = (array) ($item['data'] ?? []);
+            if ($item['kind'] === 'lodging' && (string) ($d['hotel_id'] ?? '') === $hotelId && is_numeric($d['lat'] ?? null) && is_numeric($d['lon'] ?? null)) {
+                return [(float) $d['lat'], (float) $d['lon']];
+            }
+        }
+        return [null, null];
+    }
+
     private function lodgingName(int $proposalId, string $hotelId): ?string
     {
         foreach ((new \App\Repositories\Family\ProposalItemRepository())->forProposal($proposalId) as $item) {
@@ -415,10 +533,20 @@ final class BookingsController extends Controller
         return null;
     }
 
-    /** @return list<array<string, mixed>> Viatgers amb les dades de viatge desxifrades (`doc`) */
-    private function travelersWithDocs(): array
+    /**
+     * Viatgers que van a la proposta, amb les dades de viatge desxifrades (`doc`) i si el document és opcional
+     * (`doc_optional`: menors de 14 anys el dia de sortida, segons el mes i l'any de naixement).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function travelersWithDocs(array $p): array
     {
-        return array_map(static fn (array $t): array => $t + ['doc' => TravelDocuments::open($t['travel_doc'] ?? null)], $this->travelers->all());
+        $at = new \DateTimeImmutable((string) $p['starts_on']);
+        return array_map(static fn (array $t): array => $t + [
+            'doc' => TravelDocuments::open($t['travel_doc'] ?? null),
+            'doc_optional' => $t['kind'] === 'child'
+                && \App\Services\Family\Age::at((int) $t['birth_month'], (int) $t['birth_year'], $at) < TravelDocuments::DOCUMENT_AGE,
+        ], ProposalTravelers::travelers($p));
     }
 
     /** @return array<string, string> Titular per defecte: la fitxa de viatger de qui reserva, o el seu compte. */

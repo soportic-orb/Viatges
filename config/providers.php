@@ -43,6 +43,8 @@ return [
         'flights' => 24 * 3600,
         'hotels' => 24 * 3600,
         'availability' => 6 * 3600,
+        // Fitxa de l'hotel de Nuitee (fotos, serveis, habitacions): canvia poc (0.19.0).
+        'hotel_details' => 30 * 86400,
         'routes' => 30 * 86400,
         'geocode' => 180 * 86400,
         'places' => 30 * 86400,
@@ -70,6 +72,9 @@ return [
         // Formulari de pagament de Nuitee (carrega Stripe des de js.stripe.com).
         'payment_sdk_url' => 'https://payment-wrapper.liteapi.travel/dist/liteAPIPayment.js?v=a1',
         'guest_nationality' => 'ES',
+        // Servidors de les imatges de Nuitee que el navegador pot carregar directament (0.19.0): logotips de
+        // companyies aèries i fotos d'hotels. Només es mostren imatges https d'aquests servidors (i van a la CSP).
+        'image_hosts' => (string) Config::env('LITEAPI_IMAGE_HOSTS', 'static.cupid.travel *.nuitee.flights nuitee.flights *.liteapi.travel'),
     ],
     // ORS va migrar a api.heigit.org el 24-11-2026 (l'antic api.openrouteservice.org retorna 410).
     'ors' => [

@@ -20,9 +20,12 @@ $genders = ['F' => t('Dona'), 'M' => t('Home')];
 
 <section class="panel mt-6 max-w-3xl" aria-labelledby="vol-triat">
   <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="flex items-start gap-3">
+    <?= $view->partial('components.carriers', ['offer' => $offer, 'size' => 'size-12']) ?>
     <div>
       <p class="kicker" id="vol-triat"><?= e((string) $offer['airline']) ?></p>
       <p class="mt-1 text-sm text-ink-soft"><?= e(tn(':n escala', ':n escales', (int) $offer['stops'])) ?><?= !empty($offer['fare']) ? ' · ' . e((string) $offer['fare']) : '' ?></p>
+    </div>
     </div>
     <div class="text-right">
       <p class="font-display text-3xl font-semibold"><?= e(format_eur($price, true)) ?></p>
@@ -34,6 +37,10 @@ $genders = ['F' => t('Dona'), 'M' => t('Home')];
     <?= $view->partial('bookings._legs', ['legs' => (array) ($offer['legs'] ?? []), 'label' => t('Anada')]) ?>
     <?= $view->partial('bookings._legs', ['legs' => (array) ($offer['return_legs'] ?? []), 'label' => t('Tornada')]) ?>
   </div>
+  <?php if (!empty($offer['baggage'])): ?>
+    <div class="mt-4"><p class="mb-2 text-sm font-semibold"><?= e(t('Inclòs a la tarifa')) ?></p><?= $view->partial('components.baggage', ['baggage' => (array) $offer['baggage']]) ?></div>
+  <?php endif; ?>
+  <p class="mt-4 flex items-start gap-2 text-sm text-ink-soft"><?= icon('armchair', 'size-4 shrink-0') ?><?= e(t('Al pas següent podreu triar el seient i afegir maletes o altres extres, si la companyia els ofereix.')) ?></p>
 </section>
 
 <form method="post" action="/propostes/<?= (int) $p['id'] ?>/vols/<?= $n ?>/reserva" class="mt-6 grid max-w-3xl gap-6" novalidate x-data="busySubmit" @submit="submit">
@@ -49,6 +56,9 @@ $genders = ['F' => t('Dona'), 'M' => t('Home')];
       $v = static fn (string $f): string => (string) old("pax.{$tid}.{$f}", $doc[$f] ?? ''); ?>
     <div class="panel"><fieldset class="grid gap-4">
       <legend class="text-lg font-semibold"><?= e((string) $t['display_name']) ?> <span class="text-sm font-normal text-ink-soft">· <?= e($t['kind'] === 'child' ? t('Infant') : t('Adult')) ?></span></legend>
+      <?php if ($docRequired && !empty($t['doc_optional'])): ?>
+        <p class="text-sm text-ink-soft"><?= e(t('Els menors de 14 anys que viatgen amb adults a la mateixa reserva no necessiten document: podeu deixar en blanc el document i la caducitat. Per a vols internacionals, consulteu els requisits del país de destinació.')) ?></p>
+      <?php endif; ?>
       <div class="grid gap-4 sm:grid-cols-2">
         <?= $view->partial('components.field', ['name' => $k('first_name'), 'label' => t('Nom'), 'required' => true, 'value' => $v('first_name')]) ?>
         <?= $view->partial('components.field', ['name' => $k('last_name'), 'label' => t('Cognoms'), 'required' => true, 'value' => $v('last_name')]) ?>

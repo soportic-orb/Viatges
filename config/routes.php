@@ -120,6 +120,7 @@ return static function (Router $router): void {
                 $r->post('/propostes/{id:\d+}/ho-farem', [ProposalsController::class, 'plan'], 'proposals.plan');
                 $r->post('/propostes/{id:\d+}/moure', [ProposalsController::class, 'move'], 'proposals.move');
                 $r->post('/propostes/{id:\d+}/vols', [ProposalsController::class, 'searchFlights'], 'proposals.flights');
+                $r->post('/propostes/{id:\d+}/viatgers', [ProposalsController::class, 'travelers'], 'proposals.travelers');
                 // Activitats: catàleg per zones amb preferides, amagades i pròpies de la família.
                 $r->get('/activitats', [ActivitiesController::class, 'index'], 'activities');
                 $r->post('/activitats', [ActivitiesController::class, 'store'], 'activities.store');
@@ -134,6 +135,8 @@ return static function (Router $router): void {
                 // Reserves d'hotels i vols amb Nuitee (0.18.0): qualsevol membre de la família.
                 $r->get('/reserves', [BookingsController::class, 'index'], 'bookings');
                 $r->get('/reserves/{id:\d+}', [BookingsController::class, 'show'], 'bookings.show');
+                $r->get('/reserves/{id:\d+}/extres', [BookingsController::class, 'extras'], 'bookings.extras');
+                $r->post('/reserves/{id:\d+}/extres', [BookingsController::class, 'saveExtras']);
                 $r->get('/reserves/{id:\d+}/pagament', [BookingsController::class, 'payment'], 'bookings.payment');
                 $r->get('/reserves/{id:\d+}/confirma', [BookingsController::class, 'confirm']);
                 $r->post('/reserves/{id:\d+}/confirma', [BookingsController::class, 'confirm']);
