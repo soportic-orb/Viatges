@@ -311,6 +311,37 @@ final class ProposalsController extends Controller
     }
 
     /** GET /propostes/{id}: detall; la primera vegada encua la composició del pla. */
+    /**
+     * Detall d'un vol de la llista de la proposta (0.19.1): trams d'anada i tornada, escales amb el temps
+     * d'espera, equipatge i condicions. Fa servir l'oferta desada: no crida cap proveïdor.
+     */
+    public function flight(Request $request): Response
+    {
+        $p = $this->proposals->find($this->intParam($request->param('id'))) ?? $this->notFound();
+        $n = $this->intParam($request->param('n'));
+        $flights = json_decode((string) ($p['flights'] ?? 'null'), true);
+        $offer = is_array($flights) ? ($flights['offers'][$n - 1] ?? null) : null;
+        if (!is_array($offer)) {
+            return $this->redirect('/propostes/' . (int) $p['id'] . '#vols', t('Aquest vol ja no és a la llista. Torneu a buscar vols per veure els d\'ara.'));
+        }
+        $canBook = $p['status'] !== 'discarded' && (string) $p['starts_on'] >= self::today();
+        return $this->view('proposals.flight', [
+            'title' => t('Detall del vol'),
+            'p' => $p,
+            'n' => $n,
+            'offer' => $offer,
+            'flights' => $flights,
+            'bookable' => self::flightBookable($offer, $canBook),
+        ]);
+    }
+
+    /** L'oferta es pot reservar: té identificador de Nuitee, no ha caducat i la proposta encara es pot reservar. */
+    public static function flightBookable(array $offer, bool $canBook): bool
+    {
+        return $canBook && !empty($offer['offer_id'])
+            && (empty($offer['expires_at']) || strtotime((string) $offer['expires_at']) > time());
+    }
+
     public function show(Request $request): Response
     {
         $id = $this->intParam($request->param('id'));

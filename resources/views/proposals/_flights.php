@@ -54,21 +54,21 @@ $searchUrl = (string) ($flights['search_url'] ?? '');
     // Reserva del vol amb Nuitee (0.18.0): només les ofertes amb identificador i encara no caducades.
     $canBook = !empty($canBook);
     $renderOffer = static function (array $o, int $n) use ($hhmm, $duration, $canBook, $self, $view): string {
-        $bookable = $canBook && !empty($o['offer_id']) && (empty($o['expires_at']) || strtotime((string) $o['expires_at']) > time());
+        $bookable = \App\Http\Controllers\Planner\ProposalsController::flightBookable($o, $canBook);
         $legs = array_values((array) ($o['legs'] ?? []));
         $first = $legs[0] ?? []; $last = $legs[count($legs) - 1] ?? [];
         $stops = (int) ($o['stops'] ?? max(0, count($legs) - 1));
         $via = array_slice(array_column($legs, 'to'), 0, -1);
         ob_start(); ?>
-        <li class="panel">
+        <li class="panel flight-card">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="flex min-w-0 items-start gap-3">
             <?= $view->partial('components.carriers', ['offer' => $o]) ?>
             <div class="min-w-0">
               <p class="kicker"><?= e((string) ($o['airline'] ?? '')) ?><?= ($o['category'] ?? '') === 'best' ? ' · ' . e(t('Millor opció')) : '' ?></p>
-              <p class="mt-1 text-lg font-semibold"><?= e($hhmm((string) ($first['departs_at'] ?? ''))) ?> <?= e((string) ($first['from'] ?? '')) ?>
+              <p class="mt-1 text-lg font-semibold"><a href="<?= e($self) ?>/vols/<?= $n + 1 ?>" class="flight-card-link"><?= e($hhmm((string) ($first['departs_at'] ?? ''))) ?> <?= e((string) ($first['from'] ?? '')) ?>
                 <span aria-hidden="true">→</span><span class="sr-only"><?= e(t('fins a')) ?></span>
-                <?= e($hhmm((string) ($last['arrives_at'] ?? ''))) ?> <?= e((string) ($last['to'] ?? '')) ?></p>
+                <?= e($hhmm((string) ($last['arrives_at'] ?? ''))) ?> <?= e((string) ($last['to'] ?? '')) ?><span class="sr-only"> · <?= e(t('Detall del vol')) ?></span></a></p>
               <ul class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">
                 <li class="flex items-center gap-1"><?= icon('clock', 'size-4') ?><?= e($duration((int) ($o['duration_min'] ?? 0))) ?></li>
                 <li><?= e($stops === 0 ? t('Directe') : tn(':n escala', ':n escales', $stops)) ?><?= $via !== [] ? ' (' . e(implode(', ', $via)) . ')' : '' ?></li>

@@ -253,6 +253,22 @@
   /* Logotips de companyies aèries (0.19.0): fons blanc perquè els logotips transparents es vegin al tema fosc. */
   .carrier-logo { @apply rounded-full border border-line bg-white object-contain p-1; }
   .carrier-badge { @apply inline-flex items-center justify-center rounded-full border border-line bg-surface-alt text-xs font-bold text-ink; }
+  /* Detall del vol (0.19.1): línia de temps dels trams amb les escales entre mig. */
+  .flight-timeline { @apply grid gap-3 border-l-2 border-line pl-4; }
+  .flight-leg { @apply relative grid gap-1; }
+  .flight-leg::before { content: ""; @apply absolute -left-[1.4rem] top-1.5 size-3 rounded-full border-2 border-accent-btn bg-surface; }
+  .flight-stop { @apply flex items-baseline gap-3; }
+  .flight-time { @apply min-w-14 font-display text-xl font-semibold; }
+  .flight-meta { @apply pl-[4.25rem] text-sm text-ink-soft; }
+  .flight-layover { @apply flex items-center gap-2 rounded-xl bg-surface-alt px-3 py-2 text-sm text-ink-soft; }
+  /* Targeta de vol: tota la targeta porta al detall; el botó «Reserva» queda per sobre. */
+  .flight-card { @apply relative; }
+  .flight-card-link { @apply text-ink no-underline hover:text-accent-ink; }
+  .flight-card-link::after { content: ""; @apply absolute inset-0 rounded-card; }
+  .flight-card-link:focus-visible { outline: none; }
+  .flight-card-link:focus-visible::after { outline: 3px solid #006D9E; outline-offset: 2px; }
+  .flight-card .btn-primary { @apply relative z-10; }
+
   /* Extres del vol (0.19.0): plànol de seients. Cada seient fa 44 px (objectiu tàctil AA); el plànol es
      desplaça en horitzontal si no hi cap. */
   .seat-picker-summary { @apply flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl border border-line px-3 py-2; }
