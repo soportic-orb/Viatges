@@ -23,6 +23,12 @@ final class TravelDocuments
 
     public const DOC_TYPES = ['passport', 'id_card'];
 
+    /**
+     * Edat a partir de la qual cal document per volar (0.19.0, decisió de l'usuari): els menors de 14 anys que
+     * viatgen amb adults a la mateixa reserva no estan obligats a tenir DNI.
+     */
+    public const DOCUMENT_AGE = 14;
+
     /** @return array<string, string> Dades desxifrades (buides si no n'hi ha o no es poden llegir) */
     public static function open(?string $sealed): array
     {
@@ -106,15 +112,16 @@ final class TravelDocuments
     }
 
     /**
-     * Camps que falten per reservar un vol.
+     * Camps que falten per reservar un vol. El document (tipus, número, país i caducitat) no cal per als menors
+     * de 14 anys el dia de sortida ($age); si s'escriu, s'envia igualment.
      *
      * @param array<string, string> $doc
      * @return list<string>
      */
-    public static function missingForFlight(array $doc, bool $documentRequired): array
+    public static function missingForFlight(array $doc, bool $documentRequired, ?int $age = null): array
     {
         $need = ['first_name', 'last_name', 'birth_date', 'gender', 'nationality'];
-        if ($documentRequired) {
+        if ($documentRequired && ($age === null || $age >= self::DOCUMENT_AGE)) {
             $need = array_merge($need, ['doc_type', 'doc_number', 'doc_country', 'doc_expiry']);
         }
         return array_values(array_filter($need, static fn (string $f): bool => ($doc[$f] ?? '') === ''));

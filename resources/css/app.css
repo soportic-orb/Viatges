@@ -250,6 +250,27 @@
   .icon-chip.is-on { @apply border-accent-btn text-accent-ink; }
   .plan-form[open] { flex-basis: 100%; }
   .plan-form > summary { @apply w-fit cursor-pointer list-none; }
+  /* Logotips de companyies aèries (0.19.0): fons blanc perquè els logotips transparents es vegin al tema fosc. */
+  .carrier-logo { @apply rounded-full border border-line bg-white object-contain p-1; }
+  .carrier-badge { @apply inline-flex items-center justify-center rounded-full border border-line bg-surface-alt text-xs font-bold text-ink; }
+  /* Fitxa de l'hotel (0.19.0): galeria (foto gran + 4 petites a partir de sm), foto de l'habitació, «llegeix-ne més». */
+  .hotel-gallery { @apply grid grid-cols-2 gap-2 sm:grid-cols-4 sm:grid-rows-2; }
+  .hotel-gallery-main { @apply col-span-2 block aspect-[4/3] overflow-hidden rounded-card sm:row-span-2 sm:aspect-auto; }
+  .hotel-gallery-item { @apply block aspect-[4/3] overflow-hidden rounded-xl; }
+  .room-photo { @apply hidden size-20 shrink-0 rounded-xl object-cover sm:block; }
+  .read-more > summary { @apply list-none; }
+  .read-more > summary::-webkit-details-marker { display: none; }
+  .read-more[open] .read-more-text, .read-more[open] .read-more-closed, .read-more:not([open]) .read-more-open { display: none; }
+  .read-more-text { @apply text-ink-soft; }
+  /* Bloc plegable (pla dia a dia, 0.19.0): capçalera clicable de 44 px com a mínim, fletxa que gira en obrir. */
+  .collapsible-summary { @apply flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-3; }
+  .collapsible-summary::-webkit-details-marker { display: none; }
+  .collapsible-summary:hover { @apply border-accent-ink; }
+  .collapsible-hint { @apply flex shrink-0 items-center gap-2 text-sm font-semibold text-accent-ink; }
+  .collapsible-arrow { transition: transform .2s ease; }
+  .collapsible[open] .collapsible-arrow { transform: rotate(180deg); }
+  .collapsible[open] .collapsible-closed, .collapsible:not([open]) .collapsible-open { display: none; }
+  @media (prefers-reduced-motion: reduce) { .collapsible-arrow { transition: none; } }
   .plan-form > summary::-webkit-details-marker { display: none; }
   .cal-activity-dot { @apply absolute top-1 right-1 size-2 rounded-full ring-2 ring-surface; background: #2E7D32; }
   .cal-activity-dot.is-legend { @apply relative top-auto right-auto inline-block ring-0; }
@@ -268,6 +289,7 @@
   .map-pin--activity { background: #2E7D32; }
   .map-pin--home { background: #616161; }
   .map-pin--stop { @apply text-xs font-bold; background: #303336; }
+  .map-pin--hotel { background: #0078AD; }
   .map-pin--meal { @apply text-xs font-bold; background: #B45309; }
   .map-legend-dot { @apply inline-block size-3 rounded-full; }
   .map-number { @apply inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white; background: #303336; }

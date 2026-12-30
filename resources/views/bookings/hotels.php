@@ -16,6 +16,10 @@ $view->extends('layouts.app', ['title' => t('Hotels per reservar')]);
   <ul class="mt-6 grid gap-4">
     <?php foreach ($hotels as $h): ?>
       <li class="panel flex flex-wrap items-start justify-between gap-3">
+        <div class="flex min-w-0 items-start gap-3">
+        <?php if (($thumb = provider_image($h['thumbnail'] ?? null)) !== null): ?>
+          <img src="<?= e($thumb) ?>" alt="" class="size-20 shrink-0 rounded-xl object-cover sm:size-28" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+        <?php endif; ?>
         <div class="min-w-0">
           <h2 class="text-lg font-semibold"><?= e((string) $h['name']) ?></h2>
           <ul class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">
@@ -24,10 +28,11 @@ $view->extends('layouts.app', ['title' => t('Hotels per reservar')]);
             <?php if (!empty($h['free_cancellation'])): ?><li class="flex items-center gap-1"><?= icon('check', 'size-4') ?><?= e(t('Cancel·lació gratuïta')) ?></li><?php endif; ?>
           </ul>
         </div>
+        </div>
         <div class="text-right">
           <p class="text-sm text-ink-soft"><?= e(t('des de')) ?></p>
           <p class="font-display text-2xl font-semibold"><?= e(format_eur((int) $h['total_cents'])) ?></p>
-          <a href="/propostes/<?= (int) $p['id'] ?>/hotels/<?= e(rawurlencode((string) $h['hotel_id'])) ?>" class="btn-primary mt-2 text-sm"><?= icon('bed', 'size-4') ?><?= e(t('Mira les habitacions')) ?><span class="sr-only"> (<?= e((string) $h['name']) ?>)</span></a>
+          <a href="/propostes/<?= (int) $p['id'] ?>/hotels/<?= e(rawurlencode((string) $h['hotel_id'])) ?>" class="btn-primary mt-2 text-sm"><?= icon('bed', 'size-4') ?><?= e(t('Fotos, habitacions i reserva')) ?><span class="sr-only"> (<?= e((string) $h['name']) ?>)</span></a>
         </div>
       </li>
     <?php endforeach; ?>

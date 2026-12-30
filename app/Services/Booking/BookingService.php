@@ -91,6 +91,8 @@ final class BookingService
                 'nights' => $nights,
                 'adults' => $guests['adults'],
                 'children_ages' => $guests['ages'],
+                // Noms (àlies) de qui hi va, com a les reserves de vols; mai documents ni dates de naixement.
+                'travelers' => array_values(array_map('strval', (array) ($guests['names'] ?? []))),
                 'holder' => trim($holder['first_name'] . ' ' . $holder['last_name']),
                 // El titular s'envia a Nuitee en confirmar (book); fins llavors es guarda xifrat.
                 'holder_sealed' => SecretBox::seal((string) json_encode($holder, JSON_UNESCAPED_UNICODE), self::SECRET_PURPOSE),
@@ -134,6 +136,7 @@ final class BookingService
                 'airline' => (string) ($offer['airline'] ?? ''),
                 'legs' => $legs,
                 'return_legs' => (array) ($offer['return_legs'] ?? []),
+                'carriers' => array_values((array) ($offer['carriers'] ?? [])),
                 'stops' => (int) ($offer['stops'] ?? 0),
                 'refundable' => $offer['refundable'] ?? null,
                 'checked_bag' => $offer['checked_bag'] ?? null,

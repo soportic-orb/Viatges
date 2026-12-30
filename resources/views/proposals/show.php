@@ -216,7 +216,15 @@ $priceLine = static function (array $it): string {
       <h2 id="pla" class="section-title"><?= e(t('Per què us el proposo')) ?></h2>
       <?php if ($p['compose_status'] === 'done' && is_array($composition)): ?>
         <p class="mt-3 max-w-3xl"><?= e((string) localized($composition, 'why')) ?></p>
-        <h3 class="mt-8 text-xl"><?= e(t('Pla dia a dia')) ?></h3>
+        <?php // Plegat per defecte (0.19.0): <details> natiu, amb teclat i lector de pantalla; els mapes s'inicien en obrir-lo. ?>
+        <details class="collapsible mt-8" id="pla-dia-a-dia">
+          <summary class="collapsible-summary">
+            <span>
+              <span class="block font-display text-xl"><?= e(t('Pla dia a dia')) ?></span>
+              <span class="block text-sm text-ink-soft"><?= e(tn(':n dia', ':n dies', count($byKind['day']))) ?></span>
+            </span>
+            <span class="collapsible-hint"><span class="collapsible-closed"><?= e(t('Mostra el pla')) ?></span><span class="collapsible-open"><?= e(t('Amaga el pla')) ?></span><?= icon('chevron-down', 'collapsible-arrow size-5') ?></span>
+          </summary>
         <?php if (\App\Services\Engine\ComposeService::isDetailed($composition)): ?>
           <?= $view->partial('proposals._plan', ['days' => $byKind['day'], 'composition' => $composition,
               'center' => $p['lat'] !== null && $p['lon'] !== null ? ['lat' => (float) $p['lat'], 'lon' => (float) $p['lon']] : null]) ?>
@@ -237,6 +245,7 @@ $priceLine = static function (array $it): string {
             <?php endforeach; ?>
           </ol>
         <?php endif; ?>
+        </details>
         <?php if (!empty($composition['tips'])): ?>
           <h3 class="mt-8 text-xl"><?= e(t('Consells')) ?></h3>
           <ul class="mt-2 list-disc pl-5 text-ink-soft">
@@ -273,6 +282,9 @@ $priceLine = static function (array $it): string {
       </section>
     <?php endif; ?>
 
+    <?php if ($canChooseTravelers): ?>
+      <?= $view->partial('proposals._travelers', ['p' => $p, 'travelers' => $travelers, 'travelerIds' => $travelerIds]) ?>
+    <?php endif; ?>
     <?= $view->partial('proposals._flights', ['p' => $p, 'flights' => $flights, 'canSearchFlights' => $canSearchFlights, 'self' => $self, 'canBook' => $canBook]) ?>
 
     <section class="mt-10" id="on-dormir" aria-labelledby="allotjament">

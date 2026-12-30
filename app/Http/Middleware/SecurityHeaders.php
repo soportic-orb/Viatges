@@ -23,7 +23,7 @@ final class SecurityHeaders implements Middleware
         $response = $next($request);
         $response->headers += [
             'Content-Security-Policy' => "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: "
-                . self::IMG_HOSTS . self::tileHost() . "; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+                . self::IMG_HOSTS . self::providerImageHosts() . self::tileHost() . "; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
             'X-Content-Type-Options' => 'nosniff',
             'X-Frame-Options' => 'DENY',
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
@@ -33,6 +33,19 @@ final class SecurityHeaders implements Middleware
             $response->headers += ['Strict-Transport-Security' => 'max-age=31536000'];
         }
         return $response;
+    }
+
+    /** Servidors d'imatges de Nuitee (logotips i fotos d'hotels), com els filtra provider_image(). */
+    public static function providerImageHosts(): string
+    {
+        $out = '';
+        foreach (preg_split('/[\s,]+/', (string) Config::get('providers.liteapi.image_hosts', '')) ?: [] as $host) {
+            $host = strtolower(trim($host));
+            if (preg_match('/^(\*\.)?[a-z0-9.-]+\.[a-z]{2,}$/', $host) === 1) {
+                $out .= ' https://' . $host;
+            }
+        }
+        return $out;
     }
 
     /** Origen del servidor de mapes (MAP_TILE_URL), si el navegador hi va directament i és un URL https vàlid. */

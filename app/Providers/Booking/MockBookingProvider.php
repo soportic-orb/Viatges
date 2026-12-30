@@ -43,6 +43,7 @@ final class MockBookingProvider implements BookingProvider
             $refundable = $i !== 0;
             $offers[] = [
                 'offer_id' => 'mock-offer-' . substr(hash('sha256', $hotelId . $checkIn . $i), 0, 12),
+                'room_id' => $i === 2 ? '2' : '1',
                 'room' => $room,
                 'board' => $board,
                 'total_cents' => (int) (($perNight + $i * 2200) * $nights),
@@ -52,6 +53,40 @@ final class MockBookingProvider implements BookingProvider
             ];
         }
         return ['hotel' => ['name' => 'Hotel simulat ' . strtoupper(substr($hotelId, -4)), 'address' => null, 'photo' => null], 'offers' => $offers];
+    }
+
+    /**
+     * Fitxa simulada amb dades realistes. Sense fotos: la plataforma només mostra fotos reals (al mode real
+     * vénen de Nuitee).
+     */
+    public function hotelDetails(string $hotelId): array
+    {
+        $this->call('hotelDetails', func_get_args());
+        $seed = Mock::seed([$hotelId]);
+        return [
+            'hotel_id' => $hotelId,
+            'name' => 'Hotel simulat ' . strtoupper(substr($hotelId, -4)),
+            'description' => 'Hotel familiar a cinc minuts a peu del centre històric, amb habitacions àmplies, piscina exterior oberta a l\'estiu i esmorzar de bufet. A la recepció us poden recomanar activitats per a infants.',
+            'important' => 'Cal presentar un document d\'identitat en arribar. Les cunes s\'han de demanar abans.',
+            'address' => 'Carrer Major, ' . (1 + $seed % 80),
+            'stars' => 3 + $seed % 2,
+            'rating' => round(3.8 + ($seed % 10) / 10, 1),
+            'reviews' => 120 + $seed % 900,
+            'lat' => null,
+            'lon' => null,
+            'images' => [],
+            'facilities' => ['Wifi gratuït', 'Piscina exterior', 'Aire condicionat', 'Ascensor', 'Bressols disponibles', 'Recepció 24 hores', 'Aparcament (amb cost)', 'Esmorzar de bufet', 'Habitacions familiars', 'Terrassa'],
+            'checkin' => '15:00',
+            'checkout' => '11:00',
+            'rooms' => [
+                '1' => ['id' => '1', 'name' => 'Habitació familiar', 'description' => 'Habitació amb un llit doble i dos llits individuals, ideal per a famílies amb dos infants.',
+                    'size_m2' => 28, 'max_occupancy' => 4, 'beds' => ['1 llit doble', '2 llits individuals'],
+                    'amenities' => ['Aire condicionat', 'Wifi gratuït', 'Televisor de pantalla plana', 'Bany privat', 'Assecador de cabells', 'Minibar', 'Caixa forta', 'Tovalloles'], 'photos' => []],
+                '2' => ['id' => '2', 'name' => 'Suite familiar', 'description' => 'Suite amb dormitori i sala d\'estar amb sofà llit, i balcó.',
+                    'size_m2' => 42, 'max_occupancy' => 5, 'beds' => ['1 llit doble', '1 sofà llit'],
+                    'amenities' => ['Aire condicionat', 'Wifi gratuït', 'Balcó', 'Cafetera', 'Banyera', 'Televisor de pantalla plana', 'Caixa forta'], 'photos' => []],
+            ],
+        ];
     }
 
     public function prebookHotel(string $offerId): array

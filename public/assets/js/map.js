@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  var ICONS = { trip: 'plane', getaway: 'tent', activity: 'ticket', home: 'home', meal: 'tools-kitchen-2' };
+  var ICONS = { trip: 'plane', getaway: 'tent', activity: 'ticket', home: 'home', meal: 'tools-kitchen-2', hotel: 'bed' };
   // Viatges i escapades per sobre de les activitats (n'hi pot haver moltes al mateix lloc).
   var Z = { trip: 1000, getaway: 900, home: 800, stop: 700, meal: 600 };
 

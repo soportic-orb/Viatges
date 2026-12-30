@@ -204,9 +204,9 @@ final class BookingTest extends HttpTestCase
             $this->child => ['first_name' => 'Laia', 'last_name' => 'Pujol Ferrer', 'birth_date' => "{$childYear}-04-15", 'gender' => 'F', 'nationality' => 'ES',
                 'doc_type' => 'passport', 'doc_number' => 'PAB123456', 'doc_country' => 'ES', 'doc_expiry' => '2030-09-01'],
         ];
-        // Falta el document de la nena: torna al formulari sense desar res.
+        // Falta el document de l'adult: torna al formulari sense desar res. (La nena, de 6 anys, no en necessita: 0.19.0.)
         $missing = $pax;
-        $missing[$this->child]['doc_number'] = '';
+        $missing[$this->adult]['doc_number'] = '';
         $this->assertRedirect($this->post("/propostes/{$this->proposal}/vols/1/reserva", ['pax' => $missing, 'contact' => $this->holder()]),
             "/propostes/{$this->proposal}/vols/1/reserva");
         $this->assertStringContainsString('Cal per reservar el vol.', $this->get("/propostes/{$this->proposal}/vols/1/reserva")->body);
@@ -246,6 +246,92 @@ final class BookingTest extends HttpTestCase
         $this->assertStringContainsString('PAB123456', $this->get("/propostes/{$this->proposal}/vols/1/reserva")->body);
         $log = (string) @file_get_contents(\App\Core\Config::basePath('storage/logs/providers-' . date('Y-m-d') . '.log'));
         $this->assertStringNotContainsString('12345678Z', $log, 'el document mai arriba als registres');
+    }
+
+    public function testQuiHiVaLimitaLesCerquesILesReserves(): void
+    {
+        $offer = [
+            'offer_id' => 'mock-flight-1', 'expires_at' => null, 'price_cents' => 20000, 'currency' => 'EUR', 'airline' => 'Vueling',
+            'carriers' => [['code' => 'VY', 'name' => 'Vueling', 'logo' => 'https://evil.example/logo.png']],
+            'stops' => 0, 'duration_min' => 95, 'category' => 'best',
+            'legs' => [['from' => 'BCN', 'to' => 'LIS', 'departs_at' => '2027-01-28T08:00', 'arrives_at' => '2027-01-28T09:35', 'flight_number' => 'VY8460']],
+            'return_legs' => [],
+        ];
+        Db::query('UPDATE proposals SET flights = ? WHERE id = ?', [json_encode(['offers' => [$offer], 'origins' => ['BCN']]), $this->proposal]);
+        Db::query('INSERT INTO price_watches (family_id, proposal_id, user_id, threshold_pct, baseline_cents, is_active)
+            SELECT family_id, id, (SELECT id FROM users WHERE email = ?), 10, 99900, 1 FROM proposals WHERE id = ?', ['anna@example.com', $this->proposal]);
+        $this->loginAs('bernat@example.com'); // qualsevol membre
+        $page = $this->get("/propostes/{$this->proposal}")->body;
+        $this->assertStringContainsString('id="qui-hi-va"', $page);
+        $this->assertStringContainsString('Tota la família', $page);
+        // Logotip d'un servidor no permès: no es carrega; es mostra el codi de la companyia.
+        $this->assertStringNotContainsString('evil.example', $page);
+        $this->assertStringContainsString('carrier-badge', $page);
+
+        // Cap adult: no es desa.
+        $this->assertRedirect($this->post("/propostes/{$this->proposal}/viatgers", ['travelers' => [$this->child]]), "/propostes/{$this->proposal}#qui-hi-va");
+        $this->assertNull(Db::first('SELECT traveler_ids FROM proposals WHERE id = ?', [$this->proposal])['traveler_ids']);
+
+        // Només la mare: la llista de vols es buida i la vigilància pren referència nova.
+        $this->post("/propostes/{$this->proposal}/viatgers", ['travelers' => [$this->adult, 999999]]);
+        $row = Db::first('SELECT traveler_ids, flights FROM proposals WHERE id = ?', [$this->proposal]);
+        $this->assertSame([$this->adult], json_decode((string) $row['traveler_ids'], true));
+        $this->assertNull($row['flights']);
+        $this->assertSame(0, (int) Db::first('SELECT baseline_cents FROM price_watches WHERE proposal_id = ?', [$this->proposal])['baseline_cents']);
+        $this->assertStringContainsString('1 viatger de 2', $this->get("/propostes/{$this->proposal}")->body);
+        $p = \App\Core\FamilyContext::runAs((int) Db::first('SELECT family_id FROM proposals WHERE id = ?', [$this->proposal])['family_id'],
+            fn (): array => (new \App\Services\Follow\PriceWatchService())->params((new \App\Repositories\Family\ProposalRepository())->find($this->proposal)));
+        $this->assertSame([1, []], [$p['adults'], $p['ages']]);
+
+        // Les habitacions es busquen per a 1 adult i la reserva de vol només demana la mare.
+        $hotel = $this->hotelId();
+        $this->get("/propostes/{$this->proposal}/hotels/{$hotel}");
+        $rates = array_values(array_filter(MockBookingProvider::$log, static fn (array $c): bool => $c[0] === 'hotelOffers'));
+        $this->assertSame(1, $rates[count($rates) - 1][1][3]);
+        $this->assertSame([], $rates[count($rates) - 1][1][4]);
+        Db::query('UPDATE proposals SET flights = ? WHERE id = ?', [json_encode(['offers' => [$offer], 'origins' => ['BCN']]), $this->proposal]);
+        $form = $this->get("/propostes/{$this->proposal}/vols/1/reserva")->body;
+        $this->assertStringContainsString("pax[{$this->adult}][first_name]", $form);
+        $this->assertStringNotContainsString("pax[{$this->child}][first_name]", $form);
+
+        // Tota la família altra vegada: la nena (6 anys) pot volar sense document.
+        $this->post("/propostes/{$this->proposal}/viatgers", ['travelers' => [$this->adult, $this->child]]);
+        $this->assertNull(Db::first('SELECT traveler_ids FROM proposals WHERE id = ?', [$this->proposal])['traveler_ids']);
+        Db::query('UPDATE proposals SET flights = ? WHERE id = ?', [json_encode(['offers' => [$offer], 'origins' => ['BCN']]), $this->proposal]);
+        $this->assertStringContainsString('Els menors de 14 anys', $this->get("/propostes/{$this->proposal}/vols/1/reserva")->body);
+        $childYear = (int) date('Y') - 6;
+        $res = $this->post("/propostes/{$this->proposal}/vols/1/reserva", ['contact' => $this->holder(), 'pax' => [
+            $this->adult => ['first_name' => 'Marta', 'last_name' => 'Pujol', 'birth_date' => '1985-02-10', 'gender' => 'F', 'nationality' => 'ES',
+                'doc_type' => 'id_card', 'doc_number' => '12345678Z', 'doc_country' => 'ES', 'doc_expiry' => '2031-05-01'],
+            $this->child => ['first_name' => 'Laia', 'last_name' => 'Pujol', 'birth_date' => "{$childYear}-04-15", 'gender' => 'F', 'nationality' => 'ES'],
+        ]]);
+        $id = (int) Db::first('SELECT MAX(id) AS id FROM bookings')['id'];
+        $this->assertRedirect($res, "/reserves/{$id}/pagament");
+        $this->assertStringContainsString('"carriers"', (string) Db::first('SELECT details FROM bookings WHERE id = ?', [$id])['details']);
+    }
+
+    public function testLaFitxaDeLHotelMostraServeisIHabitacions(): void
+    {
+        $this->loginAs('anna@example.com');
+        $hotel = $this->hotelId();
+        $page = $this->get("/propostes/{$this->proposal}/hotels/{$hotel}");
+        $this->assertSame(200, $page->status);
+        foreach (['Serveis de l\'hotel', 'Piscina exterior', 'Entrada i sortida', '15:00', 'Informació important', 'Què inclou l\'habitació',
+            'Televisor de pantalla plana', '28 m²', 'fins a 4 persones'] as $text) {
+            $this->assertStringContainsString(e($text), $page->body, $text);
+        }
+        $this->assertStringContainsString('Fotos, habitacions i reserva', $this->get("/propostes/{$this->proposal}/hotels")->body);
+        // La fitxa es desa a la memòria cau compartida: la segona visita no torna a preguntar al proveïdor.
+        $this->get("/propostes/{$this->proposal}/hotels/{$hotel}");
+        $details = array_filter(MockBookingProvider::$log, static fn (array $c): bool => $c[0] === 'hotelDetails');
+        $this->assertCount(1, $details);
+        // Si la fitxa falla, les habitacions es poden reservar igualment.
+        Db::query('DELETE FROM cache_hotels');
+        MockBookingProvider::$failOn = ['hotelDetails' => 'unavailable'];
+        $page = $this->get("/propostes/{$this->proposal}/hotels/{$hotel}");
+        $this->assertSame(200, $page->status);
+        $this->assertStringContainsString('name="offer_id"', $page->body);
+        $this->assertStringNotContainsString('Piscina exterior', $page->body);
     }
 
     public function testLaPaginaDePagamentRealTeLaCspDeNuitee(): void

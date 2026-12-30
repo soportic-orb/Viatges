@@ -228,3 +228,30 @@ if (!function_exists('localized')) {
         return $source[$field] ?? null;
     }
 }
+
+if (!function_exists('provider_image')) {
+    /**
+     * URL d'una imatge d'un proveïdor (logotip de companyia, foto d'hotel) si es pot mostrar: https i d'un dels
+     * servidors de `providers.liteapi.image_hosts` (els mateixos que permet la CSP). Si no, null.
+     */
+    function provider_image(mixed $url): ?string
+    {
+        if (!is_string($url) || !str_starts_with($url, 'https://')) {
+            return null;
+        }
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        if ($host === '') {
+            return null;
+        }
+        foreach (preg_split('/[\s,]+/', (string) \App\Core\Config::get('providers.liteapi.image_hosts', '')) ?: [] as $allowed) {
+            $allowed = strtolower(trim($allowed));
+            if ($allowed === '') {
+                continue;
+            }
+            if ($host === $allowed || (str_starts_with($allowed, '*.') && str_ends_with($host, substr($allowed, 1)))) {
+                return $url;
+            }
+        }
+        return null;
+    }
+}

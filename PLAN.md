@@ -727,6 +727,18 @@ Problema reportat per l'usuari (29-12-2026): amb Nuitee activat, «Busca vols» 
 - Text de la secció «Vols» sense referència a Google Flights (l'enllaç «Mira-ho a Google Flights» es manté com a alternativa).
 - Pendent: amb la clau de proves, les dades de vols de Nuitee són limitades i poden no tenir rutes per a totes les dates.
 
+### Després de 0.18.1 — Qui hi va, fitxa d'hotel, logotips i pla plegable (0.19.0)
+
+Petició de l'usuari (30-12-2026). Decisions:
+
+- **Qui hi va per proposta.** Cada proposta té `proposals.traveler_ids` (migració 021; `NULL` = tota la família). Qualsevol membre ho pot canviar mentre el viatge no ha passat ni s'ha descartat; cal com a mínim un adult. Resposta de l'usuari: afecta **les cerques i les reserves** (vols, hotels per reservar, vigilància de preu, passatgers i hostes). En canviar-ho, la llista de vols es buida i la vigilància pren referència nova a la propera consulta. El pressupost de l'IA **no** es recalcula (es diu a la pantalla).
+- **Menors de 14 anys sense document.** Si viatgen amb adults a la mateixa reserva, el document i la caducitat són opcionals (`TravelDocuments::DOCUMENT_AGE`, edat a la data de sortida). A Nuitee el document és opcional al prebook (`documentType` `passport` | `id`), i si està en blanc no s'envia.
+- **Logotips de companyies.** Surten de `carrier.marketingLogo` de cada segment de Nuitee. Si no n'hi ha, es mostra el codi IATA en una insígnia.
+- **Fitxa d'hotel.** `GET /data/hotel` de LiteAPI dona descripció, fotos, ubicació, serveis, horaris i habitacions amb serveis i fotos. Es desa a la memòria cau compartida 30 dies (`hotel_details`). Les tarifes es demanen amb `roomMapping: true` per enllaçar cada oferta amb la seva habitació (`mappedRoomId`); si no ve, s'enllaça pel nom. Si la fitxa falla, les habitacions es poden reservar igualment.
+- **Imatges dels proveïdors.** Les fotos d'hotel i els logotips es carreguen directament dels servidors de Nuitee/LiteAPI, només en https i només des dels servidors permesos a `LITEAPI_IMAGE_HOSTS` (valor per defecte al codi). Es carreguen amb `referrerpolicy="no-referrer"` i els mateixos servidors s'afegeixen a `img-src` de la CSP. No es descarreguen al servidor (cost mínim).
+- **Pla dia a dia plegable**, plegat per defecte (`<details>`, sense JavaScript).
+- Documentació consultada el 30-12-2026: https://docs.nuitee.com/reference/getHotelDetails (fitxa d'hotel), https://docs.nuitee.com/reference/post_hotels-rates (`roomMapping`), https://docs.nuitee.com/reference/flights-overview i el prebook de vols (passatgers i `carrier.marketingLogo`).
+
 ## 13. Decisions preses
 
 Validades per l'usuari el 20-12-2026 («d'acord amb les propostes»):

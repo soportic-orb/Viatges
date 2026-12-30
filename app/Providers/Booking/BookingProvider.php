@@ -24,6 +24,14 @@ interface BookingProvider
     public function hotelOffers(string $hotelId, string $checkIn, string $checkOut, int $adults, array $childAges, string $currency): array;
 
     /**
+     * Fitxa de l'hotel (0.19.0): descripció, fotos, ubicació, serveis i habitacions amb fotos i serveis.
+     * Normalitzada per NuiteeBookingProvider::normalizeHotelDetails(). Es desa a la memòria cau compartida.
+     *
+     * @return array<string, mixed>
+     */
+    public function hotelDetails(string $hotelId): array;
+
+    /**
      * @return array{prebook_id: string, transaction_id: string, secret_key: string, total_cents: int, currency: string,
      *   price_changed: bool, refundable: bool, free_cancel_until: ?string, policies: list<array{from: string, amount_cents: int}>}
      */

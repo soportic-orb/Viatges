@@ -18,6 +18,9 @@ if ($isFlight) {
     $rows[t('Nits')] = (string) ($details['nights'] ?? '');
     $ages = (array) ($details['children_ages'] ?? []);
     $rows[t('Hostes')] = tn(':n adult', ':n adults', (int) ($details['adults'] ?? 0)) . ($ages !== [] ? ', ' . tn(':n infant', ':n infants', count($ages)) : '');
+    if (!empty($details['travelers'])) {
+        $rows[t('Qui hi va')] = implode(', ', array_map('strval', (array) $details['travelers']));
+    }
     if (!empty($details['address'])) { $rows[t('Adreça')] = (string) $details['address']; }
 }
 $rows[t('Titular')] = (string) ($details['holder'] ?? '');
@@ -39,6 +42,7 @@ if (!empty($b['provider_booking_id'])) { $rows[t('Referència de Nuitee')] = (st
   <section class="panel" aria-labelledby="detall-reserva">
     <h2 id="detall-reserva" class="section-title"><?= e(t('Detall')) ?></h2>
     <?php if ($isFlight): ?>
+      <div class="mt-4 flex items-center gap-3"><?= $view->partial('components.carriers', ['offer' => $details]) ?><span class="font-semibold"><?= e((string) ($details['airline'] ?? '')) ?></span></div>
       <div class="mt-4 grid gap-4 sm:grid-cols-2">
         <?= $view->partial('bookings._legs', ['legs' => (array) ($details['legs'] ?? []), 'label' => t('Anada')]) ?>
         <?= $view->partial('bookings._legs', ['legs' => (array) ($details['return_legs'] ?? []), 'label' => t('Tornada')]) ?>

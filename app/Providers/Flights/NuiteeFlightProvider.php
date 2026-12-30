@@ -139,6 +139,7 @@ final class NuiteeFlightProvider implements FlightProvider
                     'price_cents' => (int) round($price * 100),
                     'currency' => (string) ($offer['pricing']['display']['currency'] ?? $currency),
                     'airline' => implode(' · ', $airlines),
+                    'carriers' => self::carriers(array_merge($outbound, $inbound)),
                     'stops' => count($outbound) - 1,
                     'duration_min' => self::span($outbound),
                     'category' => 'other',
@@ -204,6 +205,9 @@ final class NuiteeFlightProvider implements FlightProvider
                 'departs_at' => self::time($s['departureTime'] ?? null),
                 'arrives_at' => self::time($s['arrivalTime'] ?? null),
                 'airline' => (string) ($s['carrier']['marketingName'] ?? $s['carrier']['name'] ?? $s['carrier']['marketingCode'] ?? ''),
+                'airline_code' => strtoupper((string) ($s['carrier']['marketingCode'] ?? '')),
+                // Logotip de la companyia que ven el bitllet (URL de Nuitee, 0.19.0).
+                'logo' => isset($s['carrier']['marketingLogo']) && is_string($s['carrier']['marketingLogo']) ? $s['carrier']['marketingLogo'] : null,
                 'flight_number' => trim((string) ($s['carrier']['marketingCode'] ?? '') . ' ' . (string) ($s['flight']['marketingNumber'] ?? '')),
                 'duration_min' => self::minutes($s['duration'] ?? null, $s['departureTime'] ?? null, $s['arrivalTime'] ?? null),
             ];
@@ -218,6 +222,25 @@ final class NuiteeFlightProvider implements FlightProvider
             }
         }
         return [$outbound, $inbound];
+    }
+
+    /**
+     * Companyies diferents d'una oferta amb el seu logotip, per mostrar-les a la targeta.
+     *
+     * @param list<array<string, mixed>> $legs
+     * @return list<array{code: string, name: string, logo: ?string}>
+     */
+    public static function carriers(array $legs): array
+    {
+        $out = [];
+        foreach ($legs as $l) {
+            $key = $l['airline_code'] !== '' ? $l['airline_code'] : $l['airline'];
+            if ($key === '' || isset($out[$key])) {
+                continue;
+            }
+            $out[$key] = ['code' => (string) $l['airline_code'], 'name' => (string) $l['airline'], 'logo' => $l['logo'] ?? null];
+        }
+        return array_values($out);
     }
 
     /** @param list<array<string, mixed>> $legs */

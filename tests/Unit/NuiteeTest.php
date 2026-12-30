@@ -41,7 +41,8 @@ final class NuiteeTest extends TestCase
     {
         $segment = static fn (string $from, string $to, string $dep, string $arr, string $dir): array => [
             'originCode' => $from, 'destinationCode' => $to, 'departureTime' => $dep, 'arrivalTime' => $arr, 'direction' => $dir,
-            'duration' => 'PT1H35M', 'carrier' => ['marketingName' => 'Vueling', 'marketingCode' => 'VY'], 'flight' => ['marketingNumber' => '8460'],
+            'duration' => 'PT1H35M', 'carrier' => ['marketingName' => 'Vueling', 'marketingCode' => 'VY',
+                'marketingLogo' => 'https://sandbox.nuitee.flights/static/images/airlines/VY.png'], 'flight' => ['marketingNumber' => '8460'],
         ];
         $response = ['data' => [['journeys' => [[
             'segments' => [$segment('BCN', 'LIS', '2027-01-28T08:00:00', '2027-01-28T09:35:00', 'OUTBOUND'),
@@ -64,6 +65,8 @@ final class NuiteeTest extends TestCase
         $this->assertCount(1, $o['return_legs']);
         $this->assertFalse($o['refundable']);
         $this->assertTrue($o['checked_bag']);
+        // Logotips (0.19.0): una entrada per companyia, amb l'URL de Nuitee.
+        $this->assertSame([['code' => 'VY', 'name' => 'Vueling', 'logo' => 'https://sandbox.nuitee.flights/static/images/airlines/VY.png']], $o['carriers']);
 
         $this->expectException(ProviderException::class);
         NuiteeFlightProvider::normalize(['error' => ['message' => 'invalid key']], 'EUR', 'LIS');
@@ -86,6 +89,80 @@ final class NuiteeTest extends TestCase
         $this->assertTrue($out['offers'][0]['refundable']);
         $this->assertNotNull($out['offers'][0]['free_cancel_until']);
         $this->assertFalse($out['offers'][1]['refundable']);
+    }
+
+    public function testNormalitzaLaFitxaDeLHotel(): void
+    {
+        $d = ['id' => 'lp123', 'name' => 'Hotel Mar', 'hotelDescription' => '<p>Hotel <b>familiar</b> &amp; tranquil.</p><br>Prop de la platja.',
+            'address' => 'Rua 1', 'city' => 'Lisboa', 'starRating' => 4, 'rating' => 8.6, 'reviewCount' => 321,
+            'location' => ['latitude' => 38.71, 'longitude' => -9.14],
+            'hotelImages' => [['url' => 'https://static.cupid.travel/a.jpg', 'urlHd' => 'https://static.cupid.travel/a-hd.jpg', 'caption' => 'Piscina', 'order' => 2],
+                ['url' => 'https://static.cupid.travel/b.jpg', 'caption' => 'Façana', 'order' => 5, 'defaultImage' => true]],
+            'hotelFacilities' => ['Piscina', 'Wifi', 'piscina'], 'facilities' => [['facilityId' => 1, 'name' => 'Ascensor']],
+            'checkinCheckoutTimes' => ['checkin_start' => '15:00', 'checkout' => '11:00'],
+            'rooms' => [['id' => 77, 'roomName' => 'Familiar', 'roomSizeSquare' => 28.4, 'maxOccupancy' => 4,
+                'bedTypes' => [['bedType' => 'Llit doble', 'quantity' => 1], ['bedType' => 'Llit individual', 'quantity' => 2]],
+                'roomAmenities' => [['amenitiesId' => 2, 'name' => 'Wifi', 'sort' => 2], ['amenitiesId' => 1, 'name' => 'Aire condicionat', 'sort' => 1]],
+                'photos' => [['url' => 'https://static.cupid.travel/r.jpg', 'hd_url' => 'https://static.cupid.travel/r-hd.jpg', 'imageDescription' => 'Llits']]]]];
+        $h = NuiteeBookingProvider::normalizeHotelDetails($d, 'lp123');
+        $this->assertSame('Hotel familiar & tranquil. Prop de la platja.', $h['description'], 'sense HTML');
+        $this->assertSame('Rua 1, Lisboa', $h['address']);
+        $this->assertSame([4, 4.3, 321], [$h['stars'], $h['rating'], $h['reviews']]);
+        $this->assertSame([38.71, -9.14], [$h['lat'], $h['lon']]);
+        $this->assertSame('https://static.cupid.travel/b.jpg', $h['images'][0]['url'], 'la foto principal primer');
+        $this->assertSame('https://static.cupid.travel/a-hd.jpg', $h['images'][1]['url']);
+        $this->assertSame(['Piscina', 'Wifi', 'Ascensor'], $h['facilities']);
+        $this->assertSame(['15:00', '11:00'], [$h['checkin'], $h['checkout']]);
+        $room = $h['rooms']['77'];
+        $this->assertSame([28, 4], [$room['size_m2'], $room['max_occupancy']]);
+        $this->assertSame(['Llit doble', '2 × Llit individual'], $room['beds']);
+        $this->assertSame(['Aire condicionat', 'Wifi'], $room['amenities']);
+        $this->assertSame('https://static.cupid.travel/r-hd.jpg', $room['photos'][0]['url']);
+
+        // Cada tarifa s'enllaça amb la seva habitació (mappedRoomId) o, si no, pel nom.
+        $offers = NuiteeBookingProvider::normalizeHotelOffers(['data' => [['hotelId' => 'lp123', 'roomTypes' => [
+            ['offerId' => 'o1', 'rates' => [['name' => 'Familiar', 'mappedRoomId' => 77, 'retailRate' => ['total' => [['amount' => 300]]]]]],
+            ['offerId' => 'o2', 'rates' => [['name' => 'familiar ', 'retailRate' => ['total' => [['amount' => 310]]]]]],
+        ]]]], 'lp123', 'EUR')['offers'];
+        $this->assertSame('77', $offers[0]['room_id']);
+        $this->assertSame('77', \App\Http\Controllers\Planner\BookingsController::roomFor($offers[1], $h['rooms'])['id']);
+        $this->assertNull(\App\Http\Controllers\Planner\BookingsController::roomFor(['room' => 'Suite'], $h['rooms']));
+    }
+
+    public function testNomesEsMostrenImatgesDelsServidorsPermesos(): void
+    {
+        $this->assertSame('https://static.cupid.travel/a.jpg', provider_image('https://static.cupid.travel/a.jpg'));
+        $this->assertSame('https://sandbox.nuitee.flights/VY.png', provider_image('https://sandbox.nuitee.flights/VY.png'));
+        $this->assertNull(provider_image('http://static.cupid.travel/a.jpg'), 'només https');
+        $this->assertNull(provider_image('https://static.cupid.travel.evil.com/a.jpg'));
+        $this->assertNull(provider_image('https://evilnuitee.flights/a.png'));
+        $this->assertNull(provider_image(null));
+        $csp = \App\Http\Middleware\SecurityHeaders::providerImageHosts();
+        $this->assertStringContainsString('https://static.cupid.travel', $csp);
+        $this->assertStringContainsString('https://*.nuitee.flights', $csp);
+    }
+
+    public function testElDocumentSEnviaAmbElTipusDeNuitee(): void
+    {
+        $sent = [];
+        $stack = \GuzzleHttp\HandlerStack::create(new \GuzzleHttp\Handler\MockHandler([
+            new \GuzzleHttp\Psr7\Response(200, ['Content-Type' => 'application/json'], (string) json_encode(['data' => ['prebookId' => 'pb', 'transactionId' => 'tx', 'secretKey' => 'sk']])),
+        ]));
+        $stack->push(\GuzzleHttp\Middleware::history($sent));
+        $http = new \App\Providers\Http\HttpClient(new \GuzzleHttp\Client(['handler' => $stack]));
+        \App\Core\Config::set('providers.liteapi.key', 'sand_test');
+        try {
+            (new NuiteeBookingProvider($http))->prebookFlight('offer', ['first_name' => 'A', 'last_name' => 'B', 'email' => 'a@b.c', 'phone' => '612345678', 'phone_prefix' => '34'], [
+                ['type' => 'adult', 'first_name' => 'A', 'last_name' => 'B', 'birth_date' => '1985-01-01', 'gender' => 'F', 'nationality' => 'ES',
+                    'doc_type' => 'id_card', 'doc_number' => '12345678Z', 'doc_country' => 'ES', 'doc_expiry' => '2031-01-01'],
+                ['type' => 'child', 'first_name' => 'C', 'last_name' => 'B', 'birth_date' => '2020-01-01', 'gender' => 'M', 'nationality' => 'ES'],
+            ]);
+        } catch (\Throwable) {
+            // Només interessa el cos enviat.
+        }
+        $pax = json_decode((string) $sent[0]['request']->getBody(), true)['passengers'];
+        $this->assertSame('id', $pax[0]['documentType']);
+        $this->assertArrayNotHasKey('documentNumber', $pax[1], 'el menor sense document no n\'envia');
     }
 
     public function testEstatsDeLaReserva(): void
@@ -114,6 +191,10 @@ final class NuiteeTest extends TestCase
         $this->assertSame(['gender', 'nationality', 'doc_type', 'doc_number', 'doc_country', 'doc_expiry'],
             TravelDocuments::missingForFlight(['first_name' => 'A', 'last_name' => 'B', 'birth_date' => '1985-01-01'], true));
         $this->assertSame(['gender', 'nationality'], TravelDocuments::missingForFlight(['first_name' => 'A', 'last_name' => 'B', 'birth_date' => '1985-01-01'], false));
+        // Menors de 14 anys (0.19.0): el document no és obligatori; a partir de 14, sí.
+        $base = ['first_name' => 'A', 'last_name' => 'B', 'birth_date' => '2015-01-01', 'gender' => 'F', 'nationality' => 'ES'];
+        $this->assertSame([], TravelDocuments::missingForFlight($base, true, 13));
+        $this->assertSame(['doc_type', 'doc_number', 'doc_country', 'doc_expiry'], TravelDocuments::missingForFlight($base, true, 14));
         $this->assertSame(6, TravelDocuments::ageAt(['birth_date' => '2020-04-15'], '2027-01-28'));
         $this->assertNull(TravelDocuments::ageAt([], '2027-01-28'));
     }
