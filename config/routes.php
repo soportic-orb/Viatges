@@ -120,6 +120,7 @@ return static function (Router $router): void {
                 $r->post('/propostes/{id:\d+}/ho-farem', [ProposalsController::class, 'plan'], 'proposals.plan');
                 $r->post('/propostes/{id:\d+}/moure', [ProposalsController::class, 'move'], 'proposals.move');
                 $r->post('/propostes/{id:\d+}/vols', [ProposalsController::class, 'searchFlights'], 'proposals.flights');
+                $r->get('/propostes/{id:\d+}/vols/{n:\d+}', [ProposalsController::class, 'flight'], 'proposals.flight');
                 $r->post('/propostes/{id:\d+}/viatgers', [ProposalsController::class, 'travelers'], 'proposals.travelers');
                 // Activitats: catàleg per zones amb preferides, amagades i pròpies de la família.
                 $r->get('/activitats', [ActivitiesController::class, 'index'], 'activities');

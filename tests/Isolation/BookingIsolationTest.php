@@ -65,6 +65,7 @@ final class BookingIsolationTest extends HttpTestCase
             $this->assertSame(404, $this->get("/propostes/{$this->proposal}/hotels")->status);
             $this->assertSame(404, $this->get("/propostes/{$this->proposal}/hotels/{$hotel}")->status);
             $this->assertSame(404, $this->post("/propostes/{$this->proposal}/hotels/{$hotel}", ['offer_id' => 'x'])->status);
+            $this->assertSame(404, $this->get("/propostes/{$this->proposal}/vols/1")->status);
             $this->assertSame(404, $this->get("/propostes/{$this->proposal}/vols/1/reserva")->status);
             $this->assertSame(404, $this->post("/propostes/{$this->proposal}/vols/1/reserva", ['pax' => []])->status);
             // «Qui hi va» (0.19.0): ni amb els ids dels viatgers de l'altra família.

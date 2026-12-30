@@ -191,7 +191,18 @@ final class BookingTest extends HttpTestCase
         ];
         Db::query('UPDATE proposals SET flights = ? WHERE id = ?', [json_encode(['offers' => [$offer], 'origins' => ['BCN']]), $this->proposal]);
         $this->loginAs('bernat@example.com');
-        $this->assertStringContainsString("/propostes/{$this->proposal}/vols/1/reserva", $this->get("/propostes/{$this->proposal}")->body);
+        $page = $this->get("/propostes/{$this->proposal}")->body;
+        $this->assertStringContainsString("/propostes/{$this->proposal}/vols/1/reserva", $page);
+        // Tota la targeta porta al detall del vol (0.19.1): trams d'anada i tornada, escales i tarifa, sense cridar Nuitee.
+        $this->assertStringContainsString("href=\"/propostes/{$this->proposal}/vols/1\" class=\"flight-card-link\"", $page);
+        $calls = count(MockBookingProvider::$log);
+        $detail = $this->get("/propostes/{$this->proposal}/vols/1");
+        $this->assertSame(200, $detail->status);
+        foreach (['Vol BCN → LIS', 'Anada', 'Tornada', 'VY8460', 'VY8461', '18:00', 'Basic', 'No reemborsable', "/propostes/{$this->proposal}/vols/1/reserva"] as $text) {
+            $this->assertStringContainsString($text, $detail->body);
+        }
+        $this->assertSame($calls, count(MockBookingProvider::$log));
+        $this->assertRedirect($this->get("/propostes/{$this->proposal}/vols/7"), "/propostes/{$this->proposal}#vols");
 
         $form = $this->get("/propostes/{$this->proposal}/vols/1/reserva");
         $this->assertSame(200, $form->status);
