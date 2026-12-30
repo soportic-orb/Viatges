@@ -253,6 +253,31 @@
   /* Logotips de companyies aèries (0.19.0): fons blanc perquè els logotips transparents es vegin al tema fosc. */
   .carrier-logo { @apply rounded-full border border-line bg-white object-contain p-1; }
   .carrier-badge { @apply inline-flex items-center justify-center rounded-full border border-line bg-surface-alt text-xs font-bold text-ink; }
+  /* Extres del vol (0.19.0): plànol de seients. Cada seient fa 44 px (objectiu tàctil AA); el plànol es
+     desplaça en horitzontal si no hi cap. */
+  .seat-picker-summary { @apply flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl border border-line px-3 py-2; }
+  .seat-picker-summary::-webkit-details-marker { display: none; }
+  .seat-picker-summary:hover { @apply border-accent-btn; }
+  .seat-map { @apply grid max-w-full justify-start gap-1 overflow-x-auto pb-2; }
+  .seat-row { @apply flex gap-1; }
+  .seat-cell { @apply flex size-11 shrink-0 items-center justify-center text-xs text-ink-soft; }
+  .seat-row--head .seat-cell { @apply h-6 font-semibold; }
+  .seat-aisle { @apply w-7 font-semibold; }
+  .seat { @apply relative cursor-pointer; }
+  .seat-input { @apply absolute inset-0 size-full cursor-pointer opacity-0; }
+  .seat-face { @apply pointer-events-none flex size-full items-center justify-center rounded-t-xl rounded-b-md border-2 border-line bg-surface text-sm font-semibold text-ink; }
+  .seat--extra_legroom .seat-face, .seat-swatch.seat--extra_legroom { border-color: #0078AD; background: #E5F4FB; }
+  .seat--exit .seat-face, .seat-swatch.seat--exit { border-color: #8A6100; background: #FFF4D6; }
+  .dark .seat--extra_legroom .seat-face, .dark .seat-swatch.seat--extra_legroom { border-color: #7FCDF1; background: #0E3B52; }
+  .dark .seat--exit .seat-face, .dark .seat-swatch.seat--exit { border-color: #E8B94A; background: #4A3A12; }
+  .seat-input:checked + .seat-face { @apply border-accent-btn bg-accent-btn text-white; }
+  .seat-input:focus-visible + .seat-face { outline: 3px solid #006D9E; outline-offset: 2px; }
+  .seat-input:disabled { @apply cursor-not-allowed; }
+  .seat-input:disabled + .seat-face, .seat-swatch.seat--taken { @apply border-surface-alt bg-surface-alt text-ink-soft; }
+  .seat-legend { @apply flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft; }
+  .seat-legend li { @apply flex items-center gap-2; }
+  .seat-swatch { @apply inline-block size-4 rounded border-2 border-line bg-surface; }
+
   /* Fitxa de l'hotel (0.19.0): galeria (foto gran + 4 petites a partir de sm), foto de l'habitació, «llegeix-ne més». */
   .hotel-gallery { @apply grid grid-cols-2 gap-2 sm:grid-cols-4 sm:grid-rows-2; }
   .hotel-gallery-main { @apply col-span-2 block aspect-[4/3] overflow-hidden rounded-card sm:row-span-2 sm:aspect-auto; }

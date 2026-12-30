@@ -11,7 +11,7 @@ $rows = [];
 if ($isFlight) {
     $rows[t('Companyia')] = (string) ($details['airline'] ?? '');
     if (!empty($details['fare'])) { $rows[t('Tarifa')] = (string) $details['fare']; }
-    if (isset($details['checked_bag'])) { $rows[t('Maleta facturada')] = $details['checked_bag'] ? t('Inclosa') : t('No inclosa'); }
+    if (isset($details['checked_bag']) && empty($details['baggage'])) { $rows[t('Maleta facturada')] = $details['checked_bag'] ? t('Inclosa') : t('No inclosa'); }
     $rows[t('Passatgers')] = implode(', ', array_map(static fn (array $p): string => (string) $p['name'], (array) ($details['passengers'] ?? [])));
 } else {
     $rows[t('Habitació')] = trim((string) ($details['room'] ?? '') . (!empty($details['board']) ? ' · ' . $details['board'] : ''));
@@ -53,6 +53,12 @@ if (!empty($b['provider_booking_id'])) { $rows[t('Referència de Nuitee')] = (st
         <div><dt class="text-sm text-ink-soft"><?= e($label) ?></dt><dd class="font-semibold break-words"><?= e($value) ?></dd></div>
       <?php endforeach; ?>
     </dl>
+    <?php if ($isFlight && !empty($details['baggage'])): ?>
+      <div class="mt-4"><p class="mb-2 text-sm text-ink-soft"><?= e(t('Inclòs a la tarifa')) ?></p><?= $view->partial('components.baggage', ['baggage' => (array) $details['baggage']]) ?></div>
+    <?php endif; ?>
+    <?php if ($isFlight && !empty($details['extras']['lines'])): ?>
+      <div class="mt-4"><p class="mb-2 text-sm text-ink-soft"><?= e(t('Extres')) ?></p><?= $view->partial('bookings._extras-lines', ['lines' => (array) $details['extras']['lines']]) ?></div>
+    <?php endif; ?>
   </section>
 
   <aside class="grid content-start gap-4">

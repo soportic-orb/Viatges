@@ -37,6 +37,10 @@ $genders = ['F' => t('Dona'), 'M' => t('Home')];
     <?= $view->partial('bookings._legs', ['legs' => (array) ($offer['legs'] ?? []), 'label' => t('Anada')]) ?>
     <?= $view->partial('bookings._legs', ['legs' => (array) ($offer['return_legs'] ?? []), 'label' => t('Tornada')]) ?>
   </div>
+  <?php if (!empty($offer['baggage'])): ?>
+    <div class="mt-4"><p class="mb-2 text-sm font-semibold"><?= e(t('Inclòs a la tarifa')) ?></p><?= $view->partial('components.baggage', ['baggage' => (array) $offer['baggage']]) ?></div>
+  <?php endif; ?>
+  <p class="mt-4 flex items-start gap-2 text-sm text-ink-soft"><?= icon('armchair', 'size-4 shrink-0') ?><?= e(t('Al pas següent podreu triar el seient i afegir maletes o altres extres, si la companyia els ofereix.')) ?></p>
 </section>
 
 <form method="post" action="/propostes/<?= (int) $p['id'] ?>/vols/<?= $n ?>/reserva" class="mt-6 grid max-w-3xl gap-6" novalidate x-data="busySubmit" @submit="submit">

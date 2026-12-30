@@ -147,6 +147,7 @@ final class NuiteeFlightProvider implements FlightProvider
                     'return_legs' => $inbound,
                     'refundable' => isset($offer['terms']['refundable']) ? (bool) $offer['terms']['refundable'] : null,
                     'checked_bag' => isset($offer['baggage']['hasCheckedBag']) ? (bool) $offer['baggage']['hasCheckedBag'] : null,
+                    'baggage' => self::baggage((array) ($offer['baggage']['included'] ?? [])),
                     'fare' => isset($offer['fare']['family']) ? mb_substr((string) $offer['fare']['family'], 0, 40) : null,
                 ];
             }
@@ -285,6 +286,32 @@ final class NuiteeFlightProvider implements FlightProvider
     }
 
     /** Import d'un preu: número, text o objecte {amount}. */
+    /**
+     * Equipatge inclòs a la tarifa (`baggage.included[]`), un cop per tipus i mida.
+     *
+     * @return list<array{type: string, pieces: ?int, weight_kg: ?float, passenger_type: ?string}>
+     */
+    public static function baggage(array $included): array
+    {
+        $out = [];
+        foreach ($included as $b) {
+            if (!is_array($b)) {
+                continue;
+            }
+            $item = [
+                'type' => in_array($t = strtolower((string) ($b['bagType'] ?? '')), ['cabin', 'checked', 'equipment'], true) ? $t : 'checked',
+                'pieces' => isset($b['pieces']) ? (int) $b['pieces'] : null,
+                'weight_kg' => isset($b['weightKg']) ? (float) $b['weightKg'] : null,
+                'passenger_type' => isset($b['passengerType']) ? strtoupper((string) $b['passengerType']) : null,
+            ];
+            if ($item['pieces'] === 0) {
+                continue;
+            }
+            $out[$item['type'] . '|' . $item['pieces'] . '|' . $item['weight_kg']] ??= $item;
+        }
+        return array_values($out);
+    }
+
     public static function amount(mixed $value): ?float
     {
         if (is_array($value)) {

@@ -62,6 +62,10 @@ final class MockFlightProvider implements FlightProvider
                 'return_legs' => [],
                 'refundable' => $i % 2 === 0,
                 'checked_bag' => $i === 0,
+                'baggage' => array_values(array_filter([
+                    ['type' => 'cabin', 'pieces' => 1, 'weight_kg' => 10.0, 'passenger_type' => null],
+                    $i === 0 ? ['type' => 'checked', 'pieces' => 1, 'weight_kg' => 23.0, 'passenger_type' => null] : null,
+                ])),
                 'price_cents' => $perPerson * $passengers * $roundTrip * 100,
                 'currency' => $query->currency,
                 'airline' => $airline,

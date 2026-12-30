@@ -165,6 +165,61 @@ final class NuiteeTest extends TestCase
         $this->assertArrayNotHasKey('documentNumber', $pax[1], 'el menor sense document no n\'envia');
     }
 
+    public function testExtresDelVol(): void
+    {
+        $d = ['booking' => ['journey' => ['segments' => [['segmentKey' => 'k1', 'originCode' => 'BCN', 'destinationCode' => 'LIS']]]],
+            'servicesAttachable' => ['expiresAt' => '2027-01-01T10:00:00Z', 'groups' => [
+                ['available' => true, 'category' => 'seat', 'label' => 'Seats', 'services' => [
+                    ['serviceId' => 's-12c', 'name' => 'Seat 12C', 'segmentKey' => 'k1', 'passengerType' => 'adt', 'pricing' => ['display' => ['amount' => 9.5, 'currency' => 'EUR']],
+                        'metadata' => ['seat' => ['seatRow' => 12, 'seatColumn' => 'c', 'seatNumber' => '12C', 'seatType' => 'EXIT', 'position' => 'aisle', 'available' => false]]],
+                    ['serviceId' => 'sense-fila', 'segmentKey' => 'k1', 'metadata' => ['seat' => []]],
+                ]],
+                ['available' => true, 'category' => 'baggage', 'services' => [
+                    ['serviceId' => 'b23', 'name' => '23kg', 'segmentKey' => 'k2', 'pricing' => ['display' => ['amount' => 30]],
+                        'metadata' => ['baggage' => ['bagType' => 'CHECKED', 'pieces' => 1, 'weightKg' => 23, 'maxQuantity' => 9]]],
+                ]],
+                ['available' => false, 'category' => 'meal', 'services' => [['serviceId' => 'meal']]],
+                ['available' => true, 'category' => 'priority', 'label' => 'Priority', 'services' => [['serviceId' => 'prio', 'segmentKey' => 'k1']]],
+            ]]];
+        $x = NuiteeBookingProvider::normalizeServices($d);
+        $this->assertSame(['k1' => 'BCN → LIS', 'k2' => null], $x['segments']);
+        $this->assertSame('2027-01-01 10:00:00', $x['services_expire_at']);
+        $this->assertSame(['s-12c', 'b23', 'prio'], array_column($x['services'], 'id'), 'sense els seients sense fila ni els grups no disponibles');
+        $this->assertSame(['row' => 12, 'column' => 'C', 'number' => '12C', 'type' => 'exit', 'position' => 'aisle', 'available' => false], $x['services'][0]['seat']);
+        $this->assertSame(['ADT', 950], [$x['services'][0]['passenger_type'], $x['services'][0]['price_cents']]);
+        $this->assertSame(['type' => 'checked', 'pieces' => 1, 'weight_kg' => 23.0, 'max' => 5], $x['services'][1]['bag']);
+        $this->assertSame(['other', 0], [$x['services'][2]['category'], $x['services'][2]['price_cents']]);
+
+        // Plànol: passadís entre C i D; nom dels trams a partir dels vols si la resposta no el porta.
+        $map = \App\Services\Booking\FlightExtras::seatMap(array_map(static fn (string $c): array => ['seat' => ['row' => 1, 'column' => $c,
+            'position' => in_array($c, ['C', 'D'], true) ? 'aisle' : 'window']], ['A', 'B', 'C', 'D', 'E', 'F']));
+        $this->assertSame(['A', 'B', 'C', null, 'D', 'E', 'F'], $map['columns']);
+        $segments = \App\Services\Booking\FlightExtras::segments($x, [['name' => 'Marta', 'type' => 'adult'], ['name' => 'Nadó', 'type' => 'infant']],
+            [['from' => 'BCN', 'to' => 'LIS'], ['from' => 'LIS', 'to' => 'BCN']]);
+        $this->assertSame(['BCN → LIS', 'LIS → BCN'], array_column($segments, 'label'));
+        $this->assertNotNull($segments[0]['passengers'][0]['seat_map']);
+        $this->assertNull($segments[0]['passengers'][1]['seat_map'], 'els nadons no tenen seient');
+        $this->assertSame('1 maleta facturada · 23 kg', \App\Services\Booking\FlightExtras::bagLabel(['type' => 'checked', 'pieces' => 1, 'weight_kg' => 23.0]));
+
+        // Equipatge inclòs de la cerca.
+        $this->assertSame([['type' => 'cabin', 'pieces' => 1, 'weight_kg' => 8.0, 'passenger_type' => 'ADT']], NuiteeFlightProvider::baggage([
+            ['bagType' => 'cabin', 'pieces' => 1, 'weightKg' => 8, 'passengerType' => 'ADT'], ['bagType' => 'cabin', 'pieces' => 1, 'weightKg' => 8, 'passengerType' => 'CHD'],
+            ['bagType' => 'checked', 'pieces' => 0]]));
+
+        // Afegir extres: el cos que espera Nuitee, i la transacció nova amb el total.
+        $sent = [];
+        $stack = \GuzzleHttp\HandlerStack::create(new \GuzzleHttp\Handler\MockHandler([
+            new \GuzzleHttp\Psr7\Response(200, ['Content-Type' => 'application/json'], (string) json_encode(['data' => ['prebookId' => 'pb', 'transactionId' => 'tx2', 'secretKey' => 'sk2', 'price' => 512.3, 'currency' => 'EUR']])),
+        ]));
+        $stack->push(\GuzzleHttp\Middleware::history($sent));
+        \App\Core\Config::set('providers.liteapi.key', 'sand_test');
+        $r = (new NuiteeBookingProvider(new \App\Providers\Http\HttpClient(new \GuzzleHttp\Client(['handler' => $stack]))))
+            ->attachFlightServices('pb/1', [['passenger_index' => 1, 'service_id' => 'b23', 'quantity' => 2]]);
+        $this->assertSame(['transaction_id' => 'tx2', 'secret_key' => 'sk2', 'total_cents' => 51230, 'currency' => 'EUR'], $r);
+        $this->assertStringEndsWith('/flights/prebooks/pb%2F1/services', (string) $sent[0]['request']->getUri());
+        $this->assertSame(['selectedServices' => [['passengerIndex' => 1, 'serviceId' => 'b23', 'quantity' => 2]]], json_decode((string) $sent[0]['request']->getBody(), true));
+    }
+
     public function testEstatsDeLaReserva(): void
     {
         $this->assertSame('confirmed', NuiteeBookingProvider::status('CONFIRMED'));

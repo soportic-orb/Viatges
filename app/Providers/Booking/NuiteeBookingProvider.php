@@ -24,6 +24,9 @@ final class NuiteeBookingProvider implements BookingProvider
         52020 => 'price_changed', 52021 => 'price_changed',
         2014 => 'payment',
         40901 => 'rejected', 40906 => 'rejected', 45035 => 'rejected', 59099 => 'unavailable',
+        // Extres del vol (reference/post_flights-prebooks-prebookid-services, consultada el 30-12-2026).
+        44012 => 'seat_taken', 54003 => 'seat_taken', 44013 => 'expired', 44006 => 'expired',
+        44008 => 'extras', 44016 => 'extras', 44019 => 'extras', 54001 => 'extras', 54016 => 'extras',
     ];
 
     public function __construct(private readonly HttpClient $http = new HttpClient())
@@ -313,6 +316,105 @@ final class NuiteeBookingProvider implements BookingProvider
             'secret_key' => self::required($d, 'secretKey'),
             'total_cents' => (int) round((float) (NuiteeFlightProvider::amount($d['price'] ?? null) ?? 0) * 100),
             'currency' => (string) ($d['currency'] ?? 'EUR'),
+        ] + self::normalizeServices($d);
+    }
+
+    public function attachFlightServices(string $prebookId, array $selected): array
+    {
+        $d = self::data($this->call('POST', $this->api('/flights/prebooks/' . rawurlencode($prebookId) . '/services'), [
+            // Cada crida substitueix tota la selecció; una llista buida la treu.
+            'selectedServices' => array_map(static fn (array $s): array => [
+                'passengerIndex' => (int) $s['passenger_index'],
+                'serviceId' => (string) $s['service_id'],
+                'quantity' => max(1, (int) ($s['quantity'] ?? 1)),
+            ], $selected),
+        ]));
+        return [
+            'transaction_id' => self::required($d, 'transactionId'),
+            'secret_key' => self::required($d, 'secretKey'),
+            'total_cents' => (int) round((float) (NuiteeFlightProvider::amount($d['price'] ?? null) ?? 0) * 100),
+            'currency' => (string) ($d['currency'] ?? 'EUR'),
+        ];
+    }
+
+    /**
+     * Extres que es poden afegir al vol (`servicesAttachable` del prebook): seients amb el plànol, maletes i
+     * altres serveis (embarcament prioritari, àpats…), segons la companyia.
+     *
+     * @return array{services: list<array<string, mixed>>, segments: array<string, string|null>, services_expire_at: ?string}
+     */
+    public static function normalizeServices(array $d): array
+    {
+        $attachable = (array) ($d['servicesAttachable'] ?? []);
+        // Etiquetes dels trams del viatge reservat, si la resposta les porta.
+        $segments = [];
+        foreach ((array) ($d['booking']['journey']['segments'] ?? []) as $seg) {
+            if (!is_array($seg)) {
+                continue;
+            }
+            $key = (string) ($seg['segmentKey'] ?? $seg['key'] ?? '');
+            $from = (string) ($seg['originCode'] ?? $seg['origin']['code'] ?? $seg['origin'] ?? '');
+            $to = (string) ($seg['destinationCode'] ?? $seg['destination']['code'] ?? $seg['destination'] ?? '');
+            if ($key !== '' && is_string($from) && is_string($to) && $from !== '' && $to !== '') {
+                $segments[$key] = $from . ' → ' . $to;
+            }
+        }
+        $services = [];
+        foreach ((array) ($attachable['groups'] ?? []) as $group) {
+            if (!is_array($group) || (isset($group['available']) && !$group['available'])) {
+                continue;
+            }
+            foreach ((array) ($group['services'] ?? []) as $sv) {
+                $id = is_array($sv) ? (string) ($sv['serviceId'] ?? $sv['id'] ?? '') : '';
+                if ($id === '') {
+                    continue;
+                }
+                $category = strtolower((string) ($sv['category'] ?? $group['category'] ?? 'other'));
+                $category = in_array($category, ['seat', 'baggage'], true) ? $category : 'other';
+                $segment = (string) ($sv['segmentKey'] ?? '');
+                if ($segment !== '' && !array_key_exists($segment, $segments)) {
+                    $segments[$segment] = null;
+                }
+                $price = NuiteeFlightProvider::amount($sv['pricing']['display'] ?? $sv['pricing'] ?? null);
+                $item = [
+                    'id' => mb_substr($id, 0, 200),
+                    'category' => $category,
+                    'label' => mb_substr(trim((string) ($sv['name'] ?? $sv['label'] ?? $group['label'] ?? '')), 0, 120),
+                    'group' => mb_substr(trim((string) ($group['label'] ?? '')), 0, 80),
+                    'segment' => $segment,
+                    'passenger_type' => isset($sv['passengerType']) ? strtoupper((string) $sv['passengerType']) : null,
+                    'price_cents' => $price !== null ? (int) round($price * 100) : 0,
+                ];
+                if ($category === 'seat') {
+                    $seat = (array) ($sv['metadata']['seat'] ?? []);
+                    $row = (int) ($seat['seatRow'] ?? 0);
+                    $column = strtoupper((string) ($seat['seatColumn'] ?? ''));
+                    if ($row < 1 || !preg_match('/^[A-Z]$/', $column)) {
+                        continue;
+                    }
+                    $item['seat'] = [
+                        'row' => $row, 'column' => $column,
+                        'number' => (string) ($seat['seatNumber'] ?? ($row . $column)),
+                        'type' => strtolower((string) ($seat['seatType'] ?? 'standard')),
+                        'position' => strtolower((string) ($seat['position'] ?? '')),
+                        'available' => (bool) ($seat['available'] ?? $sv['available'] ?? true),
+                    ];
+                } elseif ($category === 'baggage') {
+                    $bag = (array) ($sv['metadata']['baggage'] ?? []);
+                    $item['bag'] = [
+                        'type' => strtolower((string) ($bag['bagType'] ?? 'checked')),
+                        'pieces' => isset($bag['pieces']) ? (int) $bag['pieces'] : null,
+                        'weight_kg' => isset($bag['weightKg']) ? (float) $bag['weightKg'] : null,
+                        'max' => max(1, min(5, (int) ($bag['maxQuantity'] ?? 1))),
+                    ];
+                }
+                $services[] = $item;
+            }
+        }
+        return [
+            'services' => $services,
+            'segments' => $segments,
+            'services_expire_at' => isset($attachable['expiresAt']) ? self::dateTime((string) $attachable['expiresAt']) : null,
         ];
     }
 

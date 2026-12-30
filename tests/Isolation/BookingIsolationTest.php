@@ -55,6 +55,8 @@ final class BookingIsolationTest extends HttpTestCase
             $id = $this->booking;
             $this->assertSame(404, $this->get("/reserves/{$id}")->status);
             $this->assertSame(404, $this->get("/reserves/{$id}/pagament")->status);
+            $this->assertSame(404, $this->get("/reserves/{$id}/extres")->status);
+            $this->assertSame(404, $this->post("/reserves/{$id}/extres", ['seat' => [[0]]])->status);
             $this->assertSame(404, $this->get("/reserves/{$id}/confirma")->status);
             $this->assertSame(404, $this->post("/reserves/{$id}/confirma")->status);
             $this->assertSame(404, $this->get("/reserves/{$id}/cancela")->status);

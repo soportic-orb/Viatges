@@ -19,6 +19,7 @@ use App\Repositories\Family\ProposalRepository;
 use App\Repositories\Family\TravelerRepository;
 use App\Services\AuditLog;
 use App\Services\Booking\BookingService;
+use App\Services\Booking\FlightExtras;
 use App\Services\Booking\TravelDocuments;
 use App\Services\Follow\PriceWatchService;
 use App\Services\Providers\CallContext;
@@ -238,7 +239,73 @@ final class BookingsController extends Controller
         }
         Session::forget(self::flightKey((int) $p['id'], $n));
         $this->rememberHolder($contact);
+        // Si la companyia ofereix seients, maletes o altres extres, es trien abans de pagar (0.19.0).
+        $b = $this->bookings->find($id);
+        $hasExtras = $b !== null && !empty((json_decode((string) $b['details'], true) ?: [])['extras']['services']);
+        return $this->redirect('/reserves/' . $id . ($hasExtras ? '/extres' : '/pagament'));
+    }
+
+    // ---- Extres del vol: seients, maletes i altres serveis (0.19.0) ----
+
+    public function extras(Request $request): Response
+    {
+        [$b, $details] = $this->extrasBooking($request);
+        if ($b === null) {
+            return $this->redirect('/reserves/' . $this->intParam($request->param('id')) . '/pagament');
+        }
+        $extras = (array) $details['extras'];
+        return $this->view('bookings.extras', [
+            'title' => t('Seients, maletes i extres'),
+            'b' => $b,
+            'details' => $details,
+            'segments' => FlightExtras::segments($extras, (array) ($details['passengers'] ?? []), self::allLegs($details)),
+            'choice' => (array) (old('choice') ?: ($extras['choice'] ?? [])),
+            'baseCents' => (int) ($extras['base_cents'] ?? $b['amount_cents']),
+        ]);
+    }
+
+    public function saveExtras(Request $request): Response
+    {
+        [$b, $details] = $this->extrasBooking($request);
+        $id = $this->intParam($request->param('id'));
+        if ($b === null) {
+            return $this->redirect('/reserves/' . $id . '/pagament');
+        }
+        $extras = (array) $details['extras'];
+        $selection = FlightExtras::select($extras, (array) ($details['passengers'] ?? []),
+            ['seat' => (array) $request->input('seat', []), 'bag' => (array) $request->input('bag', []), 'other' => (array) $request->input('other', [])],
+            self::allLegs($details));
+        if ($selection['errors'] !== []) {
+            return $this->invalid('/reserves/' . $id . '/extres', $selection['errors'], ['choice' => $selection['choice']]);
+        }
+        // Res de nou: no cal tornar a preguntar a Nuitee. (== i no ===: MySQL reordena les claus del JSON.)
+        if ($selection['choice'] == ($extras['choice'] ?? []) || ($selection['selected'] === [] && ($extras['lines'] ?? []) === [])) {
+            return $this->redirect('/reserves/' . $id . '/pagament');
+        }
+        try {
+            $this->service->attachExtras($b, $selection);
+        } catch (BookingException $e) {
+            return $e->kind === 'expired'
+                ? $this->redirect('/reserves/' . $id, t('El temps per triar els extres s\'ha acabat. Torneu a començar la reserva des de la proposta.'))
+                : $this->redirect('/reserves/' . $id . '/extres', self::message($e));
+        }
         return $this->redirect('/reserves/' . $id . '/pagament');
+    }
+
+    /** @return array{0: ?array<string, mixed>, 1: array<string, mixed>} Reserva de vol pendent de pagar amb extres per triar */
+    private function extrasBooking(Request $request): array
+    {
+        $b = $this->booking($request);
+        $details = json_decode((string) ($b['details'] ?? '{}'), true) ?: [];
+        $ok = $b['kind'] === 'flight' && $b['status'] === 'pending_payment' && !empty($details['extras']['services'])
+            && (empty($details['extras']['expires_at']) || strtotime((string) $details['extras']['expires_at'] . ' UTC') > time());
+        return [$ok ? $b : null, $details];
+    }
+
+    /** @return list<array<string, mixed>> Trams d'anada i tornada, en ordre */
+    private static function allLegs(array $details): array
+    {
+        return array_values(array_merge((array) ($details['legs'] ?? []), (array) ($details['return_legs'] ?? [])));
     }
 
     // ---- Pagament, confirmació i cancel·lació ----
@@ -263,6 +330,7 @@ final class BookingsController extends Controller
             'secret' => $mode === 'mock' ? null : $secret,
             'sdkUrl' => (string) Config::get('providers.liteapi.payment_sdk_url'),
             'returnUrl' => rtrim((string) Config::get('app.url'), '/') . '/reserves/' . (int) $b['id'] . '/confirma',
+            'canChangeExtras' => $this->extrasBooking($request)[0] !== null,
         ]);
         if ($mode !== 'mock') {
             $response->headers = self::paymentHeaders() + $response->headers;
@@ -347,6 +415,8 @@ final class BookingsController extends Controller
             'price_changed' => t('El preu o les condicions han canviat. Torneu a buscar per veure el preu d\'ara.'),
             'payment' => t('El pagament no s\'ha completat. Podeu tornar-ho a provar.'),
             'unavailable' => t('El servei de reserves no respon ara mateix. Torneu-ho a provar d\'aquí a una estona.'),
+            'seat_taken' => t('Algun dels seients que heu triat ja no està lliure. Trieu-ne un altre.'),
+            'extras' => t('La companyia no ha acceptat algun dels extres triats. Reviseu la selecció.'),
             default => t('Nuitee no ha pogut fer la reserva. Si el banc havia retingut l\'import, l\'allibera en uns dies.'),
         };
     }

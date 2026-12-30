@@ -52,9 +52,21 @@ interface BookingProvider
     /**
      * @param array{first_name: string, last_name: string, email: string, phone_prefix: string, phone: string} $contact
      * @param list<array<string, string>> $passengers Amb `type` (adult|child|infant) i els camps de TravelDocuments
-     * @return array{prebook_id: string, transaction_id: string, secret_key: string, total_cents: int, currency: string}
+     * @return array{prebook_id: string, transaction_id: string, secret_key: string, total_cents: int, currency: string,
+     *     services: list<array<string, mixed>>, segments: array<string, string|null>, services_expire_at: ?string}
+     *     Extres que es poden afegir (0.19.0): vegeu NuiteeBookingProvider::normalizeServices()
      */
     public function prebookFlight(string $offerId, array $contact, array $passengers): array;
+
+    /**
+     * Afegeix al prebook els extres triats (seients, maletes…). Substitueix tota la selecció anterior; amb una
+     * llista buida la treu. El pagament es fa amb la transacció nova que torna.
+     *
+     * @param list<array{passenger_index: int, service_id: string, quantity?: int}> $selected
+     * @return array{transaction_id: string, secret_key: string, total_cents: int, currency: string}
+     * @throws BookingException
+     */
+    public function attachFlightServices(string $prebookId, array $selected): array;
 
     /** @return array{booking_id: string, status: string, confirmation_code: ?string, total_cents: ?int} */
     public function bookFlight(string $prebookId, string $transactionId, string $reference): array;

@@ -135,6 +135,8 @@ return static function (Router $router): void {
                 // Reserves d'hotels i vols amb Nuitee (0.18.0): qualsevol membre de la família.
                 $r->get('/reserves', [BookingsController::class, 'index'], 'bookings');
                 $r->get('/reserves/{id:\d+}', [BookingsController::class, 'show'], 'bookings.show');
+                $r->get('/reserves/{id:\d+}/extres', [BookingsController::class, 'extras'], 'bookings.extras');
+                $r->post('/reserves/{id:\d+}/extres', [BookingsController::class, 'saveExtras']);
                 $r->get('/reserves/{id:\d+}/pagament', [BookingsController::class, 'payment'], 'bookings.payment');
                 $r->get('/reserves/{id:\d+}/confirma', [BookingsController::class, 'confirm']);
                 $r->post('/reserves/{id:\d+}/confirma', [BookingsController::class, 'confirm']);

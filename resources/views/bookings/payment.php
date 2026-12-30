@@ -6,6 +6,7 @@
 /** @var string|null $secret */
 /** @var string $sdkUrl */
 /** @var string $returnUrl */
+/** @var bool $canChangeExtras Encara es poden triar extres del vol (0.19.0) */
 $view->extends('layouts.app', ['title' => t('Pagament')]);
 $amount = format_eur((int) $b['amount_cents'], true);
 ?>
@@ -22,6 +23,15 @@ $amount = format_eur((int) $b['amount_cents'], true);
       </div>
       <p class="font-display text-3xl font-semibold"><?= e($amount) ?></p>
     </div>
+    <?php if ($b['kind'] === 'flight' && !empty($details['extras']['lines'])): ?>
+      <div class="mt-4 border-t border-line pt-4">
+        <p class="mb-2 text-sm text-ink-soft"><?= e(t('Inclou aquests extres:')) ?></p>
+        <?= $view->partial('bookings._extras-lines', ['lines' => (array) $details['extras']['lines']]) ?>
+      </div>
+    <?php endif; ?>
+    <?php if (!empty($canChangeExtras)): ?>
+      <a href="/reserves/<?= (int) $b['id'] ?>/extres" class="btn-ghost mt-4 text-sm"><?= icon('armchair', 'size-4') ?><?= e(empty($details['extras']['lines']) ? t('Tria seients, maletes i extres') : t('Canvia els extres')) ?></a>
+    <?php endif; ?>
   </section>
 
   <?php if ($mode === 'mock'): ?>

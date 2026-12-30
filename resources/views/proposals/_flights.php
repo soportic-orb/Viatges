@@ -75,6 +75,7 @@ $searchUrl = (string) ($flights['search_url'] ?? '');
                 <?php $numbers = array_filter(array_map(static fn (array $l): string => (string) ($l['flight_number'] ?? ''), $legs)); ?>
                 <?php if ($numbers !== []): ?><li><?= e(implode(' · ', $numbers)) ?></li><?php endif; ?>
               </ul>
+              <?php if (!empty($o['baggage'])): ?><div class="mt-2"><?= $view->partial('components.baggage', ['baggage' => (array) $o['baggage']]) ?></div><?php endif; ?>
             </div>
             </div>
             <div class="text-right">

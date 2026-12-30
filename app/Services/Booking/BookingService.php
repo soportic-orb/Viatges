@@ -143,11 +143,58 @@ final class BookingService
                 'fare' => $offer['fare'] ?? null,
                 'passengers' => array_map(static fn (array $p): array => ['name' => trim($p['first_name'] . ' ' . $p['last_name']), 'type' => $p['type']], $passengers),
                 'holder' => trim($contact['first_name'] . ' ' . $contact['last_name']),
+                'baggage' => array_values((array) ($offer['baggage'] ?? [])),
+                // Extres que es poden afegir (seients, maletes…) fins que es paga; després només queda el que s'ha triat.
+                'extras' => ($pre['services'] ?? []) !== [] ? [
+                    'services' => array_values($pre['services']),
+                    'segments' => (array) ($pre['segments'] ?? []),
+                    'expires_at' => $pre['services_expire_at'] ?? null,
+                    'base_cents' => $amount,
+                    'lines' => [],
+                    'choice' => [],
+                ] : null,
             ],
             'created_by' => Auth::id(),
         ]);
         AuditLog::record('booking.started', 'booking', $id, ['kind' => 'flight', 'proposal_id' => (int) $proposal['id']]);
         return $id;
+    }
+
+    /**
+     * Afegeix al vol els extres triats (o els treu tots si no n'hi ha cap). Nuitee torna una transacció nova
+     * amb el preu total; el pagament es fa amb aquesta.
+     *
+     * @param array<string, mixed> $selection Resultat de FlightExtras::select()
+     * @return array<string, mixed> Reserva actualitzada
+     * @throws BookingException
+     */
+    public function attachExtras(array $booking, array $selection): array
+    {
+        $id = (int) $booking['id'];
+        $details = json_decode((string) ($booking['details'] ?? '{}'), true) ?: [];
+        $extras = (array) ($details['extras'] ?? []);
+        $result = $this->track('flight.services', fn (): array => $this->provider()->attachFlightServices((string) $booking['prebook_id'], $selection['selected']));
+        $base = (int) ($extras['base_cents'] ?? $booking['amount_cents']);
+        $details['extras'] = ['lines' => $selection['lines'], 'choice' => $selection['choice'], 'extras_cents' => $selection['extras_cents']] + $extras;
+        $this->bookings->update($id, [
+            'transaction_id' => $result['transaction_id'],
+            'payment_secret' => SecretBox::seal($result['secret_key'], self::SECRET_PURPOSE),
+            // El total de Nuitee inclou els extres i les seves comissions; si no el dona, el sumem.
+            'amount_cents' => $result['total_cents'] > 0 ? $result['total_cents'] : $base + (int) $selection['extras_cents'],
+            'details' => $details,
+        ]);
+        AuditLog::record('booking.extras', 'booking', $id, ['services' => count($selection['selected'])]);
+        return $this->bookings->find($id) ?? $booking;
+    }
+
+    /** Treu de details el que ja no cal un cop la reserva no es pot pagar (titular xifrat, catàleg d'extres). */
+    private static function settled(array $details): array
+    {
+        unset($details['holder_sealed']);
+        if (is_array($details['extras'] ?? null)) {
+            $details['extras'] = ['lines' => (array) ($details['extras']['lines'] ?? [])];
+        }
+        return $details;
     }
 
     /** secretKey del pagament d'una reserva pendent (per al formulari de Nuitee), o null. */
@@ -184,13 +231,12 @@ final class BookingService
         } catch (BookingException $e) {
             // Pagament no completat: la reserva continua pendent i es pot tornar a pagar. Altres errors: fallida.
             $retry = $e->kind === 'payment';
-            unset($details['holder_sealed']);
             $this->bookings->update($id, ['status' => $retry ? 'pending_payment' : 'failed', 'error' => mb_substr($e->getMessage(), 0, 255)]
-                + ($retry ? [] : ['payment_secret' => null, 'details' => $details]));
+                + ($retry ? [] : ['payment_secret' => null, 'details' => self::settled($details)]));
             AuditLog::record('booking.failed', 'booking', $id, ['kind' => $booking['kind'], 'reason' => $e->kind]);
             throw $e;
         }
-        unset($details['holder_sealed']);
+        $details = self::settled($details);
         $status = $result['status'] === 'failed' ? 'failed' : $result['status'];
         $this->bookings->update($id, [
             'status' => $status,
@@ -254,8 +300,7 @@ final class BookingService
         if ($booking['status'] !== 'pending_payment') {
             return;
         }
-        $details = json_decode((string) ($booking['details'] ?? '{}'), true) ?: [];
-        unset($details['holder_sealed']);
+        $details = self::settled(json_decode((string) ($booking['details'] ?? '{}'), true) ?: []);
         $this->bookings->update((int) $booking['id'], ['status' => 'abandoned', 'payment_secret' => null, 'details' => $details]);
         AuditLog::record('booking.abandoned', 'booking', (int) $booking['id'], ['kind' => $booking['kind']]);
     }

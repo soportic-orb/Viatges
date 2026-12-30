@@ -51,14 +51,15 @@ final class ProposalTravelers
     }
 
     /**
-     * Grup triat (adults i edats dels infants el dia de sortida), o null si van tots.
+     * Grup que viatja (adults i edats dels infants el dia de sortida): els triats o, si no se n'ha triat cap,
+     * tota la família d'ara (no la de quan es va fer el pla, que pot haver canviat). Null si no hi ha viatgers.
      *
      * @param array<string, mixed> $p
      * @return array{adults: int, children_ages: list<int>, total: int}|null
      */
     public static function group(array $p): ?array
     {
-        if (self::selectedIds($p) === null) {
+        if (self::travelers($p) === []) {
             return null;
         }
         $at = new \DateTimeImmutable((string) $p['starts_on']);
