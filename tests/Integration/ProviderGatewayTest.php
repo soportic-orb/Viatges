@@ -90,6 +90,31 @@ final class ProviderGatewayTest extends DatabaseTestCase
         $this->assertSame(1, (new QuotaService())->used('serpapi', 'month'), 'Els encerts de memòria cau no compten');
     }
 
+    /** 0.19.3: una llista desada amb ofertes caducades (Nuitee) no es dona com a fresca: «Torna a buscar» crida el proveïdor. */
+    public function testExpiredOffersInCacheAreFetchedAgain(): void
+    {
+        $data = new TravelData();
+        $data->flights($this->query(), new CallContext($this->familyA));
+        $row = Db::first('SELECT id, response FROM cache_flights');
+        $response = json_decode((string) $row['response'], true);
+        $response['offers'][0]['expires_at'] = gmdate('Y-m-d\\TH:i:s\\Z', time() - 600);
+        Db::query('UPDATE cache_flights SET response = ? WHERE id = ?', [json_encode($response), $row['id']]);
+
+        $again = $data->flights($this->query(), new CallContext($this->familyA));
+        $this->assertFalse($again->fromCache);
+        $this->assertSame(2, MockFlightProvider::$calls);
+
+        // Una que caduca d'aquí a una hora encara serveix.
+        $response['offers'][0]['expires_at'] = gmdate('Y-m-d\\TH:i:s\\Z', time() + 3600);
+        Db::query('UPDATE cache_flights SET response = ? WHERE id = ?', [json_encode($response), $row['id']]);
+        $this->assertTrue($data->flights($this->query(), new CallContext($this->familyA))->fromCache);
+        $this->assertSame(2, MockFlightProvider::$calls);
+
+        $this->assertTrue(TravelData::offersExpired([['expires_at' => gmdate('c', time() + 120)]]), 'a punt de caducar');
+        $this->assertFalse(TravelData::offersExpired([['expires_at' => gmdate('c', time() + 120)]], 0));
+        $this->assertFalse(TravelData::offersExpired([['expires_at' => null], []]));
+    }
+
     public function testExhaustedQuotaReturnsEstimateFromStaleCache(): void
     {
         $data = new TravelData();

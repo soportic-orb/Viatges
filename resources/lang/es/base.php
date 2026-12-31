@@ -38,4 +38,7 @@ return [
     'A Safari, toca el botó Compartir.' => 'En Safari, toca el botón Compartir.',
     'Tria «Afegeix a la pantalla d\'inici».' => 'Elige «Añadir a pantalla de inicio».',
     'Tanca l\'avís d\'instal·lació' => 'Cerrar el aviso de instalación',
+    // Toast i modal d'espera (0.19.3)
+    'Tanca l\'avís' => 'Cerrar el aviso',
+    'Hi estic treballant…' => 'Estoy en ello…',
 ];

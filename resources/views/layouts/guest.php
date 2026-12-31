@@ -12,6 +12,7 @@
   <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="<?= e(asset('assets/css/app.css')) ?>">
   <script src="<?= e(asset('assets/js/theme.js')) ?>"></script>
+  <script src="<?= e(asset('assets/js/ui.js')) ?>" defer></script>
 <?= $view->partial('partials.app-head') ?>
 </head>
 <body class="min-h-screen">
@@ -25,5 +26,6 @@
       <?= $view->section('content') ?>
     </div>
   </main>
+  <?= $view->partial('partials.busy') ?>
 </body>
 </html>

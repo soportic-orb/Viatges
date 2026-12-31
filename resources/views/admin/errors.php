@@ -22,7 +22,7 @@ $view->extends('admin.layout', ['title' => t('Registre d\'errors')]);
     </div>
     <button type="submit" class="btn-ghost"><?= e(t('Mostra')) ?></button>
   </form>
-  <form method="post" action="/admin/errors/exporta">
+  <form method="post" action="/admin/errors/exporta" data-no-busy>
     <?= csrf_field() ?>
     <input type="hidden" name="dies" value="<?= e($days) ?>">
     <button type="submit" class="btn-primary"><?= icon('arrow-down-right', 'size-4') ?><?= e(t('Exporta el registre')) ?></button>

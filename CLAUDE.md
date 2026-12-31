@@ -79,6 +79,7 @@ tests/             Unit/, Integration/, Isolation/, Fixtures/
 - Estil soportic.es: Fraunces (títols i preus grans) i Plus Jakarta Sans (resta), **allotjades localment** en woff2 (latin i latin-ext), mai de Google Fonts.
 - Colors com a variables CSS i tema de Tailwind: `--blue #009FE3` (només decoratiu), `--accent-ink #006D9E` (text blau), `--accent-btn #0078AD` / hover `#00669A` (botons primaris), `--ink #26292C`, `--ink-soft #5B6066`, `--bg #F7F8F9`, `--surface #FFFFFF`, `--surface-alt #EFEFEF`, `--line #E0E3E6`, `--brand #616161`, `--dark #303336`, `--on-dark #ECEEF0`, `--on-dark-soft #B9C0C6`, blau sobre fosc `#7FCDF1`.
 - Botons píndola, targetes de radi 18 px amb franja superior de 4 px segons tipus, *kickers* en majúscules.
+- Avisos del servidor com a **toast** a dalt i al centre; mentre s'envia un formulari o es carrega una pàgina lenta, modal «Hi estic treballant…» (`public/assets/js/ui.js`). Un formulari o enllaç que descarrega un fitxer porta `data-no-busy`.
 - **Responsive real** (mòbil primer), **AA** (contrast, focus visible, objectius ≥ 44 px), **sense emojis**: icones SVG de traç de Tabler Icons (MIT).
 
 ## Ordres habituals

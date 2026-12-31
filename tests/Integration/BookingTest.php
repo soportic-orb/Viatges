@@ -204,6 +204,16 @@ final class BookingTest extends HttpTestCase
         $this->assertSame($calls, count(MockBookingProvider::$log));
         $this->assertRedirect($this->get("/propostes/{$this->proposal}/vols/7"), "/propostes/{$this->proposal}#vols");
 
+        // Preus caducats (0.19.3): la secció ho diu i el botó per tornar a buscar és el principal.
+        $expired = $offer;
+        $expired['expires_at'] = gmdate('Y-m-d\\TH:i:s\\Z', time() - 60);
+        Db::query('UPDATE proposals SET flights = ? WHERE id = ?', [json_encode(['offers' => [$expired], 'origins' => ['BCN']]), $this->proposal]);
+        $stale = $this->get("/propostes/{$this->proposal}")->body;
+        $this->assertStringContainsString('Els preus d&apos;aquests vols han caducat.', $stale);
+        $this->assertStringNotContainsString("/propostes/{$this->proposal}/vols/1/reserva", $stale);
+        $this->assertStringContainsString('Aquest preu ja ha caducat.', $this->get("/propostes/{$this->proposal}/vols/1")->body);
+        Db::query('UPDATE proposals SET flights = ? WHERE id = ?', [json_encode(['offers' => [$offer], 'origins' => ['BCN']]), $this->proposal]);
+
         $form = $this->get("/propostes/{$this->proposal}/vols/1/reserva");
         $this->assertSame(200, $form->status);
         $this->assertStringContainsString('Vueling', $form->body);
