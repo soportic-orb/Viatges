@@ -29,6 +29,10 @@ $amount = format_eur((int) $b['amount_cents'], true);
         <?= $view->partial('bookings._extras-lines', ['lines' => (array) $details['extras']['lines']]) ?>
       </div>
     <?php endif; ?>
+    <?php if ($b['kind'] === 'flight' && ($details['extras'] ?? null) === null): ?>
+      <p class="mt-4 flex items-start gap-2 border-t border-line pt-4 text-sm text-ink-soft" role="note"><?= icon('info-circle', 'size-4 mt-0.5 shrink-0') ?>
+        <span><?= e(t('Per a aquest vol, la companyia no ofereix triar el seient ni afegir maletes a través de Nuitee. El seient l\'assigna la companyia en facturar, i les maletes es poden afegir després a la web de la companyia.')) ?></span></p>
+    <?php endif; ?>
     <?php if (!empty($canChangeExtras)): ?>
       <a href="/reserves/<?= (int) $b['id'] ?>/extres" class="btn-ghost mt-4 text-sm"><?= icon('armchair', 'size-4') ?><?= e(empty($details['extras']['lines']) ? t('Tria seients, maletes i extres') : t('Canvia els extres')) ?></a>
     <?php endif; ?>

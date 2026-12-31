@@ -251,4 +251,5 @@ return [
     'Reemborsable' => 'Reembolsable',
     'Preu consultat' => 'Precio consultado',
     'Horaris i preu de la companyia a través de Nuitee, del moment de la cerca. En reservar es tornen a comprovar.' => 'Horarios y precio de la compañía a través de Nuitee, del momento de la búsqueda. Al reservar se vuelven a comprobar.',
+    'Per a aquest vol, la companyia no ofereix triar el seient ni afegir maletes a través de Nuitee. El seient l\'assigna la companyia en facturar, i les maletes es poden afegir després a la web de la companyia.' => 'Para este vuelo, la compañía no ofrece elegir el asiento ni añadir maletas a través de Nuitee. El asiento lo asigna la compañía al facturar, y las maletas se pueden añadir después en la web de la compañía.',
 ];
