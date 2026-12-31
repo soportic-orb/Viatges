@@ -81,7 +81,10 @@ final class DashboardTest extends HttpTestCase
     {
         $rows = $this->proposals();
         $home = $this->get('/')->body;
-        $this->assertStringContainsString('/propostes/' . $rows[0]['id'], $home);
+        // L'inici mostra les dues primeres propostes del període per puntuació (no per preu: els preus
+        // simulats canvien amb la data i el test fallava segons el dia).
+        $top = Db::first("SELECT id FROM proposals ORDER BY status = 'saved' DESC, score DESC, id");
+        $this->assertStringContainsString('/propostes/' . $top['id'], $home);
 
         // El filtre de preu només deixa les propostes per sota del límit.
         $cheap = array_values(array_filter($rows, static fn (array $r): bool => (int) $r['total_cents'] <= 50000));

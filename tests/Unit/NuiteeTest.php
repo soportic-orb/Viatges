@@ -165,6 +165,25 @@ final class NuiteeTest extends TestCase
         $this->assertArrayNotHasKey('documentNumber', $pax[1], 'el menor sense document no n\'envia');
     }
 
+    public function testExtresDelVolAmbVariantsDelProveidor(): void
+    {
+        // Seients sense metadata.seat (el guia diu de llegir el nom), categories amb altres noms i
+        // servicesAttachable dins de booking.
+        $d = ['booking' => ['servicesAttachable' => ['groups' => [
+            ['category' => 'SEATS', 'services' => [['serviceId' => 's14a', 'name' => 'Seat 14A', 'segmentKey' => 'k1', 'pricing' => ['display' => ['amount' => 6]]]]],
+            ['category' => 'checked_bag', 'services' => [['serviceId' => 'bag', 'name' => '20kg', 'segmentKey' => 'k1']]],
+            ['category' => 'extras', 'services' => [['serviceId' => 'seient-meta', 'category' => 'other', 'segmentKey' => 'k1',
+                'metadata' => ['seat' => ['seatNumber' => '3F', 'seatType' => 'standard']]]]],
+        ]]]];
+        $x = NuiteeBookingProvider::normalizeServices($d);
+        $this->assertSame(['seat', 'baggage', 'seat'], array_column($x['services'], 'category'));
+        $this->assertSame([14, 'A', true], [$x['services'][0]['seat']['row'], $x['services'][0]['seat']['column'], $x['services'][0]['seat']['available']]);
+        $this->assertSame([3, 'F'], [$x['services'][2]['seat']['row'], $x['services'][2]['seat']['column']]);
+        $summary = NuiteeBookingProvider::servicesSummary($d, $x['services']);
+        $this->assertSame(['present' => true, 'groups' => ['SEATS:1', 'checked_bag:1', 'extras:1'], 'used' => ['seat' => 2, 'baggage' => 1]], $summary);
+        $this->assertSame(['present' => false, 'groups' => [], 'used' => []], NuiteeBookingProvider::servicesSummary([], []));
+    }
+
     public function testExtresDelVol(): void
     {
         $d = ['booking' => ['journey' => ['segments' => [['segmentKey' => 'k1', 'originCode' => 'BCN', 'destinationCode' => 'LIS']]]],

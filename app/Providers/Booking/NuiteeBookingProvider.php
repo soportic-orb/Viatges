@@ -310,13 +310,15 @@ final class NuiteeBookingProvider implements BookingProvider
             ],
             'passengers' => $list,
         ]));
+        $services = self::normalizeServices($d);
+        \App\Core\Logger::log('info', 'Nuitee: extres del prebook', self::servicesSummary($d, $services['services']), 'providers');
         return [
             'prebook_id' => self::required($d, 'prebookId'),
             'transaction_id' => self::required($d, 'transactionId'),
             'secret_key' => self::required($d, 'secretKey'),
             'total_cents' => (int) round((float) (NuiteeFlightProvider::amount($d['price'] ?? null) ?? 0) * 100),
             'currency' => (string) ($d['currency'] ?? 'EUR'),
-        ] + self::normalizeServices($d);
+        ] + $services;
     }
 
     public function attachFlightServices(string $prebookId, array $selected): array
@@ -343,9 +345,59 @@ final class NuiteeBookingProvider implements BookingProvider
      *
      * @return array{services: list<array<string, mixed>>, segments: array<string, string|null>, services_expire_at: ?string}
      */
+    /**
+     * Categoria d'un servei: «seat», «baggage» o «other». Nuitee fa servir «seat» i «baggage», però hi ha
+     * proveïdors amb variants (plurals, «checked_bag»…) i serveis que només ho indiquen a les metadades.
+     *
+     * @param array<string, mixed> $sv
+     * @param array<string, mixed> $group
+     */
+    private static function serviceCategory(array $sv, array $group): string
+    {
+        if (isset($sv['metadata']['seat'])) {
+            return 'seat';
+        }
+        if (isset($sv['metadata']['baggage'])) {
+            return 'baggage';
+        }
+        foreach ([$sv['category'] ?? null, $group['category'] ?? null] as $c) {
+            $c = is_string($c) ? strtolower(trim($c)) : '';
+            if (preg_match('/seat/', $c)) {
+                return 'seat';
+            }
+            if (preg_match('/bag|luggage|baggage/', $c)) {
+                return 'baggage';
+            }
+        }
+        return 'other';
+    }
+
+    /**
+     * Resum, sense cap dada personal, del que Nuitee ofereix com a extres en un prebook: quants grups i serveis
+     * de cada categoria arriben i quants se'n fan servir. Va al registre de proveïdors per poder veure per què
+     * una companyia no mostra el plànol de seients.
+     *
+     * @param array<string, mixed> $d
+     * @param list<array<string, mixed>> $services
+     * @return array<string, mixed>
+     */
+    public static function servicesSummary(array $d, array $services): array
+    {
+        $attachable = $d['servicesAttachable'] ?? $d['booking']['servicesAttachable'] ?? null;
+        $groups = [];
+        foreach ((array) (is_array($attachable) ? ($attachable['groups'] ?? []) : []) as $g) {
+            if (is_array($g)) {
+                $groups[] = (string) ($g['category'] ?? '?') . ':' . count((array) ($g['services'] ?? []))
+                    . (isset($g['available']) && !$g['available'] ? ':no' : '');
+            }
+        }
+        $used = array_count_values(array_map(static fn (array $s): string => (string) $s['category'], $services));
+        return ['present' => is_array($attachable), 'groups' => $groups, 'used' => $used];
+    }
+
     public static function normalizeServices(array $d): array
     {
-        $attachable = (array) ($d['servicesAttachable'] ?? []);
+        $attachable = (array) ($d['servicesAttachable'] ?? $d['booking']['servicesAttachable'] ?? []);
         // Etiquetes dels trams del viatge reservat, si la resposta les porta.
         $segments = [];
         foreach ((array) ($d['booking']['journey']['segments'] ?? []) as $seg) {
@@ -369,8 +421,7 @@ final class NuiteeBookingProvider implements BookingProvider
                 if ($id === '') {
                     continue;
                 }
-                $category = strtolower((string) ($sv['category'] ?? $group['category'] ?? 'other'));
-                $category = in_array($category, ['seat', 'baggage'], true) ? $category : 'other';
+                $category = self::serviceCategory($sv, $group);
                 $segment = (string) ($sv['segmentKey'] ?? '');
                 if ($segment !== '' && !array_key_exists($segment, $segments)) {
                     $segments[$segment] = null;
@@ -389,6 +440,12 @@ final class NuiteeBookingProvider implements BookingProvider
                     $seat = (array) ($sv['metadata']['seat'] ?? []);
                     $row = (int) ($seat['seatRow'] ?? 0);
                     $column = strtoupper((string) ($seat['seatColumn'] ?? ''));
+                    // Sense metadata.seat, el guia de Nuitee diu de llegir la fila i la lletra del nom («Seat 12C»).
+                    $code = (string) ($seat['seatNumber'] ?? $sv['name'] ?? '');
+                    if (($row < 1 || !preg_match('/^[A-Z]$/', $column)) && preg_match('/\b(\d{1,2})\s?([A-Za-z])\b/', $code, $m)) {
+                        $row = (int) $m[1];
+                        $column = strtoupper($m[2]);
+                    }
                     if ($row < 1 || !preg_match('/^[A-Z]$/', $column)) {
                         continue;
                     }
