@@ -51,6 +51,16 @@ $searchUrl = (string) ($flights['search_url'] ?? '');
       <?php if (!empty($flights['is_estimate'])): ?> <?= e(t('Última consulta coneguda.')) ?><?php endif; ?>
     </p>
     <?php
+    // 0.19.3: si els preus de la llista ja han caducat, es diu ben clar i el botó per tornar a buscar passa a ser el principal.
+    $expired = \App\Services\Travel\TravelData::offersExpired($offers, 0);
+    ?>
+    <?php if ($expired): ?>
+      <div class="panel mt-3 flex flex-wrap items-center justify-between gap-4" role="status">
+        <p class="flex items-start gap-2"><span class="mt-0.5 text-accent-ink"><?= icon('clock') ?></span><span><?= e(t('Els preus d\'aquests vols han caducat. Torneu a buscar per veure els vols i els preus d\'ara.')) ?></span></p>
+        <?php if ($canSearchFlights): ?><?= $searchForm(t('Busca vols de nou'), 'btn-primary') ?><?php endif; ?>
+      </div>
+    <?php endif; ?>
+    <?php
     // Reserva del vol amb Nuitee (0.18.0): només les ofertes amb identificador i encara no caducades.
     $canBook = !empty($canBook);
     $renderOffer = static function (array $o, int $n) use ($hhmm, $duration, $canBook, $self, $view): string {
@@ -104,7 +114,7 @@ $searchUrl = (string) ($flights['search_url'] ?? '');
       <?php if (!empty($flights['search_url'])): ?>
         <a href="<?= e((string) $flights['search_url']) ?>" rel="noopener noreferrer" target="_blank" class="btn-ghost text-sm"><?= icon('external-link', 'size-4') ?><?= e(t('Mira-ho a Google Flights')) ?><span class="sr-only"> <?= e(t('(s\'obre en una pestanya nova)')) ?></span></a>
       <?php endif; ?>
-      <?php if ($canSearchFlights): ?><?= $searchForm(t('Torna a buscar'), 'btn-ghost text-sm') ?><?php endif; ?>
+      <?php if ($canSearchFlights && !$expired): ?><?= $searchForm(t('Torna a buscar'), 'btn-ghost text-sm') ?><?php endif; ?>
     </div>
   <?php endif; ?>
 </section>

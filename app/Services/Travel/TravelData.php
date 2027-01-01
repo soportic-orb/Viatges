@@ -36,8 +36,26 @@ final class TravelData
         return $this->gateway->fetch('flights', $p->source(), $p->quotaProvider(), $query->toArray(), self::ttl('flights'),
             fn (): array => $p->search($query), $ctx,
             fn (array $d): ?int => isset($d['offers'][0]['price_cents']) ? (int) $d['offers'][0]['price_cents'] : null,
-            // Una cerca sense vols no es desa: «Torna a provar» ha de tornar a preguntar al proveïdor.
-            fn (array $d): bool => ($d['offers'] ?? []) !== []);
+            // Una cerca sense vols no es desa: «Torna a provar» ha de tornar a preguntar al proveïdor. Tampoc
+            // compta com a fresca una llista amb ofertes caducades o a punt de caducar (0.19.3): les de Nuitee
+            // duren menys que la memòria cau, i «Torna a buscar» ha de portar preus que es puguin reservar.
+            fn (array $d): bool => ($d['offers'] ?? []) !== [] && !self::offersExpired((array) $d['offers']));
+    }
+
+    /**
+     * Alguna oferta ja ha caducat o caduca d'aquí a menys de 5 minuts (el temps d'omplir les dades dels passatgers).
+     *
+     * @param array<mixed> $offers
+     */
+    public static function offersExpired(array $offers, int $marginSeconds = 300): bool
+    {
+        foreach ($offers as $o) {
+            $at = is_array($o) && !empty($o['expires_at']) ? strtotime((string) $o['expires_at']) : false;
+            if ($at !== false && $at <= time() + $marginSeconds) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public function hotels(HotelQuery $query, CallContext $ctx): ProviderResult

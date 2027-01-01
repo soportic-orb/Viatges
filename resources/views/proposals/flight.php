@@ -9,6 +9,7 @@
  * @var array<string, mixed> $offer
  * @var array<string, mixed> $flights proposals.flights
  * @var bool $bookable
+ * @var bool $canSearchFlights
  */
 $legs = array_values((array) ($offer['legs'] ?? []));
 $returnLegs = array_values((array) ($offer['return_legs'] ?? []));
@@ -47,7 +48,11 @@ $directions = array_filter([['label' => t('Anada'), 'legs' => $legs], ['label' =
       <a href="<?= e($self) ?>/vols/<?= (int) $n ?>/reserva" class="btn-primary mt-4"><?= icon('plane', 'size-4') ?><?= e(t('Reserva aquest vol')) ?></a>
       <p class="mt-2 text-sm text-ink-soft"><?= e(t('En reservar podreu triar el seient i afegir maletes. El preu final es confirma abans de pagar.')) ?></p>
     <?php elseif ($expired): ?>
-      <p class="mt-4 text-sm" role="status"><?= e(t('Aquest preu ja ha caducat. Torneu a buscar vols des de la proposta per veure el preu d\'ara.')) ?></p>
+      <p class="mt-4 text-sm" role="status"><?= e(t('Aquest preu ja ha caducat. Torneu a buscar vols per veure el preu d\'ara.')) ?></p>
+      <?php if (!empty($canSearchFlights)): ?>
+      <form method="post" action="<?= e($self) ?>/vols" class="mt-3"><?= csrf_field() ?>
+        <button type="submit" class="btn-primary"><?= icon('plane', 'size-4') ?><?= e(t('Busca vols de nou')) ?></button></form>
+      <?php endif; ?>
     <?php endif; ?>
   </section>
 

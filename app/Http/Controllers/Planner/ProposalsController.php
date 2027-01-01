@@ -332,6 +332,7 @@ final class ProposalsController extends Controller
             'offer' => $offer,
             'flights' => $flights,
             'bookable' => self::flightBookable($offer, $canBook),
+            'canSearchFlights' => self::canSearchFlights($p),
         ]);
     }
 
